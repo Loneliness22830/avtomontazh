@@ -1,0 +1,343 @@
+# -*- coding: utf-8 -*-
+"""Автомонтаж — Бібліотека пісень: папки, обкладинки, тексти, шаблони-приклади."""
+from core import *
+
+MODULE_VERSION = "75"
+
+
+# ============================================================ бібліотека пісень з папки
+LIB_CACHE = E.DATA_DIR / "library.json"
+SONG_DATA = E.DATA_DIR / "songs"
+COVERS = E.DATA_DIR / "covers"
+LIB = {}            # id -> інформація про пісню з папки
+
+
+def songs_dir():
+    d = load_settings().get("songs_dir")
+    if d and Path(d).is_dir():
+        return Path(d)
+    for cand in (Path.home() / "Music", Path.home() / "Музика"):
+        if cand.is_dir():
+            return cand
+    return Path.home()
+
+
+def song_id(path):
+    import hashlib
+    return hashlib.md5(str(path).lower().encode("utf-8")).hexdigest()[:12]
+
+
+SONG_LOCK = threading.RLock()
+
+
+def song_data(sid):
+    with SONG_LOCK:
+        try:
+            return json.loads((SONG_DATA / f"{sid}.json").read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+
+
+def save_song_data(sid, **kw):
+    """Під замком і атомарно: черга й вікно можуть зберігати дані однієї пісні одночасно (текст не загубиться)."""
+    with SONG_LOCK:
+        d = song_data(sid)
+        d.update(kw)
+        SONG_DATA.mkdir(parents=True, exist_ok=True)
+        f = SONG_DATA / f"{sid}.json"
+        tmp = f.with_name(f"{sid}.tmp.json")
+        tmp.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+        safe_replace(tmp, f)
+        return d
+
+
+def extract_cover(path, sid):
+    """Обкладинка з файлу пісні (якщо вбудована). Повертає шлях або None."""
+    COVERS.mkdir(parents=True, exist_ok=True)
+    out = COVERS / f"{sid}.jpg"
+    if out.exists():
+        return out
+    r = subprocess.run([E.FFPROBE, "-v", "error", "-select_streams", "v", "-show_entries", "stream=index",
+                        "-of", "csv=p=0", str(path)], capture_output=True, text=True, creationflags=E.NO_WINDOW)
+    if not r.stdout.strip():
+        return None
+    subprocess.run([E.FFMPEG, "-y", "-v", "error", "-i", str(path), "-an", "-frames:v", "1",
+                    "-vf", "scale=96:96:force_original_aspect_ratio=increase,crop=96:96", str(out)],
+                   capture_output=True, creationflags=E.NO_WINDOW)
+    return out if out.exists() else None
+
+
+def project_file(out):
+    """Файл проєкту ролика (поруч із відео) — щоб редагувати його і після перезапуску."""
+    out = Path(out)
+    return out.with_name(out.stem + ".avt.json")
+
+
+def made_videos(sid):
+    return [{**v, "editable": project_file(v["path"]).exists()}
+            for v in song_data(sid).get("videos", []) if Path(v.get("path", "")).exists()]
+
+
+SCAN = {"busy": False, "pending": 0, "done": 0, "lock": threading.Lock(), "cache": None, "queue": []}
+SONG_EXT = set(E.AUDIO_EXT) | {".wma", ".aif", ".aiff", ".m4b", ".mp2", ".mka", ".webm"}
+
+
+def _lib_cache():
+    if SCAN["cache"] is None:
+        try:
+            SCAN["cache"] = json.loads(LIB_CACHE.read_text(encoding="utf-8"))
+        except Exception:
+            SCAN["cache"] = {}
+    return SCAN["cache"]
+
+
+def probe_song(f, sid):
+    """Один ffprobe замість двох: тривалість і чи є вбудована обкладинка; ffmpeg — лише коли обкладинка є."""
+    r = subprocess.run([E.FFPROBE, "-v", "error", "-show_entries", "format=duration:stream=codec_type",
+                        "-of", "json", str(f)], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       creationflags=E.NO_WINDOW, timeout=20)
+    try:
+        j = json.loads(r.stdout or "{}")
+    except ValueError:
+        j = {}
+    try:
+        dur = round(float((j.get("format") or {}).get("duration") or 0), 2)
+    except ValueError:
+        dur = 0.0
+    has_pic = any(st.get("codec_type") == "video" for st in j.get("streams") or [])
+    cover = False
+    if has_pic:
+        COVERS.mkdir(parents=True, exist_ok=True)
+        out = COVERS / f"{sid}.jpg"
+        if not out.exists():
+            subprocess.run([E.FFMPEG, "-y", "-v", "error", "-i", str(f), "-an", "-frames:v", "1",
+                            "-vf", "scale=96:96:force_original_aspect_ratio=increase,crop=96:96", str(out)],
+                           capture_output=True, creationflags=E.NO_WINDOW, timeout=30)
+        cover = out.exists()
+    return dur, cover
+
+
+def _probe_worker():
+    """У фоні: тривалість і обкладинка для нових пісень (щоб список з'являвся одразу).
+    Кілька пісень читаються одночасно (на 200 пісень — у кілька разів швидше, ніж по одній)."""
+    from concurrent.futures import ThreadPoolExecutor
+    workers = max(2, min(4, (os.cpu_count() or 2)))
+    with ThreadPoolExecutor(workers) as ex:
+        while True:
+            with SCAN["lock"]:
+                batch = SCAN["queue"][:workers * 2]
+                del SCAN["queue"][:workers * 2]
+                if not batch:                    # під тим самим замком — нова пісня не загубиться
+                    SCAN["busy"] = False
+                    try:
+                        LIB_CACHE.write_text(json.dumps(SCAN["cache"] or {}, ensure_ascii=False), encoding="utf-8")
+                    except OSError:
+                        pass
+                    return
+            list(ex.map(_probe_one, batch))
+
+
+def _probe_one(item):
+    key, f = item
+    if True:                                     # (відступ збережено з попередньої версії)
+        info = {"id": song_id(f), "duration": 0.0, "cover": False, "probed": True}
+        try:
+            info["duration"], info["cover"] = probe_song(f, info["id"])
+        except Exception as e:
+            log(f"Не вдалось прочитати {f.name}: {e}")
+        with SCAN["lock"]:
+            _lib_cache()[key] = info
+            SCAN["done"] += 1
+            if SCAN["done"] % 20 == 0:
+                try:
+                    LIB_CACHE.write_text(json.dumps(SCAN["cache"], ensure_ascii=False), encoding="utf-8")
+                except OSError:
+                    pass
+
+
+def probe_duration(f):
+    """Швидко: лише ffprobe (без повного читання файлу), з обмеженням часу."""
+    r = subprocess.run([E.FFPROBE, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(f)],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       creationflags=E.NO_WINDOW, timeout=20)
+    try:
+        return round(float(r.stdout.strip().splitlines()[0]), 2)
+    except (ValueError, IndexError):
+        return 0.0
+
+
+def list_song_files(root):
+    """Усі аудіофайли в папці та підпапках. Недоступні підпапки просто пропускаються."""
+    files = []
+    for dirpath, dirnames, filenames in os.walk(root, onerror=lambda e: None):
+        dirnames[:] = [d for d in dirnames if not d.startswith(".")]
+        for name in filenames:
+            if os.path.splitext(name)[1].lower() in SONG_EXT:
+                files.append(Path(dirpath) / name)
+                if len(files) >= 5000:
+                    return files
+    return files
+
+
+def extra_dirs():
+    return [d for d in (load_settings().get("songs_dirs_extra") or []) if Path(d).is_dir()]
+
+
+def scan_library():
+    root = songs_dir()
+    roots = [root] + [Path(d) for d in extra_dirs() if Path(d) != root]
+    files, owner = [], {}
+    for r in roots:
+        for f in list_song_files(r):
+            if f not in owner:
+                files.append(f)
+                owner[f] = r
+    cache = _lib_cache()
+    found, todo = [], []
+    for f in files:
+        try:
+            st = f.stat()
+        except OSError:
+            continue
+        key = f"{f}|{st.st_size}|{int(st.st_mtime)}"
+        info = cache.get(key)
+        if not info:
+            todo.append((key, f))
+            info = {"id": song_id(f), "duration": 0.0, "cover": False}
+        sid = info["id"]
+        r0 = owner.get(f, root)
+        try:
+            rel = f.parent.relative_to(r0) if f.parent != r0 else Path("")
+        except ValueError:
+            rel = Path("")
+        if r0 != root:                                  # пісні з додаткових папок — під назвою папки
+            rel = Path(r0.name) / rel
+        name = f.stem
+        artist, title = "", name
+        if " - " in name:
+            artist, title = [x.strip() for x in name.split(" - ", 1)]
+        data = song_data(sid)
+        LIB[sid] = {"id": sid, "path": str(f), "name": f.name, "duration": info["duration"]}
+        FILES[sid] = {"id": sid, "path": str(f), "kind": "song", "name": f.name, "duration": info["duration"]}
+        found.append({"id": sid, "title": title, "artist": artist, "file": f.name, "folder": str(rel) if str(rel) != "." else "",
+                      "duration": info["duration"], "added": st.st_mtime,
+                      "cover": f"/media/{register_cover(sid)}" if info.get("cover") else "",
+                      "has_lyrics": bool((data.get("lyrics") or "").strip()),
+                      "range": data.get("range"), "videos": len(made_videos(sid)),
+                      "bad": bool(info.get("probed") and not info["duration"]),
+                      "fav": bool(data.get("fav")), "opened": data.get("opened", 0),
+                      "tags": data.get("tags") or [],
+                      "lyr": E.clean_lyrics_text(data.get("lyrics") or "")[:600].lower()})     # пошук пісні за рядком
+    with SCAN["lock"]:
+        known = {k for k, _ in SCAN["queue"]}
+        new = [(k, f) for k, f in todo if k not in known]
+        if new:
+            SCAN["queue"].extend(new)
+            if not SCAN["busy"]:
+                SCAN["busy"], SCAN["done"] = True, 0
+                threading.Thread(target=_probe_worker, daemon=True).start()
+        pending = len(SCAN["queue"]) + (1 if SCAN["busy"] and todo else 0)
+    found.sort(key=lambda s: (s["folder"].lower(), s["title"].lower()))
+    if not files:
+        log(f"У папці {root} не знайдено аудіофайлів ({', '.join(sorted(SONG_EXT))}).")
+    return {"dir": str(root), "songs": found, "scanning": bool(todo), "pending": len(todo),
+            "exts": sorted(SONG_EXT)}
+
+
+def register_cover(sid):
+    cid = "cv" + sid
+    FILES[cid] = {"id": cid, "path": str(COVERS / f"{sid}.jpg"), "kind": "cover"}
+    return cid
+
+
+def song_details(sid):
+    s = LIB.get(sid)
+    if not s:
+        raise ValueError("Пісню не знайдено — онови список")
+    d = save_song_data(sid, opened=time.time())          # «Недавні» — нагорі списку
+    try:
+        if not s.get("duration"):                   # ще не дочитана у фоні — дізнаємось зараз
+            s["duration"] = E.media_duration(s["path"])
+        if not s["duration"]:
+            raise ValueError
+        peaks, _ = E.waveform_peaks(s["path"], 600)
+    except Exception:
+        raise ValueError(f"Не вдалось прочитати «{s['name']}» — файл пошкоджений або це не пісня. Спробуй інший файл.")
+    FILES[sid] = {"id": sid, "path": s["path"], "kind": "song", "name": s["name"], "duration": s["duration"]}
+    vids = []
+    for v in made_videos(sid):
+        vids.append({**v, "video": f"/media/{register_file(v['path'], 'result')}",
+                     "thumb": f"/media/{register_file(v['thumb'], 'thumb')}" if v.get("thumb") and Path(v["thumb"]).exists() else ""})
+    return {"id": sid, "lyrics": d.get("lyrics", ""), "range": d.get("range"), "peaks": [round(x, 3) for x in peaks],
+            "duration": s["duration"], "audio": f"/media/{sid}", "videos": vids}
+
+
+def pick_folder():
+    """Вікно Windows «Вибрати папку». Повертає шлях або None (скасовано)."""
+    if HOST["on"]:
+        path = host_ask("folder", title="Папка з піснями", start=str(songs_dir()))
+        if path:
+            log(f"Вибрано папку з піснями: {path}")
+        return path if path and Path(path).is_dir() else None
+    if os.name != "nt":
+        return None
+    out = Path(tempfile.gettempdir()) / f"avt_pick_{os.getpid()}.txt"
+    try:
+        out.unlink()
+    except OSError:
+        pass
+    start = str(songs_dir()).replace("'", "''")
+    dst = str(out).replace("'", "''")
+    # шлях записується у файл UTF-8 — так кирилиця в назві папки не псується
+    ps = ("Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.FolderBrowserDialog; "
+          "$d.Description = 'Папка з піснями'; $d.ShowNewFolderButton = $false; "
+          f"$d.SelectedPath = '{start}'; "
+          f"if ($d.ShowDialog() -eq 'OK') {{ [IO.File]::WriteAllText('{dst}', $d.SelectedPath, (New-Object Text.UTF8Encoding $false)) }}")
+    ps1 = Path(tempfile.gettempdir()) / f"avt_pick_{os.getpid()}.ps1"
+    ps1.write_text(ps, encoding="utf-8-sig")
+    subprocess.run(["powershell", "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-File", str(ps1)],
+                   capture_output=True, creationflags=E.NO_WINDOW, timeout=900)
+    try:
+        path = out.read_text(encoding="utf-8").strip()
+        out.unlink()
+    except OSError:
+        return None
+    log(f"Вибрано папку з піснями: {path}")
+    return path if path and Path(path).is_dir() else None
+
+
+def lyric_look():
+    return {**LY.LYRIC_DEFAULTS, **(load_settings().get("lyric") or {})}
+
+
+PREVIEW_LOCK = threading.Lock()
+PREVIEW_DEMO = [("Ти мій світ", 0.5), ("і моя весна", 2.1), ("baby trust me now", 3.7), ("кохання назавжди", 5.6)]
+
+
+def template_preview(req):
+    """Коротке відео-приклад шаблону (8 с, без звуку). Робиться один раз і зберігається."""
+    t = req.get("template")
+    if t not in LY.TEMPLATES:
+        return {"error": "Немає такого шаблону"}
+    look = {**LY.LYRIC_DEFAULTS, **LY.TEMPLATES[t]["look"], "template": t,
+            "logo_text": (lyric_look().get("logo_text") or "MusicL.F.")}
+    key = hashlib.sha1(json.dumps([look, LY.SEG_VER, APP_VERSION], sort_keys=True).encode()).hexdigest()[:10]
+    out = E.DATA_DIR / "previews" / f"{t}_{key}.mp4"
+    with PREVIEW_LOCK:
+        if not out.exists():
+            out.parent.mkdir(parents=True, exist_ok=True)
+            phrases = []
+            for text, t0 in PREVIEW_DEMO:
+                ws, tt = [], t0
+                for w in text.split():
+                    ws.append({"text": w, "s": round(tt, 2), "e": round(tt + 0.32, 2)})
+                    tt += 0.42
+                phrases.append({"start": ws[0]["s"], "end": ws[-1]["e"] + 0.4, "words": ws})
+            p = {"kind": "lyric", "song": "", "song_start": 0, "song_duration": 8.0, "lyric": look,
+                 "format": "_preview", "phrases": phrases, "style": {}, "volume": 1.0, "cover": ""}
+            wd = tempfile.mkdtemp(prefix="avt_prev_")
+            tmp = out.with_name(out.stem + ".part.mp4")
+            LY.render_lyric(p, tmp, wd, encoder="x264", cache_dir=Path(wd) / "c")
+            os.replace(tmp, out)
+            shutil.rmtree(wd, ignore_errors=True)
+    return {"url": f"/media/{register_file(out, 'preview')}"}

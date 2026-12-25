@@ -1,0 +1,1654 @@
+# -*- coding: utf-8 -*-
+"""
+Рушій автомонтажу (без вікна): розпізнавання пісні, фрази, стилі й анімації тексту,
+монтаж кількох відео з переходами, прев'ю-проксі та фінальний експорт через FFmpeg.
+"""
+MODULE_VERSION = "75"          # має збігатися з версією app.py
+import difflib
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import wave
+from pathlib import Path
+
+APP_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+DATA_DIR = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local" / "share") / "Avtomontazh"
+CACHE_DIR = DATA_DIR / "cache"
+# програма, поставлена інсталятором, тримає моделі у своїй папці — там, де її поставили, а не на диску C
+MODELS_DIR = APP_DIR / "models"
+if MODELS_DIR.is_dir():
+    os.environ.setdefault("HF_HOME", str(MODELS_DIR / "hf"))
+    os.environ.setdefault("TORCH_HOME", str(MODELS_DIR / "torch"))
+    os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS", "1")      # справжні файли замість посилань: папку можна копіювати
+FONTS_DIR = APP_DIR / "fonts"
+# не показувати чорні вікна ffmpeg + пріоритет «нижче звичайного»: під час рендера ноутбук не гальмує
+NO_WINDOW = (0x08000000 | 0x00004000) if os.name == "nt" else 0
+
+FORMATS = {
+    "vertical": (1080, 1920, "Вертикальне 9:16 (Reels, TikTok, Shorts)"),
+    "horizontal": (1920, 1080, "Горизонтальне 16:9 (YouTube)"),
+    "square": (1080, 1080, "Квадрат 1:1"),
+}
+
+TRANSITIONS = [
+    ("cut", "Різка склейка"), ("fade", "Плавний перехід"), ("dissolve", "Розчинення"),
+    ("fadeblack", "Через чорне"), ("fadewhite", "Через біле"), ("hblur", "Розмиття"),
+    ("zoomin", "Наближення"), ("slideleft", "Зсув вліво"), ("slideup", "Зсув вгору"),
+    ("smoothleft", "М'який зсув"), ("wipeleft", "Шторка"), ("circleopen", "Коло"),
+    ("radial", "Радіальний"), ("pixelize", "Пікселі"),
+]
+
+ANIMATIONS = [
+    ("fade", "Плавна поява"), ("slide", "Поява знизу"), ("zoom", "Збільшення"),
+    ("blur", "З розмиття"), ("typewriter", "Друкарська машинка"),
+    ("words", "Слова по черзі"), ("karaoke", "Підсвітка слова"), ("none", "Без анімації"),
+]
+
+DEFAULT_STYLE = {
+    "font": "Georgia", "size": 1.0, "spacing": 0.12, "bold": False, "italic": False,
+    "uppercase": True, "color": "#FFFFFF", "highlight": "#FFD400",
+    "glow_color": "#000000", "glow": 0.45, "glow_size": 1.0,
+    "position": 0.5, "animation": "fade", "anim_ms": 300, "max_words": 3,
+    "wm_on": True, "wm_text": "MusicL.F.", "wm_opacity": 0.5, "wm_size": 1.0,
+}
+
+VIDEO_EXT = {".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v"}
+AUDIO_EXT = {".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".opus"}
+
+
+# ===================================================================== tools ==
+def find_tool(name):
+    exe = name + (".exe" if os.name == "nt" else "")
+    local = APP_DIR / "bin" / exe
+    if local.exists():
+        return str(local)
+    return shutil.which(name)
+
+
+# що порадити, коли чогось бракує: готова програма збирається наново, стара копія — доставляє своє через install.bat
+FIX_HINT = ("Запусти AvtomontazhSetup.exe ще раз і вибери ту саму папку: він доставить те, чого бракує." if (APP_DIR / "installed.txt").exists()
+            else "Запусти install.bat ще раз.")
+FFMPEG = find_tool("ffmpeg")
+FFPROBE = find_tool("ffprobe")
+
+
+def run(cmd, cwd=None):
+    return subprocess.run([str(c) for c in cmd], check=True, cwd=cwd,
+                          capture_output=True, creationflags=NO_WINDOW)
+
+
+_dur_cache = {}
+
+
+def media_duration(path):
+    key = (str(path), Path(path).stat().st_mtime)
+    if key not in _dur_cache:
+        out = subprocess.run([FFPROBE, "-v", "error", "-show_entries", "format=duration:stream=duration",
+                              "-of", "json", str(path)], capture_output=True, text=True,
+                             encoding="utf-8", errors="replace", creationflags=NO_WINDOW).stdout
+        dur = 0.0
+        try:
+            info = json.loads(out or "{}")
+            vals = [info.get("format", {}).get("duration")] + [s.get("duration") for s in info.get("streams", [])]
+            for v in vals:
+                try:
+                    dur = max(dur, float(v))
+                except (TypeError, ValueError):
+                    pass
+        except ValueError:
+            pass
+        if dur <= 0:                          # останній варіант: прочитати файл до кінця
+            r = subprocess.run([FFMPEG, "-v", "error", "-stats", "-i", str(path), "-f", "null", "-"],
+                               capture_output=True, text=True, encoding="utf-8", errors="replace",
+                               creationflags=NO_WINDOW)
+            m = re.findall(r"time=(\d+):(\d+):([\d.]+)", r.stderr)
+            if m:
+                h, mi, s = m[-1]
+                dur = int(h) * 3600 + int(mi) * 60 + float(s)
+        if dur <= 0:
+            return 0.0                        # не кешуємо невдачу
+        _dur_cache[key] = dur
+    return _dur_cache[key]
+
+
+# ===================================================================== audio ==
+def load_pcm(path, sr, channels, start=0.0, duration=0.0):
+    import numpy as np
+    cmd = [FFMPEG, "-v", "error", "-ss", f"{start:.3f}", "-i", str(path)]
+    if duration > 0:
+        cmd += ["-t", f"{duration:.3f}"]
+    cmd += ["-vn", "-f", "f32le", "-ac", str(channels), "-ar", str(sr), "-"]
+    raw = subprocess.run(cmd, capture_output=True, check=True, creationflags=NO_WINDOW).stdout
+    return np.frombuffer(raw, dtype=np.float32).reshape(-1, channels).T.copy()
+
+
+def save_wav(path, data, sr):
+    import numpy as np
+    mono = data.mean(axis=0) if data.ndim == 2 else data
+    pcm = (np.clip(mono, -1, 1) * 32767).astype(np.int16)
+    with wave.open(str(path), "wb") as f:
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(sr)
+        f.writeframes(pcm.tobytes())
+
+
+def waveform_peaks(path, buckets=1500):
+    """Пікові значення гучності для малювання хвилі пісні."""
+    import numpy as np
+    data = load_pcm(path, 8000, 1)[0]
+    if data.size == 0:
+        return [], 0.0
+    n = max(1, data.size // buckets)
+    usable = data[: n * (data.size // n)].reshape(-1, n)
+    peaks = np.abs(usable).max(axis=1)
+    peaks = peaks / (peaks.max() or 1)
+    return peaks.tolist(), data.size / 8000
+
+
+def separate_vocals(song, start, duration, out_wav, log=print):
+    import torch
+    from demucs.apply import apply_model
+    from demucs.pretrained import get_model
+
+    torch.set_num_threads(os.cpu_count() or 4)
+    log("Завантажую модель відділення голосу…")
+    model = get_model("htdemucs")
+    model.eval()
+    mix = torch.from_numpy(load_pcm(song, model.samplerate, model.audio_channels, start, duration))
+    ref = mix.mean(0)
+    mean, std = ref.mean(), ref.std() + 1e-8
+    log("Відділяю голос від музики… (це найдовший крок)")
+    with torch.no_grad():
+        sources = apply_model(model, ((mix - mean) / std)[None], device="cpu",
+                              split=True, overlap=0.25, progress=False)[0]
+    vocals = (sources[model.sources.index("vocals")] * std + mean).numpy()
+    save_wav(out_wav, vocals, model.samplerate)
+
+
+def transcribe(audio, model_name, language, prompt, use_vad, log=print, progress=None, total=None):
+    from faster_whisper import WhisperModel
+
+    log(f"Завантажую модель розпізнавання «{model_name}»… (перший раз — довго, вона качається)")
+    model = WhisperModel(model_name, device="cpu", compute_type="int8",
+                         cpu_threads=os.cpu_count() or 4)
+    log("Розпізнаю слова…")
+    segments, _ = model.transcribe(
+        str(audio), language=language or None, word_timestamps=True, beam_size=5,
+        condition_on_previous_text=False, initial_prompt=prompt or None,
+        vad_filter=use_vad, vad_parameters={"min_silence_duration_ms": 1000})
+    words = []
+    for seg in segments:
+        for w in seg.words or []:
+            words.append({"text": w.word.strip(), "s": round(w.start, 3), "e": round(w.end, 3)})
+        log(f"Розпізнано: {seg.text.strip()}")
+        if progress and total:
+            progress(min(1.0, seg.end / total))
+    return words
+
+
+def fake_words(duration, lyrics):
+    """Тестовий режим без моделей (AVT_FAKE_ASR=1)."""
+    toks = [t["text"] for t in parse_lyrics(lyrics)] or "це тестовий текст для перевірки програми".split()
+    words, t, i = [], 0.4, 0
+    while t < duration - 0.6:
+        words.append({"text": toks[i % len(toks)], "s": round(t, 2), "e": round(t + 0.4, 2)})
+        t += 0.5 if (i + 1) % 4 else 1.3
+        i += 1
+    return words
+
+
+def recognize(song, start, duration, model="medium", language="uk", lyrics="",
+              separate=True, log=print, fresh=False, progress=None, stage=None):
+    """Повертає список слів з таймінгами (відносно start). Результат кешується."""
+    st = Path(song).stat()
+    key = hashlib.md5(json.dumps([str(song), st.st_size, st.st_mtime, round(start, 2),
+                                  round(duration, 2), model, language, separate]).encode()).hexdigest()
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    cache = CACHE_DIR / f"{key}.words.json"
+    if os.environ.get("AVT_FAKE_ASR"):
+        import time
+        for st in ("separate", "recognize"):
+            if stage:
+                stage(st)
+            for k in range(10):
+                time.sleep(0.15)
+                if progress:
+                    progress((k + 1) / 10)
+        return fake_words(duration, lyrics)
+    if cache.exists() and not fresh:
+        log("Ця пісня вже розпізнавалась — беру збережений результат.")
+        return json.loads(cache.read_text(encoding="utf-8"))
+    audio = CACHE_DIR / f"{key}.wav"
+    if stage:
+        stage("separate")
+    if separate:
+        separate_vocals(song, start, duration, audio, log)
+    else:
+        save_wav(audio, load_pcm(song, 16000, 1, start, duration), 16000)
+    if stage:
+        stage("recognize")
+    prompt = " ".join(lyrics.split())[:200]
+    words = transcribe(audio, model, language, prompt, separate, log, progress, duration)
+    cache.write_text(json.dumps(words, ensure_ascii=False), encoding="utf-8")
+    try:
+        audio.unlink()
+    except OSError:
+        pass
+    return words
+
+
+# ====================================================================== text ==
+PUNCT = re.compile(r"[.,;:«»\"“”„…()\[\]]+")
+
+
+def display(word):
+    return PUNCT.sub("", word).strip()
+
+
+def norm(word):
+    return re.sub(r"[\W_]+", "", word.lower()).replace("ё", "е")
+
+
+def clean_words(words, max_len=1.2):
+    out, prev_s = [], 0.0
+    for w in words:
+        text = display(w["text"])
+        if not norm(text):
+            continue
+        s, e = float(w["s"]), float(w["e"])
+        s = max(s, prev_s, e - max_len)
+        e = max(e, s + 0.08)
+        out.append({"text": text, "s": s, "e": e, "line": w.get("line"), "p": w.get("p", 1.0),
+                    **({"miss": True} if w.get("miss") else {}), **({"back": True} if w.get("back") else {}),
+                    **({"icon": w["icon"]} if w.get("icon") else {})})
+        prev_s = s
+    return out
+
+
+def parse_lyrics(text):
+    """Текст пісні → слова. Слова в (дужках) — підпевка/бек-вокал: їх показуємо дрібніше і вони не перебивають
+    основний текст. [Приспів], [Куплет] — службові позначки, пропускаються."""
+    tokens = []
+    for li, line in enumerate(text.splitlines()):
+        line = line.split("//", 1)[0]                    # «рядок // переклад» — переклад не співається
+        line = re.sub(r"\[.*?\]", " ", line)
+        depth = 0
+        for word in line.split():
+            opens, closes = word.count("("), word.count(")")
+            back = depth > 0 or opens > 0
+            depth = max(0, depth + opens - closes)
+            icon = next((ic for ch, ic in ICONS.items() if ch in word), None)
+            if icon:                                     # «любов❤️» — слово + значок біля нього на відео
+                word = "".join(ch for ch in word if ch not in ICONS and ch not in "\ufe0f\u200d")
+            if norm(word):
+                tokens.append({"text": display(word), "line": li, **({"back": True} if back else {}),
+                               **({"icon": icon} if icon else {})})
+            elif icon and tokens and tokens[-1]["line"] == li:
+                tokens[-1]["icon"] = icon                # окремий значок після слова — до попереднього слова
+    return tokens
+
+
+ICONS = {"❤": "heart", "♥": "heart", "💖": "heart", "💗": "heart", "💕": "heart", "💔": "heart", "😍": "heart",
+         "⭐": "star", "🌟": "star", "★": "star", "✨": "sparkle", "🔥": "flame"}
+
+
+def align_lyrics(recognized, lyrics, log=print):
+    a = [norm(w["text"]) for w in recognized]
+    b = [norm(w["text"]) for w in lyrics]
+    sm = difflib.SequenceMatcher(None, a, b, autojunk=False)
+    times = [None] * len(lyrics)
+    conf = [0.3] * len(lyrics)                  # слово тексту, яке не знайшлось у співі, — під питанням
+    miss = [True] * len(lyrics)
+    matched = 0
+    for op, i1, i2, j1, j2 in sm.get_opcodes():
+        if op == "equal":
+            for k in range(i2 - i1):
+                times[j1 + k] = (recognized[i1 + k]["s"], recognized[i1 + k]["e"])
+                conf[j1 + k] = recognized[i1 + k].get("p", 1.0)
+                miss[j1 + k] = False
+            matched += i2 - i1
+        elif op == "replace":
+            s, e = recognized[i1]["s"], recognized[i2 - 1]["e"]
+            weights = [max(len(x), 1) for x in b[j1:j2]]
+            total, t = sum(weights), s
+            for k, wgt in enumerate(weights):
+                d = (e - s) * wgt / total
+                times[j1 + k] = (t, t + d)
+                t += d
+    ratio = matched / max(len(lyrics), 1)
+    known = [i for i, t in enumerate(times) if t]
+    if not known or ratio < 0.25:
+        log(f"Текст пісні погано збігається зі співом ({ratio:.0%}) — беру розпізнаний текст.")
+        return recognized
+    log(f"Збіг тексту пісні зі співом: {ratio:.0%}")
+    first, last = known[0], known[-1]
+    out = []
+    for i in range(first, last + 1):
+        if times[i] is None:
+            j = i
+            while times[j] is None:
+                j += 1
+            prev_s, prev_e = times[i - 1]
+            next_s = times[j][0]
+            n = j - i
+            if next_s - prev_e >= 0.15 * n:
+                t0, slots, first_k = prev_e, n, i
+            else:
+                t0, slots, first_k = prev_s, n + 1, i - 1
+            step = max(next_s - t0, 0.05 * slots) / slots
+            for k in range(first_k, j):
+                times[k] = (t0 + step * (k - first_k), t0 + step * (k - first_k + 1))
+        s, e = times[i]
+        out.append({"text": lyrics[i]["text"], "s": s, "e": e, "line": lyrics[i]["line"], "p": conf[i],
+                    **({"miss": True} if miss[i] else {}), **({"back": True} if lyrics[i].get("back") else {}),
+                    **({"icon": lyrics[i]["icon"]} if lyrics[i].get("icon") else {})})
+    return out
+
+
+# ------------------------------------------------------------ точний початок слів --
+ENV_HOP = 0.01           # крок огинаючої гучності голосу, с
+
+
+def voice_envelope(wav_path, hop=ENV_HOP):
+    """Гучність голосу (дБ) кожні 10 мс — щоб знати, де слово справді починає звучати."""
+    import wave
+    import numpy as np
+    with wave.open(str(wav_path), "rb") as w:
+        sr, n, ch, sw = w.getframerate(), w.getnframes(), w.getnchannels(), w.getsampwidth()
+        raw = w.readframes(n)
+    if sw != 2:
+        return []
+    x = np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768.0
+    if ch > 1:
+        x = x.reshape(-1, ch).mean(axis=1)
+    h = max(1, int(sr * hop))
+    m = len(x) // h
+    if m < 3:
+        return []
+    fr = (x[:m * h].reshape(m, h) ** 2).mean(axis=1)
+    fr = np.convolve(fr, np.ones(2) / 2, mode="same")          # вікно ~20 мс
+    db = 10 * np.log10(fr + 1e-10)
+    return [round(float(v), 1) for v in db]
+
+
+def vocal_segments(env, hop=ENV_HOP):
+    """Де саме звучить голос: відрізки [початок, кінець] у секундах.
+    env — гучність ВІДОКРЕМЛЕНОГО голосу (без музики), тому в програшах там тиша."""
+    if not env or len(env) < 20:
+        return [], None
+    srt = sorted(env)
+    floor = srt[int(len(srt) * 0.10)]
+    loud = srt[int(len(srt) * 0.95)]
+    if loud - floor < 10:                                       # голос не відрізнити від тиші
+        return [], None
+    on = floor + max(9.0, 0.32 * (loud - floor))               # поріг «голос почався»
+    off = on - 4.0                                              # поріг «голос закінчився» (гістерезис)
+    segs, cur, voiced = [], None, False
+    for i, v in enumerate(env):
+        if not voiced and v >= on:
+            voiced, cur = True, i
+        elif voiced and v < off:
+            voiced = False
+            segs.append([cur, i])
+    if voiced:
+        segs.append([cur, len(env)])
+    merged = []
+    for a, b in segs:                                           # зливаємо дрібні розриви між складами
+        if merged and a - merged[-1][1] <= 15:
+            merged[-1][1] = b
+        else:
+            merged.append([a, b])
+    merged = [[a * hop, b * hop] for a, b in merged if (b - a) >= 6]
+    return merged, {"on": on, "off": off}
+
+
+def refine_timings(words, env, hop=ENV_HOP):
+    """Точний початок і кінець кожного слова за відокремленим голосом:
+    • слово не може починатися, поки голос не зазвучав (у програші слів немає);
+    • слово закінчується тоді, коли голос стих;
+    • межу між сусідніми словами ставимо в найтихішу точку між ними (провал між складами)."""
+    segs, thr = vocal_segments(env, hop)
+    if not segs or not words:
+        return words
+    n = len(env)
+
+    def seg_after(t):
+        for a, b in segs:
+            if b > t + 0.02:
+                return a, b
+        return None
+
+    # 1) кожне слово — у відрізок голосу; слово в програші переноситься на найближчий спів далі
+    placed = []
+    for w in words:
+        s, e = float(w["s"]), float(w["e"])
+        idx = next((i for i, (a, b) in enumerate(segs) if a - 0.03 <= s < b), None)
+        if idx is None:
+            idx = next((i for i, (a, b) in enumerate(segs) if a > s), None)
+            if idx is None:                                     # після останнього співу — слово «вигадане»
+                continue
+            s = segs[idx][0]
+        if placed and idx < placed[-1][0]:                      # порядок слів не порушуємо
+            idx = placed[-1][0]
+        placed.append([idx, {**w, "s": s, "e": e}])
+    # 2) у кожному відрізку голосу: перше слово — з моменту, коли голос зазвучав;
+    #    межі між словами — у провалах гучності (між складами), кінець останнього — коли голос стих
+    dips_all = []
+    for i in range(8, n - 8):
+        v = env[i]
+        if v <= env[i - 1] and v <= env[i + 1] and max(env[i - 8], env[i + 8]) - v >= 3.0:
+            dips_all.append(i * hop)
+    out = []
+    groups = {}
+    for idx, w in placed:
+        groups.setdefault(idx, []).append(w)
+    for idx in sorted(groups):
+        a, b = segs[idx]
+        G = groups[idx]
+        if G[0]["s"] - a < 0.6:
+            G[0]["s"] = a
+        starts = [G[0]["s"]]
+        # очікувані початки: від розпізнавання, а якщо слова «злиплись» — пропорційно довжині слів
+        exp = [max(starts[0], min(b - 0.05, float(w["s"]))) for w in G]
+        if any(exp[i + 1] - exp[i] < 0.05 for i in range(len(exp) - 1)):
+            lens = [max(1, len(str(w["text"]))) for w in G]
+            tot, acc = sum(lens), 0
+            exp = []
+            for L_ in lens:
+                exp.append(starts[0] + (b - starts[0]) * acc / tot)
+                acc += L_
+        dips = [d for d in dips_all if a + 0.08 < d < b - 0.08]
+        used = set()
+        for i in range(1, len(G)):
+            target = exp[i]
+            cand = [d for d in dips if d not in used and d > starts[-1] + 0.08 and abs(d - target) <= 0.3]
+            t = min(cand, key=lambda d: abs(d - target)) if cand else max(target, starts[-1] + 0.08)
+            used.add(t)
+            starts.append(t)
+        for i, w in enumerate(G):
+            st_ = starts[i]
+            en = starts[i + 1] if i + 1 < len(G) else b
+            out.append({**w, "s": round(st_, 3), "e": round(max(en, st_ + 0.1), 3)})
+    return out
+
+
+def snap_onsets(words, env, hop=ENV_HOP):
+    """Сумісність: тепер усю роботу робить refine_timings."""
+    return refine_timings(words, env, hop)
+
+
+def order_words(words, gap=0.02):
+    """Чіткий порядок: кожне наступне слово з'являється не раніше за попереднє."""
+    out, prev = [], -1.0
+    for w in words:
+        s = max(float(w["s"]), prev + gap if prev >= 0 else 0.0)
+        e = max(float(w["e"]), s + 0.08)
+        out.append({**w, "s": round(s, 3), "e": round(e, 3)})
+        prev = s
+    return out
+
+
+def build_chunks(words, max_words, max_chars):
+    groups, cur = [], []
+    for w in words:
+        if cur:
+            new_line = w.get("line") is not None and w.get("line") != cur[-1].get("line")
+            back_edge = bool(w.get("back")) != bool(cur[-1].get("back"))       # підпевка — окремою фразою
+            if new_line or back_edge or w["s"] - cur[-1]["e"] > 0.7:
+                groups.append(cur)
+                cur = []
+        cur.append(w)
+    if cur:
+        groups.append(cur)
+    chunks = []
+    for g in groups:
+        chars = sum(len(x["text"]) + 1 for x in g)
+        n = min(max(-(-len(g) // max_words), -(-chars // max_chars), 1), len(g))
+        for k in range(n):
+            part = g[round(k * len(g) / n):round((k + 1) * len(g) / n)]
+            if part:
+                chunks.append(part)
+    return chunks
+
+
+def words_to_phrases(words, total, max_words=3, max_chars=24, lyrics="", env=None, refine=True):
+    """Слова з розпізнавання -> список фраз для редагування."""
+    # з точною гучністю голосу (env) довгі слова не підрізаємо навмання — межі уточнить refine_timings
+    ml = 30.0 if env else 1.2
+    words = clean_words(words, ml)
+    if lyrics.strip() and words:
+        words = clean_words(align_lyrics(words, parse_lyrics(lyrics)), ml)
+    # після точного вирівнювання час слів уже точний — не «підправляємо» його за гучністю
+    words = order_words(refine_timings(words, env or []) if refine else words)
+    chunks = build_chunks(words, max_words, max_chars)
+    phrases = []
+    for ci, ch in enumerate(chunks):
+        nxt = chunks[ci + 1][0]["s"] if ci + 1 < len(chunks) else total
+        end = min(ch[-1]["e"] + 0.25, nxt)
+        if nxt - end < 0.35:
+            end = nxt
+        phrases.append({"start": round(ch[0]["s"], 3), "end": round(min(end, total), 3),
+                        "words": [{"text": w["text"], "s": round(w["s"], 3), "e": round(w["e"], 3),
+                                   **({"p": w["p"]} if w.get("p", 1.0) < 0.5 else {}),
+                                   **({"miss": True} if w.get("miss") else {}),
+                                   **({"back": True} if w.get("back") else {}),
+                                   **({"line": w["line"]} if w.get("line") is not None else {}),
+                                   **({"icon": w["icon"]} if w.get("icon") else {})} for w in ch]})
+    return phrases
+
+
+def lyric_translations(text):
+    """«рядок // переклад» → {номер рядка: переклад} (нумерація та сама, що в parse_lyrics)."""
+    out = {}
+    for li, line in enumerate((text or "").splitlines()):
+        if "//" in line:
+            tr = line.split("//", 1)[1].strip()
+            if tr:
+                out[li] = tr
+    return out
+
+
+def lrc_times(text):
+    """Час рядків з LRC, якщо текст вставлено разом із ним: «[01:23.45] рядок» → {номер рядка: 83.45}."""
+    out = {}
+    for li, line in enumerate((text or "").splitlines()):
+        m = re.match(r"^\s*\[(\d{1,2}):(\d{2}(?:[.:]\d{1,3})?)\]", line)
+        if m and re.sub(r"^(\s*\[[^\]]*\])+", "", line).strip():
+            out[li] = int(m[1]) * 60 + float(m[2].replace(":", "."))
+    return out
+
+
+def clean_lyrics_text(text):
+    """Текст пісні без службового: часу LRC, [позначок], перекладу після «//»."""
+    lines = []
+    for line in (text or "").splitlines():
+        line = re.sub(r"\[[^\]]*\]", "", line.split("//", 1)[0]).strip()
+        if line:
+            lines.append(line)
+    return "\n".join(lines)
+
+
+def apply_lrc(phrases, text, song_start, total):
+    """Якщо в тексті є час рядків (LRC), рядок, що «з'їхав» від свого часу більш ніж на 0,6 с,
+    повертається на нього: усі фрази цього рядка зсуваються разом, не залазячи на сусідні.
+    Повертає скільки рядків виправлено."""
+    times = lrc_times(text)
+    if not times:
+        return 0
+    # групи: підряд фрази, що починаються з одного рядка тексту
+    groups = []
+    for i, ph in enumerate(phrases):
+        li = next((w.get("line") for w in ph["words"] if w.get("line") is not None), None)
+        if groups and li is not None and groups[-1][0] == li:
+            groups[-1][1].append(i)
+        else:
+            groups.append([li, [i]])
+    fixed = 0
+    for gi, (li, idx) in enumerate(groups):
+        if li not in times:
+            continue
+        first = phrases[idx[0]]
+        t = times[li] - song_start
+        if not (0 <= t < total):
+            continue
+        d = t - float(first["words"][0]["s"])
+        if abs(d) <= 0.6:
+            continue
+        g0, g1 = first["start"], phrases[idx[-1]]["end"]
+        lo = phrases[idx[0] - 1]["end"] if idx[0] else 0.0
+        hi = phrases[idx[-1] + 1]["start"] if idx[-1] + 1 < len(phrases) else total
+        d = max(lo - g0, min(d, hi - g1))                # не залазимо на сусідні рядки
+        if abs(d) < 0.15:
+            continue
+        for i in idx:
+            ph = phrases[i]
+            for w in ph["words"]:
+                w["s"], w["e"] = round(w["s"] + d, 3), round(w["e"] + d, 3)
+                w.pop("show", None)
+                w.pop("hide", None)
+            ph["start"], ph["end"] = round(ph["start"] + d, 3), round(ph["end"] + d, 3)
+        fixed += 1
+    return fixed
+
+
+def phrase_text(ph):
+    return " ".join(w["text"] for w in ph["words"])
+
+
+def set_phrase_text(ph, text):
+    tokens = text.split()
+    if not tokens:
+        ph["words"] = []
+        return
+    if len(tokens) == len(ph["words"]):
+        for w, t in zip(ph["words"], tokens):
+            w["text"] = t
+        return
+    s, e = ph["start"], ph["end"]
+    weights = [len(t) + 1 for t in tokens]
+    tot, t0, words = sum(weights), s, []
+    span = (e - s) * 0.85
+    for tok, wgt in zip(tokens, weights):
+        d = span * wgt / tot
+        words.append({"text": tok, "s": round(t0, 3), "e": round(t0 + d, 3)})
+        t0 += d
+    ph["words"] = words
+
+
+def retime_phrase(ph, start, end):
+    end = max(end, start + 0.1)
+    old_s, old_e = ph["start"], ph["end"]
+    k = (end - start) / max(old_e - old_s, 1e-6)
+    for w in ph["words"]:
+        w["s"] = round(start + (w["s"] - old_s) * k, 3)
+        w["e"] = round(start + (w["e"] - old_s) * k, 3)
+    ph["start"], ph["end"] = round(start, 3), round(end, 3)
+
+
+def split_phrase(ph):
+    ws = ph["words"]
+    if len(ws) < 2:
+        return [ph]
+    k = len(ws) // 2
+    mid = ws[k]["s"]
+    a = {**ph, "start": ph["start"], "end": mid, "words": ws[:k]}
+    b = {**ph, "start": mid, "end": ph["end"], "words": ws[k:]}
+    return [a, b]
+
+
+def merge_phrases(a, b):
+    return {**a, "start": a["start"], "end": max(a["end"], b["end"]), "words": a["words"] + b["words"]}
+
+
+def split_lines(texts, max_chars):
+    """Індекси слів, з яких починається другий рядок (якщо фраза задовга для одного)."""
+    total = sum(len(t) for t in texts) + len(texts) - 1
+    if total <= max_chars or len(texts) < 2:
+        return None
+    best, best_k, acc = 1e9, 1, 0
+    for k in range(1, len(texts)):
+        acc += len(texts[k - 1]) + 1
+        diff = abs(acc - (total - acc))
+        if diff < best:
+            best, best_k = diff, k
+    return best_k
+
+
+# ================================================================ style/ASS ==
+def font_px(style, W, H):
+    return max(8, round(min(W, H) * 0.065 * style["size"]))
+
+
+def max_line_chars(style, W, H):
+    px = font_px(style, W, H)
+    per_char = px * (0.72 + style["spacing"])
+    return max(6, int(W * 0.84 / per_char))
+
+
+def ass_time(t):
+    cs = int(round(max(t, 0) * 100))
+    return f"{cs // 360000}:{cs // 6000 % 60:02d}:{cs // 100 % 60:02d}.{cs % 100:02d}"
+
+
+def bgr(hex_color):
+    h = hex_color.lstrip("#")
+    return f"{h[4:6]}{h[2:4]}{h[0:2]}".upper()
+
+
+def _esc(t, upper):
+    t = t.replace("\\", "").replace("{", "(").replace("}", ")")
+    return t.upper() if upper else t
+
+
+def phrase_style(style, ph):
+    st = dict(DEFAULT_STYLE)
+    st.update(style or {})
+    st.update(ph.get("style") or {})
+    return st
+
+
+def watermark_event(st, W, H, total):
+    text = (st.get("wm_text") or "").strip().replace("\\", "").replace("{", "(").replace("}", ")")
+    if not st.get("wm_on") or not text or total <= 0:
+        return []
+    size = max(8, round(min(W, H) * 0.04 * float(st.get("wm_size", 1.0))))
+    a = f"{round(255 * (1 - max(0.05, min(1.0, float(st.get('wm_opacity', 0.5)))))):02X}"
+    y = round(H - max(size * 1.6, H * 0.06))
+    sa = f"{min(255, 255 - int((255 - int(a, 16)) * 0.35)):02X}"     # тінь ледь помітна, пропорційно видимості
+    tags = (f"\\an2\\pos({W // 2},{y})\\fn{st['font']}\\fs{size}\\fsp{round(size * 0.15, 1)}"
+            f"\\b0\\i0\\1c&HFFFFFF&\\1a&H{a}&\\3c&H000000&\\3a&H{sa}&\\bord{max(1, size // 12)}\\shad0\\blur{max(1, size // 8)}")
+    return [f"Dialogue: 2,{ass_time(0)},{ass_time(total + 1)},Main,,0,0,0,,{{{tags}}}{text}"]
+
+
+def write_ass(phrases, style, W, H, path, total=0.0):
+    base = phrase_style(style, {})
+    lines = [
+        "[Script Info]", "ScriptType: v4.00+", f"PlayResX: {W}", f"PlayResY: {H}",
+        "WrapStyle: 2", "ScaledBorderAndShadow: yes", "",
+        "[V4+ Styles]",
+        "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
+        "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, "
+        "Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
+        f"Style: Main,{base['font']},{font_px(base, W, H)},&H00FFFFFF,&H000000FF,&H00000000,"
+        f"&H00000000,0,0,0,0,100,100,0,0,1,0,0,5,0,0,0,1",
+        "", "[Events]",
+        "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
+    ]
+    for ph in phrases:
+        if ph["words"] and ph["end"] > ph["start"]:
+            lines += phrase_events(ph, phrase_style(style, ph), W, H)
+    lines += watermark_event(base, W, H, total)
+    Path(path).write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def phrase_events(ph, st, W, H):
+    ph = {**ph, "words": [w for w in ph["words"] if str(w.get("text", "")).strip()]}   # порожні місця не показуємо
+    if not ph["words"]:
+        return []
+    s, e = ph["start"], ph["end"]
+    dur_ms = int((e - s) * 1000)
+    A = max(0, min(int(st["anim_ms"]), dur_ms // 3))
+    F = min(200, dur_ms // 4)
+    size = font_px(st, W, H)
+    x, y = W // 2, round(H * st["position"])
+    glow = max(1, round(size * 0.45 * st["glow_size"]))
+    blur = round(glow * 1.3)
+    ga = f"{round(255 * (1 - max(0.0, min(1.0, st['glow'])))):02X}"
+    col, hl, gcol = bgr(st["color"]), bgr(st["highlight"]), bgr(st["glow_color"])
+    anim = st["animation"]
+
+    common = (f"\\fn{st['font']}\\fs{size}\\fsp{round(size * st['spacing'], 1)}"
+              f"\\b{1 if st['bold'] else 0}\\i{1 if st['italic'] else 0}")
+    if anim == "slide":
+        pos = f"\\move({x},{y + round(size * 0.7)},{x},{y},0,{A})"
+    else:
+        pos = f"\\pos({x},{y})"
+    head = f"\\an5{pos}{common}"
+    if anim == "none":
+        fad = ""
+    elif anim in ("typewriter", "words"):
+        fad = f"\\fad(0,{F})"
+    else:
+        fad = f"\\fad({A},{F})"
+    if anim == "zoom":
+        head += "\\fscx70\\fscy70\\t(0,%d,\\fscx100\\fscy100)" % A
+    head += fad
+
+    texts = [_esc(w["text"], st["uppercase"]) for w in ph["words"]]
+    brk = split_lines(texts, max_line_chars(st, W, H))
+
+    def join(parts):
+        out = []
+        for i, p in enumerate(parts):
+            if i:
+                out.append("\\N" if i == brk else " ")
+            out.append(p)
+        return "".join(out)
+
+    glow_parts, text_parts = list(texts), list(texts)
+    if anim == "typewriter":
+        n_chars = sum(len(t) for t in texts)
+        step = max(15, min(60, int(dur_ms * 0.6 / max(n_chars, 1))))
+        k = 0
+        for i, t in enumerate(texts):
+            g, tx = [], []
+            for ch in t:
+                t1 = k * step
+                g.append(f"{{\\3a&HFF&\\t({t1},{t1 + 1},\\3a&H{ga}&)}}{ch}")
+                tx.append(f"{{\\1a&HFF&\\t({t1},{t1 + 1},\\1a&H00&)}}{ch}")
+                k += 1
+            glow_parts[i], text_parts[i] = "".join(g), "".join(tx)
+    elif anim == "words":
+        for i, (w, t) in enumerate(zip(ph["words"], texts)):
+            t1 = max(0, int((w["s"] - s) * 1000))
+            glow_parts[i] = f"{{\\3a&HFF&\\t({t1},{t1 + 150},\\3a&H{ga}&)}}{t}"
+            text_parts[i] = f"{{\\1a&HFF&\\t({t1},{t1 + 150},\\1a&H00&)}}{t}"
+    elif anim == "karaoke":
+        for i, (w, t) in enumerate(zip(ph["words"], texts)):
+            t1 = max(0, int((w["s"] - s) * 1000))
+            t2 = max(t1 + 100, int((w["e"] - s) * 1000))
+            text_parts[i] = (f"{{\\1a&H99&\\t({t1},{t1 + 80},\\1a&H00&\\1c&H{hl}&)"
+                             f"\\t({t2},{t2 + 120},\\1c&H{col}&)}}{t}")
+
+    # слова зі своїм часом появи/зникнення (задані вручну в редакторі)
+    for i, (w, tx) in enumerate(zip(ph["words"], texts)):
+        show, hide = w.get("show"), w.get("hide")
+        t1 = int((show - s) * 1000) if show is not None and show > s + 0.03 else None
+        t2 = int((hide - s) * 1000) if hide is not None and hide < e - 0.03 else None
+        if t1 is None and t2 is None:
+            continue
+        ta, gaa = "", ""
+        if t1 is not None:
+            ta += f"\\1a&HFF&\\t({t1},{t1 + 120},\\1a&H00&)"
+            gaa += f"\\3a&HFF&\\t({t1},{t1 + 120},\\3a&H{ga}&)"
+        if t2 is not None:
+            ta += f"\\t({max(0, t2 - 100)},{t2},\\1a&HFF&)"
+            gaa += f"\\t({max(0, t2 - 100)},{t2},\\3a&HFF&)"
+        extra = ""
+        if anim == "karaoke":                              # підсвітку слова зберігаємо
+            k1 = max(0, int((w["s"] - s) * 1000))
+            k2 = max(k1 + 100, int((w["e"] - s) * 1000))
+            extra = f"\\t({k1},{k1 + 80},\\1c&H{hl}&)\\t({k2},{k2 + 120},\\1c&H{col}&)"
+        text_parts[i] = f"{{{ta}{extra}}}{tx}{{\\1a&H00&}}"
+        glow_parts[i] = f"{{{gaa}}}{tx}{{\\3a&H{ga}&}}"
+
+    glow_head = f"{{{head}\\1a&HFF&\\3c&H{gcol}&\\3a&H{ga}&\\bord{glow}\\blur{blur}}}"
+    if anim == "blur":
+        tb = f"\\blur{max(4, size // 4)}\\t(0,{A},\\blur0.6)"
+    else:
+        tb = "\\blur0.6"
+    text_head = f"{{{head}\\1c&H{col}&\\bord0\\shad0{tb}}}"
+    ts, te = ass_time(s), ass_time(e)
+    evs = []
+    if st["glow"] > 0:
+        evs.append(f"Dialogue: 0,{ts},{te},Main,,0,0,0,,{glow_head}{join(glow_parts)}")
+    evs.append(f"Dialogue: 1,{ts},{te},Main,,0,0,0,,{text_head}{join(text_parts)}")
+    return evs
+
+
+# ==================================================================== montage ==
+def video_size(path):
+    """Розмір кадру з урахуванням повороту (відео з телефона)."""
+    out = subprocess.run([FFPROBE, "-v", "error", "-select_streams", "v:0",
+                          "-show_entries", "stream=width,height:stream_tags=rotate:stream_side_data=rotation",
+                          "-of", "json", str(path)], capture_output=True, text=True,
+                         creationflags=NO_WINDOW).stdout
+    st = json.loads(out)["streams"][0]
+    w, h = int(st["width"]), int(st["height"])
+    rot = 0
+    try:
+        rot = int(float(st.get("tags", {}).get("rotate", 0)))
+    except ValueError:
+        pass
+    for sd in st.get("side_data_list", []) or []:
+        if "rotation" in sd:
+            rot = int(float(sd["rotation"]))
+    if abs(rot) % 180 == 90:
+        w, h = h, w
+    return w, h
+
+
+def frame_size(project):
+    fmt = project.get("format", "vertical")
+    if fmt in FORMATS:
+        return FORMATS[fmt][0], FORMATS[fmt][1]
+    w, h = video_size(project["clips"][0]["path"])
+    k = min(1.0, 1920 / max(w, h))                        # не більше Full HD
+    return int(w * k) // 2 * 2, int(h * k) // 2 * 2
+
+
+def thumbnail(video, out_jpg, width=360):
+    d = media_duration(video)
+    run([FFMPEG, "-y", "-v", "error", "-ss", f"{min(1.0, d / 3):.2f}", "-i", str(video),
+         "-frames:v", "1", "-vf", f"scale={width}:-2", "-q:v", "4", str(out_jpg)])
+
+
+def _song_features(song):
+    """Гучність і «гармонія» (12 нот) кожні 0,5 с — для пошуку приспіву."""
+    import numpy as np
+    key = ("feat", str(song), Path(song).stat().st_mtime)
+    if key in _dur_cache:
+        return _dur_cache[key]
+    data = load_pcm(song, 8000, 1)[0]
+    hop = 4000
+    n = data.size // hop
+    if n < 4:
+        _dur_cache[key] = (np.zeros(max(n, 1)), np.zeros((max(n, 1), 12)))
+        return _dur_cache[key]
+    fr = data[: n * hop].reshape(n, hop)
+    rms = np.sqrt((fr ** 2).mean(axis=1))
+    spec = np.abs(np.fft.rfft(fr * np.hanning(hop), axis=1))
+    freqs = np.fft.rfftfreq(hop, 1 / 8000)
+    ok = (freqs > 80) & (freqs < 3500)
+    pc = np.round(12 * np.log2(freqs[ok] / 440.0)).astype(int) % 12
+    chroma = np.zeros((n, 12))
+    for k in range(12):
+        chroma[:, k] = spec[:, ok][:, pc == k].sum(axis=1)
+    chroma /= np.linalg.norm(chroma, axis=1, keepdims=True) + 1e-9
+    _dur_cache[key] = (rms, chroma)
+    return rms, chroma
+
+
+def segment_scores(song, length):
+    """Оцінка кожного можливого початку: гучність + скільки разів ця музика повторюється (приспів повторюється)."""
+    import numpy as np
+    rms, chroma = _song_features(song)
+    n = rms.size
+    win = max(1, int(length * 2))
+    if win >= n:
+        return np.zeros(1), win
+    csum = np.concatenate([[0], np.cumsum(rms)])
+    loud = (csum[win:] - csum[:-win]) / win
+    sim = chroma @ chroma.T                               # схожість кожної пів-секунди з кожною
+    m = loud.size
+    rep = np.zeros(m)
+    for i in range(0, m, 2):                              # кожну 1 с — швидко навіть для довгих пісень
+        best = 0.0
+        for j in range(0, m, 2):
+            if abs(i - j) < win:                          # шукаємо повтор в іншому місці пісні
+                continue
+            d = float(np.mean(np.diagonal(sim[i:i + win, j:j + win])))
+            best = max(best, d)
+        rep[i] = best
+        if i + 1 < m:
+            rep[i + 1] = best
+    norm = lambda x: (x - x.min()) / (x.max() - x.min() + 1e-9)
+    return 0.55 * norm(loud) + 0.45 * norm(rep), win
+
+
+def best_segment(song, length, lead=0.0):
+    """Початок приспіву: найгучніший шматок, що повторюється в пісні."""
+    import numpy as np
+    score, win = segment_scores(song, length)
+    if score.size <= 1:
+        return 0.0
+    rms, _ = _song_features(song)
+    i = int(score.argmax())
+    j = max(0, i - 4)                                     # трохи раніше, якщо перед цим тихіше — з початку фрази
+    i = j + int(np.argmin(rms[j:i + 1])) if i > j else i
+    return round(max(0.0, i * 0.5 - float(lead or 0)), 1)       # «з запасом»: вступ перед приспівом
+
+
+def best_segments(song, length, count):
+    """Кілька найкращих шматків, що не перетинаються (для кількох роликів з однієї пісні)."""
+    score, win = segment_scores(song, length)
+    if score.size <= 1:
+        return [0.0]
+    order = sorted(range(score.size), key=lambda i: -score[i])
+    picked = []
+    for i in order:
+        if all(abs(i - p) >= win for p in picked):
+            picked.append(i)
+            if len(picked) >= count:
+                break
+    return sorted(round(i * 0.5, 1) for i in picked)
+
+
+def song_mood(song, start, end, lyrics=""):
+    """«Здивуй мене»: темп, енергія, яскравість і лад шматка пісні + настрій тексту → настрій ролика."""
+    import numpy as np
+    start = max(0.0, float(start)); end = max(start + 6.0, float(end))
+    sr = 8000
+    x = load_pcm(song, sr, 1, start, min(60.0, end - start))[0]
+    if x.size < sr * 6 and start > 0:                   # шматок за кінцем пісні — беремо з початку
+        start, end = 0.0, end - start
+        x = load_pcm(song, sr, 1, 0.0, min(60.0, end))[0]
+    if x.size < sr * 3:
+        raise ValueError("Шматок пісні закороткий")
+    # темп
+    bpm = 0
+    try:
+        b = beat_grid(song, start, min(end, start + 40))
+        if len(b) >= 4:
+            bpm = round(60 / ((b[-1] - b[0]) / (len(b) - 1)))
+    except Exception:
+        pass
+    # енергія (гучність і «щільність» ударів) і яскравість (центр спектра)
+    hop = sr // 2
+    n = x.size // hop
+    fr = x[: n * hop].reshape(n, hop)
+    rms = np.sqrt((fr ** 2).mean(axis=1)) + 1e-9
+    db = 20 * np.log10(rms)
+    loud = float(np.clip((np.median(db) + 30) / 22, 0, 1))          # ≈ -30 дБ → 0, ≈ -8 дБ → 1
+    spec = np.abs(np.fft.rfft(fr * np.hanning(hop), axis=1))
+    freqs = np.fft.rfftfreq(hop, 1 / sr)
+    cent = float((spec * freqs).sum() / max(spec.sum(), 1e-9))
+    bright = float(np.clip((cent - 500) / 1300, 0, 1))
+    # лад: мажор чи мінор (профілі Крумгансля)
+    ok = (freqs > 80) & (freqs < 2000)
+    pc = np.round(12 * np.log2(freqs[ok] / 440.0)).astype(int) % 12
+    ch = np.array([spec[:, ok][:, pc == k].sum() for k in range(12)])
+    ch = np.roll(ch, -3)                                             # від «до»
+    maj = np.array([6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88])
+    mnr = np.array([6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17])
+    cm = max(np.corrcoef(ch, np.roll(maj, k))[0, 1] for k in range(12))
+    cn = max(np.corrcoef(ch, np.roll(mnr, k))[0, 1] for k in range(12))
+    minor = bool(cn > cm)
+    # текст
+    t = (lyrics or "").lower()
+    love = sum(t.count(w) for w in ("кохан", "любл", "любов", "серц", "цілу", "обійм", "ніжн", "мила", "милий", "love", "heart"))
+    sad = sum(t.count(w) for w in ("сльоз", "плак", "сум", "біль", "болить", "самот", "прощ", "розлук", "сам ", "сама ", "темряв", "холод"))
+    party = sum(t.count(w) for w in ("танц", "вечірк", "гуля", "драйв", "кайф", "вогонь", "party", "dance"))
+    # «ударність»: скільки різких атак за секунду (барабани — багато, балада — мало)
+    h2 = 160                                            # 20 мс
+    m = x.size // h2
+    e = np.sqrt((x[: m * h2].reshape(m, h2) ** 2).mean(axis=1)); e = e + max(1e-4, 0.1 * float(np.median(e)))   # тиша не дає «атак»
+    e = np.convolve(e, np.ones(3) / 3, mode="same")    # биття нот між собою — не атака
+    le = np.log(e)
+    fl = np.maximum(0, le - np.concatenate([le[:2], le[:-2]]))   # приріст за 40 мс
+    peaks, last = 0, -99
+    for i in np.flatnonzero(fl > 0.3):
+        if i - last >= 6:                               # не частіше ніж раз на 120 мс
+            peaks += 1; last = i
+    dens = float(np.clip((peaks / (m * 0.02) - 0.8) / 3.5, 0, 1))
+    fast = bpm >= 118
+    slow = 0 < bpm < 92
+    tempo = min(max(bpm - 70, 0), 80) / 80 if bpm else 0.5
+    energy = round(0.35 * loud + 0.35 * dens + 0.30 * tempo, 2)
+    if party >= 3:
+        mood = "dance"
+    elif energy >= 0.68 or (fast and energy > 0.55):
+        mood = "energetic"
+    elif fast or (energy >= 0.55 and not minor) or (energy >= 0.45 and loud > 0.65 and not minor):
+        mood = "dance"
+    elif love >= 3 and not (sad > love):
+        mood = "romantic"
+    elif (minor and (slow or energy < 0.45)) or sad >= 3:
+        mood = "sad"
+    elif slow or energy < 0.4:
+        mood = "calm"
+    else:
+        mood = "dreamy" if minor or bright < 0.4 else "calm"
+    return {"bpm": bpm, "energy": energy, "bright": round(bright, 2), "minor": minor, "loud": round(loud, 2), "dens": round(dens, 2),
+            "love": love, "sad": sad, "party": party, "mood": mood}
+
+
+def beat_grid(song, start, end):
+    """Удари (долі такту) в пісні — щоб шматок починався і закінчувався в ритм."""
+    import numpy as np
+    sr, hop = 8000, 80                                    # 10 мс
+    x = load_pcm(song, sr, 1, max(0.0, start - 8), (end - start) + 16)[0]
+    off = max(0.0, start - 8)
+    n = x.size // hop
+    if n < 200:
+        return []
+    e = np.sqrt((x[: n * hop].reshape(n, hop) ** 2).mean(axis=1))
+    flux = np.maximum(0, np.diff(np.log(e + 1e-6), prepend=0))
+    flux -= np.convolve(flux, np.ones(20) / 20, mode="same")
+    flux = np.maximum(flux, 0)
+    ac = np.correlate(flux, flux, mode="full")[n - 1:]
+    lo, hi = int(60 / 180 / 0.01), int(60 / 70 / 0.01)    # 70–180 ударів на хвилину
+    period = lo + int(np.argmax(ac[lo:hi]))
+    phase = max(range(period), key=lambda p: flux[p::period].sum())
+    return [round(off + (phase + k * period) * 0.01, 3) for k in range((n - phase) // period + 1)]
+
+
+def cover_colors(img):
+    """Темний і світлий кольори з обкладинки — для власної теми."""
+    import numpy as np
+    raw = subprocess.run([FFMPEG, "-v", "error", "-i", str(img), "-vf", "scale=24:24", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                         capture_output=True, creationflags=NO_WINDOW).stdout
+    px = np.frombuffer(raw, dtype=np.uint8).reshape(-1, 3).astype(float)
+    if px.size == 0:
+        raise ValueError("Не вдалось прочитати обкладинку")
+    w = np.array([0.299, 0.587, 0.114])
+    lum = px @ w
+    sat = px.max(axis=1) - px.min(axis=1)
+    dark_pool = px[lum <= np.percentile(lum, 35)]
+    light_pool = px[lum >= np.percentile(lum, 65)]
+
+    def vivid(pool):                                      # найнасиченіша третина кольорів
+        sp = pool.max(axis=1) - pool.min(axis=1)
+        return pool[np.argsort(-sp)[: max(1, len(pool) // 3)]].mean(axis=0)
+    d, l = vivid(dark_pool), vivid(light_pool)
+    # чіткий контраст: темний — глибоко темний, світлий — майже білий, але з відтінком обкладинки
+    d = d * (38.0 / max(1.0, float(d @ w))) if float(d @ w) > 38 else d
+    l = l + (255 - l) * 0.8
+    hx = lambda c: "#" + "".join(f"{int(max(0, min(255, v))):02x}" for v in c)
+    return hx(d), hx(l)
+
+
+def environment_check():
+    """Що з потрібного є на комп'ютері — для попереджень у програмі."""
+    import shutil as _sh
+    issues = []
+    for exe, name in ((FFMPEG, "FFmpeg"), (FFPROBE, "ffprobe")):
+        if not (Path(exe).exists() or _sh.which(str(exe))):
+            issues.append(f"Не знайдено {name} — без нього відео не зробити. {FIX_HINT}")
+    try:
+        free = _sh.disk_usage(str(DATA_DIR if DATA_DIR.exists() else Path.home())).free / 2 ** 30
+        if free < 2:
+            issues.append(f"На диску лишилось {free:.1f} ГБ — звільни місце, інакше ролики можуть не зберегтись.")
+    except OSError:
+        pass
+    ram = free_ram_gb()
+    if ram is not None and ram < 1.5:
+        issues.append(f"Вільної пам'яті лише {ram:.1f} ГБ — закрий зайві програми, розпізнавання може бути повільним.")
+    return issues
+
+
+def total_ram_gb():
+    return free_ram_gb(total=True) or 0
+
+
+def free_ram_gb(total=False):
+    try:
+        if os.name == "nt":
+            import ctypes
+
+            class MS(ctypes.Structure):
+                _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong), ("ullTotalPhys", ctypes.c_ulonglong),
+                            ("ullAvailPhys", ctypes.c_ulonglong), ("ullTotalPageFile", ctypes.c_ulonglong),
+                            ("ullAvailPageFile", ctypes.c_ulonglong), ("ullTotalVirtual", ctypes.c_ulonglong),
+                            ("ullAvailVirtual", ctypes.c_ulonglong), ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+            m = MS()
+            m.dwLength = ctypes.sizeof(MS)
+            ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
+            return (m.ullTotalPhys if total else m.ullAvailPhys) / 2 ** 30
+        return os.sysconf("SC_PHYS_PAGES" if total else "SC_AVPHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") / 2 ** 30
+    except Exception:
+        return None
+
+
+def fit_clips(clips, length, td=0.4):
+    """Підганяє тривалість кліпів під вибраний шматок пісні.
+    Довші — пропорційно підрізаються, коротші — пропорційно подовжуються (кліп повторюється)."""
+    n = len(clips)
+    if not n:
+        return clips
+    durs = [float(c["duration"]) for c in clips]
+    need = length + td * (n - 1)
+    k = need / max(1e-6, sum(durs))
+    for c, d in zip(clips, durs):
+        c["source_duration"] = d
+        c["duration"] = round(max(0.5, d * k), 3)
+    return clips
+
+
+def video_total(clips, td=0.4):
+    durs = [float(c["duration"]) for c in clips]
+    return max(0.5, sum(durs) - td * max(0, len(durs) - 1))
+
+
+def font_family(path):
+    """Назва шрифту з .ttf/.otf (таблиця name), щоб передати її в libass."""
+    import struct
+    try:
+        data = Path(path).read_bytes()
+        num = struct.unpack(">H", data[4:6])[0]
+        for i in range(num):
+            tag, _, off, ln = struct.unpack(">4sIII", data[12 + 16 * i: 28 + 16 * i])
+            if tag == b"name":
+                fmt_, count, sto = struct.unpack(">HHH", data[off:off + 6])
+                best = None
+                for k in range(count):
+                    pid, eid, lid, nid, l2, o2 = struct.unpack(">6H", data[off + 6 + 12 * k: off + 18 + 12 * k])
+                    if nid in (1, 16) and pid == 3:
+                        s = data[off + sto + o2: off + sto + o2 + l2].decode("utf-16-be", "ignore")
+                        if nid == 16 or best is None:
+                            best = s
+                return best
+    except Exception:
+        return None
+    return None
+
+
+def custom_fonts():
+    out = []
+    if FONTS_DIR.is_dir():
+        for f in sorted(FONTS_DIR.iterdir()):
+            if f.suffix.lower() in (".ttf", ".otf"):
+                name = font_family(f)
+                if name and name not in out:
+                    out.append(name)
+    return out
+
+
+def song_span(project):
+    song = project["song"]
+    start = float(project.get("song_start", 0))
+    full = media_duration(song)
+    dur = float(project.get("song_duration", 0)) or (full - start)
+    return start, max(0.5, min(dur, full - start))
+
+
+def layout_clips(clips, total):
+    """Розкладає кліпи на часовій шкалі. Останній кліп завжди тягнеться до кінця пісні."""
+    out, t = [], 0.0
+    n = len(clips)
+    for i, c in enumerate(clips):
+        remaining = total - t
+        if remaining <= 0.05:
+            break
+        last = i == n - 1
+        dur = remaining if last else min(max(float(c.get("duration", 3)), 0.3), remaining)
+        item = {"path": c["path"], "src_start": float(c.get("src_start", 0)),
+                "focus": float(c.get("focus", 0.5)), "t": t, "dur": dur,
+                "trans": "cut", "td": 0.0, "index": i}
+        out.append(item)
+        if last or dur >= remaining - 1e-6:
+            break
+        trans = c.get("transition", "cut")
+        if trans != "cut":
+            nxt = float(clips[i + 1].get("duration", 3)) if i + 1 < n - 1 else 1e9
+            td = min(float(c.get("trans_dur", 0.5)), dur * 0.45, nxt * 0.45)
+            if td >= 0.04:
+                item["trans"], item["td"] = trans, td
+        t += dur - item["td"]
+    if out:
+        last = out[-1]
+        last["trans"], last["td"] = "cut", 0.0
+        last["dur"] = total - last["t"]
+        if len(out) > 1:
+            prev = out[-2]
+            rest = total - prev["t"] - prev["dur"]
+            if prev["td"] > 9 * rest:
+                prev["td"] = 9 * rest
+                if prev["td"] < 0.04:
+                    prev["trans"], prev["td"] = "cut", 0.0
+                last["t"] = prev["t"] + prev["dur"] - prev["td"]
+                last["dur"] = total - last["t"]
+    return out
+
+
+def clip_at(layout, t):
+    for c in reversed(layout):
+        if t >= c["t"]:
+            return c
+    return layout[0]
+
+
+def _clip_filter(i, c, W, H, fps):
+    fx = min(max(c["focus"], 0.0), 1.0)
+    return (f"[{i}:v]setpts=PTS-STARTPTS,fps={fps},trim=duration={c['dur']:.3f},setpts=PTS-STARTPTS,"
+            f"scale={W}:{H}:force_original_aspect_ratio=increase,"
+            f"crop={W}:{H}:(iw-{W})*{fx:.3f}:(ih-{H})/2,setsar=1,format=yuv420p,settb=AVTB[v{i}]")
+
+
+# ---- якість готового відео: рівень стиснення, розмір кадру, кадрів за секунду
+VQ = {
+    "normal": {"name": "Звичайна", "preset": "veryfast", "crf": 19, "ab": "192k", "qsv": True,
+               "hint": "швидко, добре для чернеток і перегляду"},
+    "high":   {"name": "Висока", "preset": "medium", "crf": 16, "ab": "256k", "qsv": False,
+               "hint": "майже без втрат на око, рендер ~1,5–2× довший"},
+    "max":    {"name": "Найвища", "preset": "slow", "crf": 12, "ab": "320k", "qsv": False,
+               "hint": "без видимих втрат, найбільший файл, рендер ~2–3× довший"},
+}
+VRES = {"1080": 1.0, "1440": 4 / 3, "2160": 2.0}
+VRES_NAMES = {"1080": "Full HD (1080p)", "1440": "2K (1440p)", "2160": "4K (2160p)"}
+VFPS = (30, 60)
+VQ_DEFAULT = {"q": "normal", "res": "1080", "fps": 30}
+
+
+def vq_clean(v):
+    v = v if isinstance(v, dict) else {}
+    q = v.get("q") if v.get("q") in VQ else VQ_DEFAULT["q"]
+    res = str(v.get("res")) if str(v.get("res")) in VRES else VQ_DEFAULT["res"]
+    try:
+        fps = int(v.get("fps") or 30)
+    except (TypeError, ValueError):
+        fps = 30
+    return {"q": q, "res": res, "fps": fps if fps in VFPS else 30}
+
+
+def vq_of(project):
+    """Якість ролика. Чернетка завжди звичайна, 1080p-половинка, 30 к/с."""
+    v = vq_clean(project.get("vq"))
+    if project.get("draft"):
+        v = {**VQ_DEFAULT}
+    return v
+
+
+def vq_scale(project, W, H):
+    k = VRES[vq_of(project)["res"]]
+    return int(round(W * k / 2)) * 2, int(round(H * k / 2)) * 2
+
+
+def vq_allows_qsv(project):
+    return VQ[vq_of(project)["q"]]["qsv"]
+
+
+def video_enc_args(project, encoder="x264", tune=None):
+    """Аргументи кодувальника для фінального відео (ті самі для кожного шматка — щоб склеювалось без перекодування)."""
+    v = vq_of(project)
+    q = VQ[v["q"]]
+    if encoder == "qsv" and q["qsv"]:
+        return ["-c:v", "h264_qsv", "-preset", "veryfast", "-global_quality", "21", "-pix_fmt", "nv12"]
+    a = ["-c:v", "libx264", "-preset", q["preset"], "-crf", str(q["crf"]), "-profile:v", "high", "-pix_fmt", "yuv420p"]
+    if v["q"] == "normal":
+        if tune:
+            a += ["-tune", tune]
+    else:                       # aq-mode 3 — менше «сходинок» на темних плавних градієнтах
+        a += ["-x264-params", "aq-mode=3:aq-strength=0.9"]
+    return a
+
+
+def audio_bitrate(project):
+    return VQ[vq_of(project)["q"]]["ab"]
+
+
+def vq_label(project):
+    v = vq_of(project)
+    return f"{VQ[v['q']]['name']} · {VRES_NAMES[v['res']]} · {v['fps']} к/с"
+
+
+def build_render_cmd(project, out_path, workdir, preview=False, progress=True, encoder="x264", hwaccel=False):
+    """Готує команду FFmpeg для прев'ю (без тексту, мала якість) або фінального експорту."""
+    W, H = frame_size(project)
+    fps = 30
+    if not preview:
+        W, H = vq_scale(project, W, H)
+        fps = vq_of(project)["fps"]
+    if preview:
+        k = 540 / max(W, H) if max(W, H) > 540 else 1
+        W, H = int(W * k) // 2 * 2, int(H * k) // 2 * 2
+        fps = 25
+    start, total = song_span(project)
+    lay = layout_clips(project["clips"], total)
+    if not lay:
+        raise ValueError("Додай хоча б одне відео")
+    cmd = [FFMPEG, "-y", "-v", "error", "-nostats"]
+    if progress:
+        cmd += ["-progress", "pipe:1"]
+    for c in lay:
+        if hwaccel:                                   # декодування відео відеокартою (якщо вміє)
+            cmd += ["-hwaccel", "auto"]
+        cmd += ["-stream_loop", "-1", "-ss", f"{c['src_start']:.3f}", "-i", str(c["path"])]
+    cmd += ["-ss", f"{start:.3f}", "-t", f"{total:.3f}", "-i", str(project["song"])]
+    parts = [_clip_filter(i, c, W, H, fps) for i, c in enumerate(lay)]
+    cur = "v0"
+    for i in range(1, len(lay)):
+        prev = lay[i - 1]
+        if prev["trans"] == "cut":
+            parts.append(f"[{cur}][v{i}]concat=n=2:v=1:a=0[x{i}]")
+        else:
+            parts.append(f"[{cur}][v{i}]xfade=transition={prev['trans']}:"
+                         f"duration={prev['td']:.3f}:offset={lay[i]['t']:.3f}[x{i}]")
+        cur = f"x{i}"
+    wm = phrase_style(project.get("style"), {})
+    if not preview and (project.get("phrases") or (wm.get("wm_on") and wm.get("wm_text"))):
+        write_ass(project.get("phrases", []), project.get("style", {}), W, H, Path(workdir) / "subs.ass", total)
+        fonts = ":fontsdir=fonts" if _copy_fonts(workdir) else ""
+        parts.append(f"[{cur}]subtitles=filename=subs.ass{fonts}[vout]")
+    else:
+        parts.append(f"[{cur}]null[vout]")
+    na = len(lay)
+    fade_st = max(0.0, total - 0.5)
+    parts.append(f"[{na}:a]{audio_chain(project, total)}[aout]")
+    graph = ";".join(parts)
+    # для журналу/діагностики; сам граф передаємо прямо в команді —
+    # -filter_complex_script прибрали в нових версіях FFmpeg
+    (Path(workdir) / ("graph_preview.txt" if preview else "graph.txt")).write_text(graph, encoding="utf-8")
+    cmd += ["-filter_complex", graph, "-map", "[vout]", "-map", "[aout]",
+            "-t", f"{total:.3f}"]
+    if preview:
+        cmd += ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "30", "-g", "10",
+                "-c:a", "aac", "-b:a", "128k"]
+    else:                                          # якість — з налаштування ролика (Quick Sync лише для «Звичайної»)
+        cmd += [*video_enc_args(project, encoder), "-c:a", "aac", "-b:a", audio_bitrate(project), "-movflags", "+faststart"]
+    if preview:
+        cmd += ["-pix_fmt", "yuv420p"]
+    cmd += [str(Path(out_path).resolve())]
+    return [str(c) for c in cmd], total
+
+
+LOOP_X = 0.8             # зациклений ролик: стільки секунд кінця плавно «заходить» у початок
+
+
+def is_loop(project):
+    return bool(project.get("loop") or (project.get("lyric") or {}).get("loop"))
+
+
+# Н86: характер звуку (до вирівнювання гучності)
+AUDIO_EQ = {
+    "bass": "bass=g=5:f=100:w=0.7,",
+    "voice": "equalizer=f=2800:t=q:w=1.1:g=3.5,equalizer=f=250:t=q:w=1:g=-2,",
+    "warm": "bass=g=2.5:f=150,treble=g=-2.5:f=6000,",
+    "bright": "treble=g=3:f=7000,",
+    "radio": "highpass=f=320,lowpass=f=3600,acompressor=threshold=0.12:ratio=4,",
+}
+AUDIO_EQ_NAMES = {"": "Як у пісні", "bass": "Більше басу", "voice": "Ясніший голос", "warm": "Тепліше", "bright": "Яскравіше",
+                  "radio": "Старе радіо"}
+
+
+def audio_chain(project, total, fades=True):
+    vol = float(project.get("volume", 1.0) or 1.0)
+    chain = AUDIO_EQ.get((project.get("lyric") or {}).get("audio_eq") or project.get("audio_eq") or "", "")
+    li = project.get("loud_i", -14)
+    if project.get("loudnorm", True) and li not in (None, "off"):
+        # гучність як у соцмережах (−14 LUFS): ролик не тихіший і не гучніший за інші в стрічці.
+        # Раніше цей рядок замінював ланцюжок — і вибраний «тембр» (більше басу, ясніший голос…) губився
+        chain += f"loudnorm=I={float(li):g}:TP=-1.5:LRA=11,aresample=44100,"
+    if fades and not is_loop(project):
+        if project.get("echo_tail") or (project.get("lyric") or {}).get("echo_tail"):
+            # відлуння в кінці: останні 1,8 с звук «розчиняється» з луною, а не обривається
+            t0 = max(0.0, total - 1.8)
+            chain += (f"asplit[et0][et1];[et1]atrim={t0:.3f},asetpts=PTS-STARTPTS,aecho=0.8:0.7:220|440:0.45|0.3,"
+                      f"adelay={int(t0 * 1000)}|{int(t0 * 1000)},volume=0.7[et2];[et0][et2]amix=inputs=2:duration=first:normalize=0,")
+        chain += f"afade=t=in:d=0.3,afade=t=out:st={max(0.0, total - 1.0):.3f}:d=1.0"
+    else:
+        chain += "anull"
+    if abs(vol - 1.0) > 0.01:
+        chain += f",volume={vol:.2f}"
+        if vol > 1.0:
+            chain += ",alimiter=limit=0.97:level=false"
+    return chain
+
+
+def audio_args(project, start, total, idx):
+    """Звук для ролика: шматок пісні (+ трохи відділеного голосу, якщо ввімкнено «Підсилити голос»).
+    Зациклений ролик: те, що звучить одразу після кінця шматка, тихо вплітається в його початок —
+    коли TikTok крутить ролик по колу, стику не чути. idx — номер першого аудіовходу в команді FFmpeg."""
+    loop = is_loop(project)
+    ext = LOOP_X if loop else 0.0
+    args = ["-ss", f"{start:.3f}", "-t", f"{total + ext:.3f}", "-i", str(project["song"])]
+    vb = float((project.get("lyric") or {}).get("vboost") or project.get("vboost") or 0)
+    voc = project.get("vocals_wav")
+    parts = [f"[{idx}:a]aresample=44100[mx]"]
+    cur = "mx"
+    if vb > 0 and voc and Path(voc).exists():
+        args += ["-i", str(voc)]                          # голос уже відділено при розпізнаванні — додаємо його поверх
+        parts.append(f"[{idx + 1}:a]aresample=44100,volume={0.15 + 0.5 * min(1.0, vb):.2f}[vb]")
+        parts.append(f"[{cur}][vb]amix=inputs=2:duration=first:normalize=0[mv]")
+        cur = "mv"
+    if loop:
+        parts.append(f"[{cur}]asplit[h][t]")
+        parts.append(f"[h]atrim=0:{total:.3f},asetpts=PTS-STARTPTS,afade=t=in:d={ext:.2f}[h2]")
+        parts.append(f"[t]atrim={total:.3f}:{total + ext:.3f},asetpts=PTS-STARTPTS,afade=t=out:d={ext:.2f}[t2]")
+        parts.append("[h2][t2]amix=inputs=2:duration=first:normalize=0[lp]")
+        cur = "lp"
+    parts.append(f"[{cur}]{audio_chain(project, total)},atrim=0:{total:.3f}[aout]")
+    return args + ["-filter_complex", ";".join(parts), "-map", "0:v", "-map", "[aout]"]
+
+
+def build_audio_remux_cmd(project, src_video, out):
+    """Лише новий звук (інша гучність) до вже змонтованого відео — без перекодування картинки."""
+    start, total = song_span(project)
+    return [FFMPEG, "-y", "-v", "error", "-i", str(src_video), *audio_args(project, start, total, 1), "-c:v", "copy", "-c:a", "aac", "-b:a", audio_bitrate(project), "-t", f"{total:.3f}",
+            "-movflags", "+faststart", str(out)]
+
+
+def _copy_fonts(workdir):
+    if FONTS_DIR.is_dir() and any(FONTS_DIR.iterdir()):
+        dst = Path(workdir) / "fonts"
+        if not dst.exists():
+            shutil.copytree(FONTS_DIR, dst)
+        return True
+    return False
+
+
+def preview_key(project):
+    W, H = frame_size(project)
+    start, total = song_span(project)
+    data = [W, H, str(project["song"]), start, total,
+            [(str(c["path"]), Path(c["path"]).stat().st_mtime) for c in project["clips"]],
+            layout_clips(project["clips"], total)]
+    return hashlib.md5(json.dumps(data, default=str).encode()).hexdigest()
+
+
+def render_frame(project, t, out_png, workdir):
+    """Точний кадр у повній якості (з текстом) — для перевірки, як буде у фінальному відео."""
+    W, H = frame_size(project)
+    _, total = song_span(project)
+    lay = layout_clips(project["clips"], total)
+    c = clip_at(lay, t)
+    src_len = media_duration(c["path"]) or 1
+    src_t = (c["src_start"] + (t - c["t"])) % src_len
+    write_ass(project.get("phrases", []), project.get("style", {}), W, H, Path(workdir) / "frame.ass", total)
+    fonts = ":fontsdir=fonts" if _copy_fonts(workdir) else ""
+    fx = min(max(c["focus"], 0.0), 1.0)
+    vf = (f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}:(iw-{W})*{fx:.3f}:(ih-{H})/2,"
+          f"setsar=1,setpts=PTS-STARTPTS+{t:.3f}/TB,subtitles=filename=frame.ass{fonts}")
+    run([FFMPEG, "-y", "-v", "error", "-ss", f"{src_t:.3f}", "-i", c["path"],
+         "-vf", vf, "-frames:v", "1", Path(out_png).resolve()], cwd=workdir)
+
+
+def parse_progress(line, total):
+    """Рядок з ffmpeg -progress -> частка 0..1 або None."""
+    if line.startswith("out_time_us=") or line.startswith("out_time_ms="):
+        try:
+            us = int(line.split("=", 1)[1])
+            return max(0.0, min(1.0, us / 1e6 / total))
+        except ValueError:
+            return None
+    if line.strip() == "progress=end":
+        return 1.0
+    return None
+
+
+# ==================================================================== project ==
+def new_project():
+    return {"version": 1, "song": "", "song_start": 0.0, "song_duration": 30.0, "lyrics": "",
+            "format": "vertical", "clips": [], "phrases": [], "style": dict(DEFAULT_STYLE),
+            "model": "medium", "language": "uk", "separate": True}
+
+
+def save_project(project, path):
+    Path(path).write_text(json.dumps(project, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def load_project(path):
+    p = new_project()
+    p.update(json.loads(Path(path).read_text(encoding="utf-8")))
+    st = dict(DEFAULT_STYLE)
+    st.update(p.get("style") or {})
+    p["style"] = st
+    return p
+
+
+# ======================================================================= 8D ==
+# hz — швидкість обертання (кіл за секунду), amount — наскільки звук іде в одне вухо (1 = повністю),
+# crossfeed — скільки звуку «перетікає» в інше вухо (менше тиску), echo — простір/зала
+EIGHT_D_PRESETS = {
+    "soft":    {"name": "М'який", "hz": 0.07, "amount": 0.65, "crossfeed": 0.30,
+                "echo": "aecho=0.8:0.7:30|55:0.18|0.10"},
+    "classic": {"name": "Класичний", "hz": 0.10, "amount": 0.82, "crossfeed": 0.15,
+                "echo": "aecho=0.8:0.75:35|65:0.20|0.12"},
+    "hall":    {"name": "Концертна зала", "hz": 0.06, "amount": 0.70, "crossfeed": 0.25,
+                "echo": "aecho=0.8:0.6:60|110|170:0.30|0.22|0.15"},
+    "slow":    {"name": "Повільне коло", "hz": 0.035, "amount": 0.75, "crossfeed": 0.20,
+                "echo": "aecho=0.8:0.7:40|75:0.18|0.10"},
+    "strong":  {"name": "Сильний (повний перехід)", "hz": 0.10, "amount": 0.90, "crossfeed": 0.0,
+                "echo": "aecho=0.8:0.8:40|70:0.22|0.14"},
+    "pendulum": {"name": "Маятник (швидко)", "hz": 0.16, "amount": 0.60, "crossfeed": 0.25,
+                 "echo": "aecho=0.8:0.7:30|55:0.16|0.09"},
+    "dream":   {"name": "Мрійливий (глибоке відлуння)", "hz": 0.05, "amount": 0.72, "crossfeed": 0.22,
+                "echo": "aecho=0.8:0.55:90|160|240:0.34|0.24|0.16"},
+}
+
+# Інші версії звуку: уповільнена з відлунням і пришвидшена (відео підлаштовується під темп)
+SPEED_VARIANTS = {
+    "slowed": {"name": "slowed + reverb", "k": 0.85, "fx": ",aecho=0.8:0.6:70|130:0.35|0.22"},
+    "spedup": {"name": "sped up", "k": 1.18, "fx": ""},
+}
+
+
+def build_speed_cmd(src_mp4, out_mp4, variant, encoder_args, ab="192k"):
+    v = SPEED_VARIANTS[variant]
+    k = v["k"]
+    return [FFMPEG, "-y", "-v", "error", "-i", str(src_mp4),
+            "-filter_complex", f"[0:v]setpts=PTS/{k}[v];[0:a]aresample=44100,asetrate=44100*{k},aresample=44100{v['fx']},"
+                               f"alimiter=limit=0.95:level=false[a]",
+            "-map", "[v]", "-map", "[a]", *encoder_args, "-c:a", "aac", "-b:a", ab,
+            "-movflags", "+faststart", str(out_mp4)]
+
+
+def eight_d_filter(preset="soft", gain_db=0.0):
+    pr = EIGHT_D_PRESETS.get(preset, EIGHT_D_PRESETS["soft"])
+    f = ("aformat=channel_layouts=stereo,"                                      # моно -> два однакові канали
+         "pan=stereo|c0=0.5*c0+0.5*c1|c1=0.5*c0+0.5*c1,"                       # зводимо в центр
+         f"apulsator=hz={pr['hz']}:amount={pr['amount']}")                     # «обертання» L↔R
+    if pr["crossfeed"] > 0:
+        f += f",crossfeed=strength={pr['crossfeed']}:range=0.5"
+    return f + f",{pr['echo']},volume={gain_db:.2f}dB,alimiter=limit=0.95:level=false"
+
+
+def mean_volume(path, af=None):
+    """Середня гучність доріжки в дБ (для вирівнювання 8D з основною версією)."""
+    chain = (af + "," if af else "") + "volumedetect"
+    r = subprocess.run([FFMPEG, "-hide_banner", "-nostats", "-i", str(path), "-vn", "-af", chain, "-f", "null", "-"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=NO_WINDOW)
+    m = re.search(r"mean_volume:\s*(-?[\d.]+) dB", r.stderr)
+    return float(m.group(1)) if m else None
+
+
+def eight_d_gain(src, preset):
+    """Скільки дБ додати, щоб 8D звучало так само гучно, як основне відео."""
+    a, b = mean_volume(src), mean_volume(src, eight_d_filter(preset))
+    if a is None or b is None:
+        return 2.0
+    return max(0.0, min(15.0, a - b))
+
+
+def build_8d_cmd(src_mp4, out_mp4, preset="soft", gain_db=None, ab="192k"):
+    """Та сама картинка (без перекодування), звук — у 8D. Гучність уже врахована в src."""
+    if gain_db is None:
+        gain_db = eight_d_gain(src_mp4, preset)
+    return [FFMPEG, "-y", "-v", "error", "-i", str(src_mp4), "-map", "0:v:0", "-map", "0:a:0",
+            "-c:v", "copy", "-af", eight_d_filter(preset, gain_db), "-c:a", "aac", "-b:a", ab,
+            "-movflags", "+faststart", str(out_mp4)]
+
+
+def build_mp3_cmd(src_mp4, out_mp3):
+    return [FFMPEG, "-y", "-v", "error", "-i", str(src_mp4), "-vn", "-map", "0:a:0",
+            "-c:a", "libmp3lame", "-b:a", "320k", str(out_mp3)]
+
+
+def eight_d_path(out):
+    out = Path(out)
+    return out.with_name(out.stem + " (8D)" + out.suffix)
+
+
+# ================================================================== batch ==
+def plan_batch(videos, songs, per_song, start_mode, td=0.4):
+    """videos: [{id, duration}], songs: [{id, duration, path, range?: [start, end]}].
+    Відео по черзі ділимо на групи по per_song; кожна група — свій ролик під наступну пісню (по колу).
+    Якщо для пісні вибрано шматок вручну — ролик триває рівно цей шматок, відео підганяються під нього."""
+    per_song = max(1, int(per_song))
+    groups = [videos[i:i + per_song] for i in range(0, len(videos), per_song)]
+    offsets, plan = {}, []
+    for gi, g in enumerate(groups):
+        song = songs[gi % len(songs)]
+        rng = song.get("range")
+        if rng and rng[1] - rng[0] >= 1:
+            s0, s1 = max(0.0, float(rng[0])), min(song["duration"], float(rng[1]))
+            plan.append({"index": gi, "videos": [v["id"] for v in g], "song": song["id"],
+                         "start": round(s0, 2), "end": round(s1, 2), "length": round(s1 - s0, 2)})
+            continue
+        length = min(video_total([{"duration": v["duration"]} for v in g], td), song["duration"])
+        if start_mode == "chorus":
+            start = best_segment(song["path"], length) if song.get("path") else 0.0
+        elif start_mode == "seq":
+            off = offsets.get(song["id"], 0.0)
+            if off + length > song["duration"] + 0.05:
+                off = 0.0
+            start, offsets[song["id"]] = off, off + length
+        else:
+            start = 0.0
+        plan.append({"index": gi, "videos": [v["id"] for v in g], "song": song["id"],
+                     "start": round(start, 2), "length": round(length, 2)})
+    return plan
+
+
+def compare_timings(ref, pred):
+    """Точність: ref і pred — списки (слово, час появи, с). Слова зіставляються за текстом.
+    Повертає середню/медіанну похибку (мс), частку слів у межах 100 і 250 мс і скільки слів не знайдено."""
+    a = [norm(t) for t, _ in ref]
+    b = [norm(t) for t, _ in pred]
+    sm = difflib.SequenceMatcher(None, a, b, autojunk=False)
+    errs = []
+    for op, i1, i2, j1, j2 in sm.get_opcodes():
+        if op == "equal":
+            errs += [round(abs(ref[i1 + k][1] - pred[j1 + k][1]) * 1000) for k in range(i2 - i1)]
+    n = len(ref)
+    if not errs:
+        return {"words": n, "matched": 0, "mean": None, "median": None, "in100": 0, "in250": 0, "missed": n}
+    errs.sort()
+    return {"words": n, "matched": len(errs), "mean": round(sum(errs) / len(errs)), "median": round(errs[len(errs) // 2]),
+            "in100": round(100 * sum(e <= 100 for e in errs) / len(errs)), "in250": round(100 * sum(e <= 250 for e in errs) / len(errs)),
+            "missed": n - len(errs)}

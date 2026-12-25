@@ -1,0 +1,243 @@
+# -*- coding: utf-8 -*-
+"""Автомонтаж — Фонова черга роликів, пакетний режим, нічний режим."""
+from core import *
+from library import *
+from production import *
+
+MODULE_VERSION = "75"
+
+
+# ============================================================ черга роликів ==
+QUEUE = {"items": [], "lock": threading.Lock(), "running": None}
+
+
+def queue_add(req):
+    """Додає ролик (або кілька — по одному на шаблон) у чергу. Черга працює у фоні по одному."""
+    base = req["req"]
+    s = LIB.get(base.get("song"))
+    if not s:
+        raise ValueError("Пісню не знайдено — онови список пісень")
+    tpls = req.get("templates") or [None]
+    added = []
+    with QUEUE["lock"]:
+        for t in tpls:
+            r = json.loads(json.dumps(base))
+            if t:
+                look = {**(r.get("lyric") or {}), **LY.TEMPLATES[t]["look"], "template": t}
+                for k in ("logo_text", "logo_speed", "size", "format", "sticker", "progress"):
+                    if k in (r.get("lyric") or {}):
+                        look[k] = r["lyric"][k]
+                r["lyric"] = look
+            it = {"id": uuid.uuid4().hex[:8], "req": r, "status": "waiting", "error": "", "video": "",
+                  "title": Path(s["name"]).stem, "template": LY.TEMPLATES.get((r.get("lyric") or {}).get("template") or "star", {}).get("name", ""),
+                  "range": r.get("range"), "added": time.time()}
+            QUEUE["items"].append(it)
+            added.append(it["id"])
+    ensure_queue_runner()
+    return {"ok": True, "added": len(added)}
+
+
+def song_lyrics_file(path):
+    """Текст пісні з файлу поруч (та сама назва, .txt або .lrc)."""
+    for ext in (".txt", ".lrc"):
+        f = Path(path).with_suffix(ext)
+        if f.exists():
+            t = f.read_text(encoding="utf-8-sig", errors="replace")
+            if ext == ".lrc":
+                t = "\n".join(re.sub(r"^(\[[^\]]*\])+", "", ln).strip() for ln in t.splitlines()
+                              if not re.match(r"^\[(ar|ti|al|by|offset|length|re|ve):", ln.strip(), re.I))
+            return t.strip()
+    return ""
+
+
+def queue_add_all(req):
+    """Пакетний режим: кожна пісня, для якої є текст (збережений або файл .txt/.lrc поруч), — у чергу."""
+    if not LIB:
+        scan_library()
+    base = req.get("req") or {}
+    length = float(req.get("length") or 30)
+    only = set(req.get("songs") or [])                 # «одним кліком» — лише ці пісні
+    only_new = bool(req.get("only_new"))
+    n, skipped = 0, 0
+    for sid, s in list(LIB.items()):
+        if only and sid not in only:
+            continue
+        d = song_data(sid)
+        lyr = (d.get("lyrics") or "").strip() or song_lyrics_file(s["path"])
+        if not lyr:
+            skipped += 1
+            continue
+        if only_new and made_videos(sid):
+            continue
+        rng = d.get("range")
+        if not rng:
+            try:
+                dur = s.get("duration") or E.media_duration(s["path"])
+                a = E.best_segment(s["path"], min(length, dur), lead=float(load_settings().get("lead_in", 1.0)))
+                rng = [a, min(dur, a + length)]
+            except Exception:
+                skipped += 1
+                continue
+        r = {**base, "song": sid, "lyrics": lyr, "range": rng}
+        queue_add({"req": r, "templates": req.get("templates") or [None]})
+        n += 1
+    return {"ok": True, "added": n, "skipped": skipped}
+
+
+def queue_week(req):
+    """Пакет на тиждень: N пісень з текстом (спершу ті, для яких ще немає роликів) → у чергу, кожен — на свій день розкладу."""
+    import datetime as _dt
+    if not LIB:
+        scan_library()
+    days = max(1, min(14, int(req.get("days") or 7)))
+    length = float(req.get("length") or 30)
+    start = _dt.date.fromisoformat(req.get("start") or (_dt.date.today() + _dt.timedelta(days=1)).isoformat())
+    cands = []
+    for sid, s in LIB.items():
+        d = song_data(sid)
+        lyr = (d.get("lyrics") or "").strip() or song_lyrics_file(s["path"])
+        if lyr:
+            cands.append((len(made_videos(sid)), -float(s.get("mtime") or 0), sid, lyr))
+    cands.sort()
+    picked = cands[:days]
+    if not picked:
+        raise ValueError("Немає пісень з текстом — додай текст хоча б до однієї пісні")
+    base = req.get("req") or {}
+    pres = load_settings().get("presets") or {}
+    order = [n for n in (req.get("presets") or sorted(pres)) if n in pres] if req.get("rotate") else []
+    for i, (_, _, sid, lyr) in enumerate(picked):
+        s = LIB[sid]
+        d = song_data(sid)
+        rng = d.get("range")
+        if not rng:
+            dur = s.get("duration") or E.media_duration(s["path"])
+            a = E.best_segment(s["path"], min(length, dur), lead=float(load_settings().get("lead_in", 1.0)))
+            rng = [a, min(dur, a + length)]
+        if order:                                       # кожен день — наступний збережений набір оформлення
+            look = pres[order[i % len(order)]]
+            base = {**base, "lyric": {**(base.get("lyric") or {}), **look}, "format": look.get("format") or base.get("format")}
+        r = {**base, "song": sid, "lyrics": lyr, "range": rng,
+             "schedule_date": (start + _dt.timedelta(days=i % days)).isoformat(), "schedule_platform": req.get("platform", "")}
+        queue_add({"req": r, "templates": req.get("templates") or [None]})
+    return {"ok": True, "added": len(picked), "from": start.isoformat()}
+
+
+def night_time(hhmm):
+    """«02:30» → найближчий такий момент (с від епохи) або 0."""
+    m = re.match(r"^(\d{1,2}):(\d{2})$", str(hhmm).strip())
+    if not m:
+        return 0
+    now = time.localtime()
+    t = time.mktime((now.tm_year, now.tm_mon, now.tm_mday, int(m[1]), int(m[2]), 0, 0, 0, -1))
+    return t + 86400 if t < time.time() - 30 else t
+
+
+def shutdown_pc():
+    log("Черга готова — вимикаю комп'ютер (через 2 хв, скасувати: shutdown /a).")
+    TRAY["balloon"] = "Черга готова. Комп'ютер вимкнеться за 2 хвилини (скасувати — у вікні програми)."
+    if os.name == "nt" and not os.environ.get("AVT_NO_WINDOW"):
+        subprocess.run(["shutdown", "/s", "/t", "120", "/c", "Автомонтаж: черга роликів готова"], creationflags=E.NO_WINDOW)
+    QUEUE["shutdown_at"] = time.time() + 120
+
+
+def ensure_queue_runner():
+    if QUEUE.get("thread") and QUEUE["thread"].is_alive():
+        return
+    QUEUE["thread"] = threading.Thread(target=_queue_loop, daemon=True)
+    QUEUE["thread"].start()
+
+
+def _queue_loop():
+    while True:
+        if QUEUE.get("start_at") and time.time() < QUEUE["start_at"]:   # нічний режим: чекаємо свого часу
+            time.sleep(2)
+            continue
+        QUEUE["start_at"] = 0
+        if QUEUE.get("paused"):                            # черга на паузі — поточний ролик не чіпаємо, нові не беремо
+            time.sleep(1)
+            continue
+        with QUEUE["lock"]:
+            nxt = next((i for i in QUEUE["items"] if i["status"] == "waiting"), None)
+        if not nxt:
+            return
+        if not start_job("lyric", _queue_run, nxt):
+            time.sleep(1.5)                              # зараз робиться інший ролик — чекаємо
+            continue
+        QUEUE["running"] = nxt["id"]
+        with QUEUE["lock"]:
+            nxt["status"] = "running"
+        while True:
+            time.sleep(0.5)
+            with LOCK:
+                if not JOB["busy"]:
+                    break
+        with LOCK:
+            st, res, err = JOB.get("stage"), JOB.get("result"), JOB.get("error")
+        with QUEUE["lock"]:
+            if st == "done" and res:
+                nxt["status"], nxt["video"] = "done", res["items"][0]["path"]
+            elif st == "cancelled":
+                nxt["status"] = "cancelled"
+            else:
+                nxt["status"], nxt["error"] = "error", (err or {}).get("message", "Помилка")
+        QUEUE["running"] = None
+        if not any(i["status"] == "waiting" for i in QUEUE["items"]):
+            n_ok = sum(1 for i in QUEUE["items"] if i["status"] == "done")
+            TRAY["balloon"] = f"Черга готова: роликів {n_ok}."
+            if QUEUE.get("shutdown"):
+                QUEUE["shutdown"] = False
+                shutdown_pc()
+
+
+def _queue_run(item):
+    run_lyric(item["req"])
+
+
+def queue_pause(on):
+    QUEUE["paused"] = bool(on)
+    if not on:
+        ensure_queue_runner()
+    return queue_state()
+
+
+def queue_move(item_id, index):
+    """Перетягування в черзі: змінюється лише порядок тих, що ще чекають."""
+    with QUEUE["lock"]:
+        items = QUEUE["items"]
+        it = next((i for i in items if i["id"] == item_id), None)
+        if it and it["status"] == "waiting":
+            wait = [i for i in items if i["status"] == "waiting" and i is not it]
+            index = max(0, min(len(wait), int(index)))
+            wait.insert(index, it)
+            k = iter(wait)
+            QUEUE["items"] = [next(k) if i["status"] == "waiting" else i for i in items]
+    return queue_state()
+
+
+def _sec_per_video_sec():
+    """Скільки секунд монтажу йде на 1 секунду ролика — з останніх вдалих роликів на цьому комп'ютері."""
+    log_ = [r for r in (load_settings().get("stats_log") or []) if r.get("ok") and (r.get("dur") or 0) > 1][-20:]
+    a, b = sum(r.get("sec", 0) for r in log_), sum(r.get("dur", 0) for r in log_)
+    return a / b if b > 0 and a > 0 else 3.0
+
+
+def queue_state():
+    with QUEUE["lock"]:
+        items = [{k: v for k, v in i.items() if k != "req"} for i in QUEUE["items"]]
+    for it in items:
+        if it["status"] == "done" and it["video"] and Path(it["video"]).exists():
+            it["url"] = f"/media/{register_file(it['video'], 'result')}"
+    with LOCK:
+        prog = JOB.get("progress", 0) if QUEUE["running"] else 0
+        msg = JOB.get("message", "") if QUEUE["running"] else ""
+    k = _sec_per_video_sec()
+    ln = lambda i: float((i.get("range") or [0, 30])[1]) - float((i.get("range") or [0, 30])[0])
+    eta = sum(ln(i) for i in items if i["status"] == "waiting") * k
+    run = next((i for i in items if i["status"] == "running"), None)
+    if run:
+        eta += ln(run) * k * (1 - (prog or 0))
+    return {"items": items, "running": QUEUE["running"], "progress": prog, "message": msg,
+            "paused": bool(QUEUE.get("paused")), "eta": round(eta),
+            "shutdown": bool(QUEUE.get("shutdown")), "start_at": QUEUE.get("start_at") or 0,
+            "start_at_text": time.strftime("%H:%M", time.localtime(QUEUE["start_at"])) if QUEUE.get("start_at") else "",
+            "shutdown_at": QUEUE.get("shutdown_at") or 0}
