@@ -1,0 +1,189 @@
+{
+ "app": "avtomontazh",
+ "version": "75",
+ "date": "2026-12-25",
+ "commit": "e228a7f654e09e8946a80d89c6e00672bf1979ca",
+ "libs": 1,
+ "files": {
+  "README.txt": {
+   "sha256": "dfd6eae0fd58273ac89d1d644a0050e5d26428be69bdf360a27fb263d6ae730c",
+   "size": 2014
+  },
+  "app.py": {
+   "sha256": "02b8c006f93bf29681788cd11d1a977ec0ee8d708ecdab45af866a8774b463b0",
+   "size": 7635
+  },
+  "build_app.py": {
+   "sha256": "1c5fbfb82d8c940c89771a57443a32a8a7055af960d58af8ace09c84d3964bc4",
+   "size": 22998
+  },
+  "core.py": {
+   "sha256": "8340b89ead40a97d87047214fe85f2f3af332aa7d6e924c56abd63a1c22a8763",
+   "size": 28213
+  },
+  "desktop.py": {
+   "sha256": "4f1b663296b7268b43c539b5bce349434e00d3eea90f718b76f32c937397d613",
+   "size": 22337
+  },
+  "engine.py": {
+   "sha256": "e1fa13453614099e5c6316af5c53c8f64b09bf7697d4302168eeb2663b488b15",
+   "size": 78230
+  },
+  "extras.py": {
+   "sha256": "c4ba0e127a032994a6e3a54689a8a5aca068b1d4690d8226431b04e47da34d6d",
+   "size": 49924
+  },
+  "falign.py": {
+   "sha256": "08b2814735803a80b40caa57503c6f8c5e9fae456c561056670dd83c60dd9f4d",
+   "size": 4980
+  },
+  "fonts/AvtAccent-Italic.ttf": {
+   "sha256": "a3269668370a9daf48cd698aaf9b0126b5ff7824f16ac6d79d36e376ab911109",
+   "size": 106944
+  },
+  "fonts/AvtCond-Black.ttf": {
+   "sha256": "42fcbc9e5c604b0cbfca49833e193e5a30052cc3fd20da5cf348e74fbb643990",
+   "size": 56784
+  },
+  "fonts/AvtCond-Medium.ttf": {
+   "sha256": "d5f024c2779c94f7afc7dc3b4f69a9dbf46d67d650ca60578c2a1b7e58a55e17",
+   "size": 56616
+  },
+  "fonts/AvtLyricSerif-Black.otf": {
+   "sha256": "6961357e76231d33e5c3976c823f516a2dbb01810709ea098312569bab4b7b9a",
+   "size": 114896
+  },
+  "fonts/AvtNarrow-Regular.ttf": {
+   "sha256": "584fb71b51384e1fcfc7c071860fe85f33ce4e168b8b1214ba1d9a4e86006a3f",
+   "size": 61192
+  },
+  "fonts/AvtRound-Bold.ttf": {
+   "sha256": "578e991bb16a1e8f448133a81ff3a1c081d7694ee451c7e90754ce1574567aa5",
+   "size": 53548
+  },
+  "fonts/AvtSwiss-Black.otf": {
+   "sha256": "7b3f05a4142088fedb6b25d45bc4cb681adb1d0c34f40947157de072002d84e2",
+   "size": 87896
+  },
+  "fonts/AvtSwiss-Regular.otf": {
+   "sha256": "4bc1a6feb9146de2f8ab27c4e10fe604c57237c6a72f6a378ef6332d5b6c9b34",
+   "size": 87600
+  },
+  "fonts/README.txt": {
+   "sha256": "71660e365ab18b63ed4872f4926a594679312af9add9cd430311e95044be24d8",
+   "size": 148
+  },
+  "host/Microsoft.Web.WebView2.Core.dll": {
+   "sha256": "8219a3135436c147f8eb02fb831e99596103eebc18b6d7b794ca93f4c67018a2",
+   "size": 649800
+  },
+  "host/Microsoft.Web.WebView2.WinForms.dll": {
+   "sha256": "c48f8d729dc531288d2c53a6241effe7922ed1b947850b2442008a945c098c48",
+   "size": 39016
+  },
+  "host/README.txt": {
+   "sha256": "3bc340b8723a03729545284cc60f23a4db270504c54baecedd45043cd847cb83",
+   "size": 657
+  },
+  "host/WebView2-LICENSE.txt": {
+   "sha256": "c67502fd2451d5c30293fa3bc997cd448884cf87b0e3f075cf410d2f59afad70",
+   "size": 1577
+  },
+  "host/WebView2Loader.dll": {
+   "sha256": "eb5335edeaa6f2122c044e82aab2351dc8c9b4e0fe5e578c71922fb61be285e7",
+   "size": 161864
+  },
+  "host/app.manifest": {
+   "sha256": "efec0126de165ef2989c1b78182e7076ff4d8be551af207758e027056129ef26",
+   "size": 1160
+  },
+  "host/host.cs": {
+   "sha256": "354f8b42c0dd47f792a8741cdb1746649100fb76f9af76de4325a9e104599e4e",
+   "size": 41823
+  },
+  "icon.ico": {
+   "sha256": "d143d2af14eb1174bbec652ce6d24cc64e42ab4becb4de4e26b28bbbb95bc7bd",
+   "size": 155033
+  },
+  "library.py": {
+   "sha256": "466404d74f7029c6d4afebe5e751378a98423c5e01a5b3cd9ce157f519cf38c0",
+   "size": 15840
+  },
+  "lyric.py": {
+   "sha256": "344c4566a3a1cab33f6b274db76ca6d4bb258ab85aac83a33636c160b7f8f408",
+   "size": 179973
+  },
+  "production.py": {
+   "sha256": "94619ba7df1a75d2de7092ec4d87d3bf0a3857533ddb6c775e65c5284b48ea15",
+   "size": 103447
+  },
+  "qr.py": {
+   "sha256": "233b0b31be1fc6ad05e961ebb34d6b9fa0846ee34474fc9ca4879025c471577e",
+   "size": 7995
+  },
+  "remote.py": {
+   "sha256": "4e991a255487217f6e963c725fd8b5ec56c41a9bc2250a4cc4acff92ce99ad15",
+   "size": 13394
+  },
+  "rqueue.py": {
+   "sha256": "6d7f3fd27a9ecd9d3ef87da6817af107ef482221d9a6fdf8cf5210a1f524eb84",
+   "size": 11384
+  },
+  "server.py": {
+   "sha256": "b5fe1d1575831f19f948ee1ff1be8297553cc68bbfc2e54790901ec4cecc38b0",
+   "size": 49319
+  },
+  "setup_tasks.py": {
+   "sha256": "7bcc8b6fa0045d4343b96a1842a0c3ab1fa64e720d14c14c7cd175f39dcdf76c",
+   "size": 11463
+  },
+  "ui/icon.png": {
+   "sha256": "73127b2b41920e37d5b3df84297863290f1127f7f74712bb7cdd551d6fb6597d",
+   "size": 134084
+  },
+  "ui/index.html": {
+   "sha256": "f92cf138593b17dbc32da5c0d765fbb3c286916b2bdcb770eed48c9821ecb8d7",
+   "size": 918431
+  },
+  "updates.py": {
+   "sha256": "c4d3f803b8217aa8a40f6a5567c1227a78265a70251841317b9c9171698f446f",
+   "size": 19448
+  },
+  "worker.py": {
+   "sha256": "ca00dd2f2f8d61d10da2fab7c40576a7474914ee739e11a972fa903fe5a8d808",
+   "size": 20062
+  }
+ },
+ "remove": [],
+ "setup": {
+  "commit": "e228a7f654e09e8946a80d89c6e00672bf1979ca",
+  "path": "installer/AvtomontazhSetup.exe",
+  "sha256": "e44be820e6881f6b24e702dac69a9ce125ec6b43b470b0e0d5b6a846ada4aeeb",
+  "size": 13972992,
+  "version": "75"
+ },
+ "history": [
+  {
+   "version": "75",
+   "date": "2026-12-25",
+   "news": [
+    [
+     "Програма оновлюється сама",
+     "Вийде нова версія — програма покаже, що в ній нового, і запропонує «Оновити». Без твоєї згоди нічого не ставиться."
+    ],
+    [
+     "Лише те, що змінилось",
+     "Завантажуються тільки змінені файли, кожен перевіряється. Пісні, тексти, ролики й налаштування лишаються на місці."
+    ],
+    [
+     "Зламана версія не страшна",
+     "Якщо нова версія не запуститься, програма сама поверне попередню."
+    ],
+    [
+     "«Налаштування» → «Оновлення»",
+     "Перевірити оновлення будь-коли, вимкнути автоматичну перевірку або повернути попередню версію."
+    ]
+   ]
+  }
+ ]
+}
