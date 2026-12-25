@@ -8,7 +8,7 @@ from extras import *
 from rqueue import *
 from updates import updates_state, updates_action, work_left
 
-MODULE_VERSION = "75"
+MODULE_VERSION = "76"
 
 
 def _desk():
@@ -210,7 +210,7 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/update":
                 r = self.read_json()
                 if work_left():
-                    raise ValueError("Зачекай: " + work_left() + ". Після перезапуску черга очищається.")
+                    raise ValueError("Зачекай: " + work_left())
                 if r.get("rollback"):
                     out = rollback_update()
                 else:
@@ -219,6 +219,7 @@ class Handler(BaseHTTPRequestHandler):
                         return self.send_json({"ok": False})
                     out = update_from_zip(path)
                 if r.get("restart", True):
+                    queue_save(restart=True)
                     restart_app()
                 return self.send_json(out)
             if u.path == "/api/marks":                    # мітки куплет / приспів на шкалі
@@ -321,12 +322,15 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json(queue_state())
                 QUEUE["shutdown"] = bool(r.get("shutdown"))
                 QUEUE["start_at"] = night_time(r.get("start_at") or "")
+                queue_save()
                 ensure_queue_runner()
                 return self.send_json(queue_state())
             if u.path == "/api/winsize":
                 r = self.read_json()
                 set_setting("winsize", [max(800, min(3000, int(r["w"]))), max(600, min(2000, int(r["h"])))])
                 return self.send_json({"ok": True})
+            if u.path == "/api/bg_info":                   # мініатюри фонів для вибору й порядку
+                return self.send_json({"items": bg_info(self.read_json().get("paths") or [])})
             if u.path == "/api/presets/export":
                 pres = load_settings().get("presets") or {}
                 if not pres:
@@ -447,7 +451,7 @@ class Handler(BaseHTTPRequestHandler):
                         # новий шаблон — беремо його налаштування (тему, ефекти), напис і формат лишаємо свої
                         look = {**LY.TEMPLATES[t]["look"], **{k: v for k, v in look.items() if k != "theme"}}
                         look = {**{k: v for k, v in old.items() if k in ("logo_text", "logo_speed", "format", "size", "logo_img",
-                                                                         "logo_pos", "logo_op", "logo_size", "grade", "bg_media", "bg_dim",
+                                                                         "logo_pos", "logo_op", "logo_size", "grade", "bg_media", "bg_dim", "bg_list", "bg_every", "bg_trans",
                                                                          "particles", "text_auto")},
                                 **look, "template": t}
                     else:
@@ -644,10 +648,12 @@ class Handler(BaseHTTPRequestHandler):
                 rid = self.read_json().get("id")
                 with QUEUE["lock"]:
                     QUEUE["items"] = [i for i in QUEUE["items"] if not (i["id"] == rid and i["status"] != "running")]
+                queue_save()
                 return self.send_json(queue_state())
             if u.path == "/api/queue/clear":
                 with QUEUE["lock"]:
                     QUEUE["items"] = [i for i in QUEUE["items"] if i["status"] in ("waiting", "running")]
+                queue_save()
                 return self.send_json(queue_state())
             if u.path == "/api/storage/clean":
                 freed = storage_clean()

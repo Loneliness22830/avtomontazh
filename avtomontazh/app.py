@@ -34,7 +34,7 @@ if os.environ.get("AVT_LOG_FILE"):
     except Exception:
         pass
 
-MODULE_VERSION = "75"
+MODULE_VERSION = "76"
 PARTS = ("core", "library", "production", "extras", "rqueue", "server", "desktop", "remote", "qr", "updates")
 
 

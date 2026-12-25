@@ -7,10 +7,10 @@ import socket
 import mimetypes
 from core import *
 from production import list_outputs
-from rqueue import QUEUE, queue_state, ensure_queue_runner
+from rqueue import QUEUE, queue_state, queue_save, ensure_queue_runner
 from server import Handler
 
-MODULE_VERSION = "75"
+MODULE_VERSION = "76"
 REMOTE = {"server": None, "port": 0, "token": "", "ip": ""}
 
 
@@ -159,6 +159,7 @@ class RemoteHandler(Handler):
             return self.send_error(403)
         if u.path == "/m/queue/start":
             QUEUE["start_at"] = 0
+            queue_save()
             ensure_queue_runner()
             return self.send_json({"ok": True})
         if u.path == "/m/cancel":

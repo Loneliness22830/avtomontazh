@@ -2,7 +2,7 @@
 """Автомонтаж — Бібліотека пісень: папки, обкладинки, тексти, шаблони-приклади."""
 from core import *
 
-MODULE_VERSION = "75"
+MODULE_VERSION = "76"
 
 
 # ============================================================ бібліотека пісень з папки
@@ -268,7 +268,7 @@ def song_details(sid):
     for v in made_videos(sid):
         vids.append({**v, "video": f"/media/{register_file(v['path'], 'result')}",
                      "thumb": f"/media/{register_file(v['thumb'], 'thumb')}" if v.get("thumb") and Path(v["thumb"]).exists() else ""})
-    return {"id": sid, "lyrics": d.get("lyrics", ""), "range": d.get("range"), "peaks": [round(x, 3) for x in peaks],
+    return {"id": sid, "lyrics_full": d.get("lyrics_full", ""), "lyrics": d.get("lyrics", ""), "range": d.get("range"), "peaks": [round(x, 3) for x in peaks],
             "duration": s["duration"], "audio": f"/media/{sid}", "videos": vids}
 
 

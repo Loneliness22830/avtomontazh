@@ -9,7 +9,7 @@
   • маленька глянцева зірка-логотип, що обертається, внизу по центру.
 Усе рендериться одним проходом FFmpeg + libass (без покадрового Python).
 """
-MODULE_VERSION = "75"          # має збігатися з версією app.py
+MODULE_VERSION = "76"          # має збігатися з версією app.py
 import math
 import os
 import random
@@ -156,6 +156,7 @@ LYRIC_DEFAULTS = {
     "outline": 0, "wave_bar": False, "vhs": False, "kenburns": True, "echo_tail": False,
     "grade": "", "logo_img": "", "logo_pos": "br", "logo_op": 0.85, "logo_size": 0.2,
     "particles": "", "beat_text": False, "text_auto": True, "frame": "", "grad_text": "", "bg_cover": False,
+    "bg_list": [], "bg_every": "auto", "bg_trans": "cut",
     "cover_colors": False, "audio_eq": "", "next_line": True, "text_band": False, "light_leak": False, "story_box": "",
 }
 
@@ -532,6 +533,47 @@ def _note_path(s):
             f"b {s * 0.53:.1f} {s * 0.57:.1f} {s * 0.58:.1f} {s * 0.59:.1f} {s * 0.62:.1f} {s * 0.62:.1f} l {s * 0.62:.1f} {s * 0.05:.1f} "
             f"m {s * 0.72:.1f} {s * 0.05:.1f} b {s * 0.80:.1f} {s * 0.22:.1f} {s * 0.98:.1f} {s * 0.26:.1f} {s * 0.96:.1f} {s * 0.46:.1f} "
             f"b {s * 0.90:.1f} {s * 0.34:.1f} {s * 0.82:.1f} {s * 0.30:.1f} {s * 0.72:.1f} {s * 0.30:.1f}")
+
+
+def title_card(L, st, info, phrases, intro, W, H, dark, light):
+    """Повна пісня: поки грає вступ, на екрані назва й виконавець. Повертає, до якого часу висить заставка."""
+    title, artist = str(st.get("_title") or "").strip(), str(st.get("_artist") or "").strip()
+    first = phrases[0]["start"] if phrases else 0.0
+    t0 = max(0.4, float(intro or 0))
+    t1 = min(first - 0.6, t0 + 6.5)
+    if not title or t1 - t0 < 2.0:
+        return 0.0
+    lt = next((x[2] for x in info.get("bg_at") or [] if x[0] <= t0 < x[1]), False)
+    c = dark if lt else light
+    fam, S_ = st.get("font_big") or st["font"], min(W, H)
+    fs = S_ * 0.125
+    try:                                                  # довга назва — у межах кадру
+        w = metrics_for(fam).width(title, fs)
+        fs *= min(1.0, W * 0.84 / max(1.0, w))
+    except Exception:
+        fs *= min(1.0, 16 / max(1, len(title)))
+    y = H * (0.47 if artist else 0.5)
+    x = W / 2
+    pol = info.get("polaroid")
+    if pol:                                               # під знімком, а не поверх нього
+        top = pol["cy"] + pol["fh"] / 2 + S_ * 0.03
+        fs = min(fs, (H - top) * (0.34 if artist else 0.5))
+        x, y = pol["cx"], top + fs * 0.62
+    elif info.get("disc") and info.get("text_center"):    # поруч із платівкою — там, де зазвичай текст
+        x, y = info["text_center"]
+        room = 2 * min(x, W - x) * 0.92
+        try:
+            fs *= min(1.0, room / max(1.0, metrics_for(fam).width(title, fs)))
+        except Exception:
+            pass
+    fade = "\\fad(600,500)"
+    L.append(ev(31, t0, t1, f"{{\\an5\\q2\\pos({x:.0f},{y:.0f})\\fn{fam}\\fs{fs:.0f}\\bord0\\shad0\\1c{col(c)}{fade}"
+                            f"\\fscx95\\fscy95\\t(0,{int((t1 - t0) * 1000)},\\fscx100\\fscy100)}}{E._esc(title, False)}"))
+    if artist:
+        fa = max(S_ * 0.034, fs * 0.36)
+        L.append(ev(31, t0 + 0.35, t1, f"{{\\an5\\q2\\pos({x:.0f},{y + fs * 0.62 + fa * 0.9:.0f})\\fn{st['font']}\\fs{fa:.0f}"
+                                       f"\\fsp{fa * 0.12:.1f}\\bord0\\shad0\\1c{col(c)}\\1a&H38&{fade}}}{E._esc(artist, False)}"))
+    return t1 + 0.4
 
 
 def sticker_events(L, g0, g1, center, S_, bg_at, dark, light, seed, style="eq", levels=None):
@@ -1761,9 +1803,9 @@ def write_lyric_ass(phrases, total, W, H, st, path, wm=None, seed=7, native=Fals
         dark, light = light, dark
     if st.get("bg_media") and st.get("text_auto", True) is not False and not _tp.get("subs") and not _tp.get("stories"):
         # Н74: на дуже світлому фото світлий текст не читається — тоді текст темний (і навпаки)
-        lum = _media_luma(st["bg_media"]) - float(st.get("bg_dim", 0.45)) * 0.6
+        lum = min(_media_luma(x) for x in (st.get("_bg_list") or [st["bg_media"]])) * (1 - 0.9 * float(st.get("bg_dim", 0.45)))
         hi, lo = (light, dark) if _lum_hex(light) >= _lum_hex(dark) else (dark, light)
-        if lum > 0.55:
+        if lum > 0.47:
             dark, light = hi, lo
         else:
             dark, light = lo, hi
@@ -1805,6 +1847,8 @@ def write_lyric_ass(phrases, total, W, H, st, path, wm=None, seed=7, native=Fals
         st["switch_bg"] = switch = False
         st["grunge"] = False                      # «дірочки кольору фону» на фото виглядали б плямами
         info["bgmedia"] = st["bg_media"]
+        info["bglist"] = list(st.get("_bg_list") or [st["bg_media"]])
+        info["bg_trans"] = st.get("bg_trans") or "cut"
         info["bg_dim"] = float(st.get("bg_dim", 0.45))
     if T.get("chat"):
         chat_phrases(L, phrases, total, W, H, st, T, dark, light)
@@ -1973,10 +2017,18 @@ def write_lyric_ass(phrases, total, W, H, st, path, wm=None, seed=7, native=Fals
             prev = lt
 
     # --- стікер звуку: у програшах (де ніхто не співає) замість тексту плаває значок музики
-    if st.get("sticker", True) and phrases:
-        gaps = [(intro, phrases[0]["start"])]
+    end_at = total - 2.4 if st.get("endcard") and total > 4 and (st.get("_title") or st.get("_artist")) else total
+    card = title_card(L, st, info, phrases, intro, W, H, dark, light) if st.get("_full") else 0.0
+    if (st.get("sticker", True) or st.get("_full")) and phrases:
+        gaps = [(max(intro, card), phrases[0]["start"])]
         gaps += [(phrases[k]["_end"], phrases[k + 1]["start"]) for k in range(len(phrases) - 1)]
-        gaps.append((phrases[-1]["_end"], total))
+        gaps.append((phrases[-1]["_end"], end_at))
+        if not st.get("sticker", True):                   # у шаблоні стікера немає: на повній пісні — лише в довгих програшах
+            if info.get("polaroid"):                      # там і так є на що дивитись, а значок ліг би просто на фото
+                gaps = []
+            elif T.get("chat"):                           # повідомлення лишаються на екрані — значок лише у вступі
+                gaps = gaps[:1]
+            gaps = [(a_ + 0.8, b_ - 0.8) for a_, b_ in gaps if b_ - a_ >= 6]
         tc = info.get("text_center") or (cx, cy)
         for g0, g1 in gaps:
             if g1 - g0 >= 1.0:
@@ -2179,7 +2231,7 @@ def lyric_vf(info, a0, a1, fonts, ass="lyric.ass"):
         parts = [f"between(t,{x:.3f},{y:.3f})" for x, y in wins if y > a0 - 0.1 and x < a1 + 0.1]
         if parts:
             vf.append(f"drawbox=x=0:y=0:w=iw:h=ih:color={_hex(color)}:t=fill:enable='{'+'.join(parts)}'")
-    bt = info.get("beat")
+    bt = _local_beat(info, a0, a1)
     if bt and info.get("beat_fx"):
         # легкий спалах на кожному ударі пісні (удари знайдено заздалегідь: період і зсув)
         per, ph = bt
@@ -2206,7 +2258,7 @@ def lyric_vf(info, a0, a1, fonts, ass="lyric.ass"):
         post.append("drawgrid=w=iw:h=4:t=1:c=black@0.16,noise=c0s=7:c0f=u")
     post.append("setpts=PTS-STARTPTS")
     d = info.get("disc")
-    bm = info.get("bgmedia_file")
+    bm = bool(info.get("bg_items"))
     grad = info.get("grad") if not bm else None
     lg = info.get("logo_file")
     pol = info.get("polaroid") if info.get("polaroid_file") else None
@@ -2225,23 +2277,7 @@ def lyric_vf(info, a0, a1, fonts, ass="lyric.ass"):
     g = [f"[in]{','.join(vf)}[b0]"]
     cur = "b0"
     if bm:
-        dim = max(0.0, min(0.9, float(info.get("bg_dim", 0.45))))
-        if info.get("bgmedia_video"):
-            seek = a0 % max(0.5, info["bgmedia_dur"])
-            src = f"movie={bm}:loop=0:seek_point={seek:.3f},setpts=PTS-STARTPTS+{a0:.4f}/TB"
-        else:
-            src = f"movie={bm},loop=loop=-1:size=1,setpts=N/{info.get('fps', 30)}/TB+{a0:.4f}/TB"
-        if not info.get("bgmedia_video") and info.get("kenburns", True):
-            # фото не стоїть: повільно «пливе» (ефект Кена Бернса) — кадр трохи більший, вікно плавно рухається
-            Wb, Hb = int(W * 1.12) // 2 * 2, int(H * 1.12) // 2 * 2
-            g.append(f"{src},scale={Wb}:{Hb}:force_original_aspect_ratio=increase,"
-                     f"crop={W}:{H}:x='(iw-{W})/2*(1+0.85*sin(t*0.11))':y='(ih-{H})/2*(1+0.85*cos(t*0.08))',"
-                     f"eq=brightness={-dim * 0.6:.3f}:saturation=0.9{GRADES.get(info.get('grade'), '')},format=yuv420p[bm]")
-        else:
-            g.append(f"{src},scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
-                     f"eq=brightness={-dim * 0.6:.3f}:saturation=0.9{GRADES.get(info.get('grade'), '')},format=yuv420p[bm]")
-        g.append(f"[{cur}][bm]overlay=eof_action=repeat:shortest=0[b1]")
-        cur = "b1"
+        cur = _bg_graph(info, g, cur, a0, a1)
     if grad:
         # живий градієнт: рахується на маленькому кадрі (швидко) і плавно збільшується; час T наскрізний,
         # тож між шматками відео немає стрибків
@@ -2342,24 +2378,200 @@ def _prepare_logo(info, workdir):
     return f"|logo:{lg}|{Path(lg).stat().st_mtime}"
 
 
+VIDEO_EXT = (".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v")
+
+
+def bg_files(st):
+    """Список фонів: кілька фото/відео (bg_list) або одне (bg_media). Файли, яких уже немає, пропускаються."""
+    one = st.get("bg_media") or ""
+    if not one:
+        return []
+    if one in (st.get("bg_list") or []):
+        return [str(x) for x in st["bg_list"] if x and Path(x).is_file()][:40]
+    return [one] if Path(one).is_file() else []
+
+
+def _video_meta(src):
+    """Тривалість, початок і поворот відео (телефон знімає «лежачи» і лише позначає, що кадр треба повернути)."""
+    import json as _j
+    import subprocess
+    out = subprocess.run([E.FFPROBE, "-v", "error", "-select_streams", "v:0", "-show_entries",
+                          "stream=start_time,duration:stream_side_data=rotation:stream_tags=rotate", "-of", "json", str(src)],
+                         capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=E.NO_WINDOW).stdout
+    rot, t0, dur = 0, 0.0, 0.0
+    try:
+        s0 = (_j.loads(out or "{}").get("streams") or [{}])[0]
+        t0, dur = float(s0.get("start_time") or 0), float(s0.get("duration") or 0)
+        for d in s0.get("side_data_list") or []:
+            if d.get("rotation"):
+                rot = int(float(d["rotation"]))
+        if not rot and (s0.get("tags") or {}).get("rotate"):
+            rot = -int(float(s0["tags"]["rotate"]))
+    except (ValueError, TypeError):
+        pass
+    return max(0.1, dur or E.media_duration(src)), max(0.0, t0), rot % 360
+
+
 def _prepare_bg(info, workdir):
-    src = info.get("bgmedia")
-    if not src or not Path(src).exists():
+    """Готує фони. Фото один раз зменшується до потрібного розміру і повертається, як знято (малювати швидше, і фото
+    з телефона не лежить на боці); відео береться як є. Назва файлу залежить від вмісту — тож перемальовуються
+    лише ті шматки, де фон справді змінився."""
+    import hashlib
+    import shutil
+    info.pop("bg_items", None)
+    W, H = info["W"], info["H"]
+    Wb, Hb = int(W * 1.12) // 2 * 2, int(H * 1.12) // 2 * 2
+    items, store = [], E.CACHE_DIR / "bg"                   # підготовлені фото спільні для прев'ю, монтажу й оновлень
+    store.mkdir(parents=True, exist_ok=True)
+    need = info.get("bg_only")                              # для одного кадру готуємо лише той фон, що на ньому
+    for n_, src in enumerate(info.get("bglist") or []):
+        if not Path(src).is_file():
+            continue
+        if need is not None and n_ not in need:
+            items.append({"f": "", "video": False})
+            continue
+        ext, fs = Path(src).suffix.lower(), Path(src).stat()
+        key = hashlib.sha1(f"{src}|{fs.st_mtime}|{fs.st_size}".encode("utf-8")).hexdigest()[:10]
+        if ext in VIDEO_EXT:
+            dst = Path(workdir) / f"bgv_{key}{ext}"
+            if not dst.exists():
+                try:
+                    os.link(src, dst)
+                except OSError:
+                    shutil.copyfile(src, dst)
+            dur, t0, rot = _video_meta(src)
+            items.append({"f": dst.name, "video": True, "dur": dur, "t0": t0, "rot": rot})
+            continue
+        dst = Path(workdir) / f"bgi_{key}_{W}x{H}.png"
+        if not dst.exists():
+            ready = store / dst.name
+            try:
+                if ready.exists():
+                    os.utime(ready)
+                else:
+                    tmp = store / f"{dst.stem}.{os.getpid()}_{id(info)}.png"
+                    E.run([E.FFMPEG, "-y", "-v", "error", "-i", str(src), "-vf",
+                           f"scale={Wb}:{Hb}:force_original_aspect_ratio=increase:flags=lanczos,format=rgb24", "-frames:v", "1",
+                           "-compression_level", "1", str(tmp.resolve())])
+                    os.replace(tmp, ready)
+                try:
+                    os.link(ready, dst)
+                except OSError:
+                    shutil.copyfile(ready, dst)
+            except Exception:
+                continue                                    # пошкоджене фото — ролик робиться без нього
+        items.append({"f": dst.name, "video": False})
+    if not items:
         info.pop("bgmedia", None)
         return ""
-    import shutil
-    ext = Path(src).suffix.lower()
-    dst = Path(workdir) / f"bgm{ext}"
-    if not dst.exists():
+    info["bg_items"] = items
+    if not info.get("shots") or len(items) < 2:
+        info["shots"] = [(0.0, 1e9, 0, 0.0)]
+    return ""
+
+
+def _bg_shots(project, st, info, start, total, fps):
+    """Коли який фон на екрані: зміна рівно на удар, «раз» такту знаходиться за басом. Відео продовжується з місця,
+    де зупинилось минулого разу. Без виразного ритму (чи без пісні) — рівними відрізками."""
+    info.pop("shots", None)
+    n = len(info.get("bglist") or [])
+    if n < 2:
+        return
+    every = st.get("bg_every") or "auto"
+    cuts = []
+    if every == "even":
+        cuts = [total * k / n for k in range(1, n)]
+    elif every == "line":
+        last = 0.0
+        for ph in project.get("phrases") or []:
+            if ph.get("words") and ph["start"] - last >= 0.8:
+                last = max(0.0, ph["start"] - 0.06)
+                cuts.append(last)
+    beats = []
+    if every != "line" and project.get("song"):
         try:
-            os.link(src, dst)
-        except OSError:
-            shutil.copyfile(src, dst)
-    info["bgmedia_file"] = dst.name
-    info["bgmedia_video"] = ext in (".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v")
-    if info["bgmedia_video"]:
-        info["bgmedia_dur"] = E.media_duration(src)
-    return f"{src}|{Path(src).stat().st_mtime}|{info.get('bg_dim')}"
+            beats = [b - start for b in E.beat_grid(project["song"], start, start + total)]
+            one = E.bar_phase(project["song"], start, [b + start for b in beats])
+        except Exception:
+            beats = []
+    if len(beats) >= 8:
+        per = (beats[-1] - beats[0]) / (len(beats) - 1)
+        if every == "even":                                  # кожен фон один раз, але зміна — на найближчий удар
+            cuts = [min(beats, key=lambda b: abs(b - c)) for c in cuts]
+        else:
+            step = {"beat2": 2, "bar": 4, "bar2": 8, "bar4": 16}.get(every) or (4 if per * 4 >= 1.9 else 8)
+            cuts = [b for i, b in enumerate(beats) if (i - one) % step == 0]
+    elif every not in ("line", "even"):
+        d = {"beat2": 1.0, "bar": 2.0, "bar2": 4.0, "bar4": 8.0}.get(every, 3.0)
+        cuts = [d * k for k in range(1, int(total / d) + 1)]
+    fr = lambda t: round(t * fps) / fps                      # зміна рівно на кадр — без «півкадрів» між шматками
+    ts = [0.0]
+    for c in cuts:
+        c = fr(c)
+        if c - ts[-1] >= 0.45 and total - c >= 0.45:
+            ts.append(c)
+    ts.append(1e9)
+    played, shots = [0.0] * n, []
+    for i in range(len(ts) - 1):
+        k = i % n
+        shots.append((ts[i], ts[i + 1], k, round(played[k], 3)))
+        played[k] += min(ts[i + 1], total) - ts[i]
+    info["shots"] = shots
+
+
+def _bg_graph(info, g, cur, a0, a1):
+    """Додає до графа фільтрів фони, видимі в шматку [a0, a1], і повертає назву останнього кадру."""
+    W, H, fps = info["W"], info["H"], info.get("fps", 30)
+    dim = max(0.0, min(0.9, float(info.get("bg_dim", 0.45))))
+    # затемнення множенням, а не відніманням: у темних фото лишаються деталі, а не суцільна чорнота
+    tone = (f"format=yuv420p,lutyuv=y='(val-16)*{1 - 0.9 * dim:.3f}+16':u='(val-128)*0.88+128':v='(val-128)*0.88+128'"
+            f"{GRADES.get(info.get('grade'), '')}")
+    trans, many = info.get("bg_trans") or "cut", len(info["shots"]) > 1
+    fd = 0.4 if trans == "fade" else 0.0
+    vis = [(k, s) for k, s in enumerate(info["shots"]) if s[0] < a1 - 1e-6 and s[1] + fd > a0 + 1e-6]
+    for n, (k, (t0, t1, idx, off)) in enumerate(vis):
+        it = info["bg_items"][idx % len(info["bg_items"])]
+        b0 = max(t0, a0)                                     # раніше за свою появу фон не рахується
+        fresh = many and k > 0
+        if it["video"]:
+            seek = (off + b0 - t0) % it["dur"]
+            # seek_point стає на найближчий опорний кадр ДО потрібного моменту; trim доводить точно до нього
+            # коли відео почалось спочатку, FFmpeg знову дає час від нуля — додаємо тривалість за кожен повний прохід
+            ch = (f"movie={it['f']}:loop=0:seek_point={max(0.0, seek + it['t0'] - 0.001):.3f},"
+                  f"setpts='st(0,ld(0)+if(gt(N,0)*lt(T,PREV_INT-0.001),{it['dur']:.4f},0));(T+ld(0))/TB',"
+                  f"trim=start={seek + it['t0'] - 0.002:.3f},setpts=PTS-STARTPTS+{b0:.4f}/TB")
+            ch += {90: ",transpose=2", 180: ",hflip,vflip", 270: ",transpose=1"}.get(it["rot"], "")
+            ch += f",scale={W}:{H}:force_original_aspect_ratio=increase:flags=bicubic,crop={W}:{H}"
+        else:
+            ch = f"movie={it['f']},format=yuv444p,loop=loop=-1:size=1,setpts=N/{fps}/TB+{b0:.4f}/TB"
+            if not info.get("kenburns", True):
+                ch += f",crop={W}:{H}"
+            elif not many:                                   # одне фото: повільно «пливе» весь ролик
+                ch += f",crop={W}:{H}:x='(iw-{W})/2*(1+0.85*sin(t*0.11))':y='(ih-{H})/2*(1+0.85*cos(t*0.08))'"
+            else:                                            # кілька: кожне рухається у свій бік, поки на екрані
+                D = max(2.0, min(t1 - t0, 9.0))
+                sx, sy = ((1, 0.5), (-1, -0.5), (0.4, -1), (-0.4, 1))[k % 4]
+                p = f"(min(t-{t0:.3f},{D:.3f})/{D:.3f}*2-1)"
+                ch += (f",crop={W}:{H}:x='(iw-{W})/2+min((iw-{W})/2,{W * 0.055:.0f})*{sx}*{p}'"
+                       f":y='(ih-{H})/2+min((ih-{H})/2,{H * 0.055:.0f})*{sy}*{p}'")
+        if fresh and trans == "zoom" and a0 < t0 + 0.7:
+            z = f"(1+0.14*exp(-(t-{t0:.3f})*7))"
+            ch += f",scale=w='trunc({W}*{z}/2)*2':h='trunc({H}*{z}/2)*2':eval=frame:flags=bilinear,crop={W}:{H}"
+        ch += f",{tone}"
+        if fresh and fd and a0 < t0 + fd:
+            g.append(f"{ch},format=yuva420p,fade=t=in:st={t0:.3f}:d={fd}:alpha=1[bm{n}]")
+            g.append(f"[{cur}][bm{n}]overlay=eof_action=repeat:shortest=0:format=yuv420[bg{n}]")
+        else:
+            g.append(f"{ch},format=yuv420p[bm{n}]")
+            g.append(f"[{cur}][bm{n}]overlay=eof_action=repeat:shortest=0[bg{n}]")
+        cur = f"bg{n}"
+    if many and trans == "flash":
+        fl = [s[0] for k, s in enumerate(info["shots"]) if k and a0 - 0.6 < s[0] < a1]
+        if fl:
+            e = "+".join(f"gte(t,{t:.3f})*0.42*exp(-(t-{t:.3f})*9)" for t in fl)
+            g.append(f"[{cur}]eq=brightness='{e}':eval=frame[bgf]")
+            cur = "bgf"
+    return cur
 
 
 def music_levels(project, start, total, step=0.15):
@@ -2433,7 +2645,7 @@ class ProcGroup:
 
 
 SEG = 2.0                 # відео складається зі шматків по 2 с; при оновленні перемальовуються лише змінені
-SEG_VER = "seg5"          # змінюється, якщо змінюється сам спосіб малювання — тоді старі шматки не підійдуть
+SEG_VER = "seg6"          # змінюється, якщо змінюється сам спосіб малювання — тоді старі шматки не підійдуть
 
 
 def _ass_time(t):
@@ -2611,9 +2823,21 @@ def _beat_info(project, st, info, start, total):
     except Exception:
         b = []
     if len(b) >= 4:
-        per = (b[-1] - b[0]) / (len(b) - 1)
-        info["beat"] = (round(per, 4), round((b[0] - start) % per, 3))
+        info["beats"] = [x - start for x in b]
         info["beat_fx"] = st["beat_fx"]
+
+
+def _local_beat(info, a0, a1):
+    """Крок і зсув ударів саме в цьому шматку: темп живої музики трохи гуляє, одна стала сітка на всю пісню запізнювалась би."""
+    b = info.get("beats") or []
+    if len(b) < 4:
+        return None
+    mid = (a0 + a1) / 2
+    i = min(range(len(b)), key=lambda k: abs(b[k] - mid))
+    u, v = max(0, i - 4), min(len(b) - 1, i + 4)
+    per = (b[v] - b[u]) / max(1, v - u)
+    k = max((x for x in range(len(b)) if b[x] <= a0 + 0.01), default=0)
+    return round(per, 4), round(b[k], 3)
 
 
 def _polaroid_src(project, st):
@@ -2621,7 +2845,7 @@ def _polaroid_src(project, st):
     if not TEMPLATES.get(st.get("template") or "", {}).get("polaroid"):
         return None
     src = st.get("bg_media") or ""
-    st["bg_media"] = ""
+    st["bg_media"], st["_bg_list"] = "", []
     st["bg_cover"] = False
     if not src or Path(src).suffix.lower() in (".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v") or not Path(src).exists():
         src = project.get("cover") or ""
@@ -2674,6 +2898,12 @@ def _cover_palette(project, st):
     st["_cover_light"] = to_hex(colorsys.hls_to_rgb(h, 0.9, min(0.7, s_)))
 
 
+def _bg_norm(st):
+    lst = bg_files(st)
+    st["_bg_list"] = lst
+    st["bg_media"] = lst[0] if lst else ""
+
+
 def _cover_bg(project, st, wd, W, H):
     """Н80: розмита обкладинка пісні на весь кадр як фон (якщо свого фону немає)."""
     if not st.get("bg_cover") or st.get("bg_media"):
@@ -2689,7 +2919,7 @@ def _cover_bg(project, st, wd, W, H):
                    f"boxblur=8:2,scale={W}:{H}:flags=bicubic,eq=saturation=1.2", "-frames:v", "1", "-q:v", "3", str(dst)])
         except Exception:
             return
-    st["bg_media"] = str(dst)
+    st["bg_media"], st["_bg_list"] = str(dst), [str(dst)]
     st.setdefault("kenburns", True)
 
 
@@ -2722,7 +2952,7 @@ def render_lyric(project, out_path, workdir, encoder="x264", on_progress=None, g
     import shutil
     import subprocess
     import threading
-    st = {**LYRIC_DEFAULTS, **(project.get("lyric") or {})}
+    st = {**LYRIC_DEFAULTS, **(project.get("lyric") or {}), "_full": bool(project.get("full"))}
     W, H, _ = LYRIC_FORMATS.get(project.get("format", "vertical"), LYRIC_FORMATS["vertical"])
     if project.get("draft"):                       # чернетка: удвічі менший кадр — малюється в ~3 рази швидше
         W, H = W // 4 * 2, H // 4 * 2
@@ -2739,6 +2969,7 @@ def render_lyric(project, out_path, workdir, encoder="x264", on_progress=None, g
         st["_levels"] = music_levels(project, start, total)
     _song_meta(project, st)
     _text_beats(project, st, start, total)
+    _bg_norm(st)
     _cover_bg(project, st, wd, W, H)
     pol_src = _polaroid_src(project, st)
     _cover_palette(project, st)
@@ -2746,6 +2977,7 @@ def render_lyric(project, out_path, workdir, encoder="x264", on_progress=None, g
                            wm=project.get("style"), seed=_seed(project), native=True)
     _polaroid_prep(info, pol_src, wd)
     info["W"], info["H"], info["fps"] = W, H, FPS
+    _bg_shots(project, st, info, start, total, FPS)
     _beat_info(project, st, info, start, total)
     fonts = ":fontsdir=fonts" if E._copy_fonts(workdir) else ""
     bake_static(info, wd, W, H, total, fonts)
@@ -2859,13 +3091,14 @@ def render_lyric(project, out_path, workdir, encoder="x264", on_progress=None, g
 
 
 def render_lyric_frame(project, t, out_png, workdir):
-    st = {**LYRIC_DEFAULTS, **(project.get("lyric") or {})}
+    st = {**LYRIC_DEFAULTS, **(project.get("lyric") or {}), "_full": bool(project.get("full"))}
     W, H, _ = LYRIC_FORMATS.get(project.get("format", "vertical"), LYRIC_FORMATS["vertical"])
     start, total = E.song_span(project) if project.get("song") else (0.0, float(project["song_duration"]))
     if project.get("song") and (st.get("sticker", True) or st.get("wave_bar")):
         st["_levels"] = music_levels(project, start, total)
     _song_meta(project, st)
     _text_beats(project, st, start, total)
+    _bg_norm(st)
     _cover_bg(project, st, Path(workdir), W, H)
     pol_src = _polaroid_src(project, st)
     _cover_palette(project, st)
@@ -2873,11 +3106,14 @@ def render_lyric_frame(project, t, out_png, workdir):
                            wm=project.get("style"), seed=_seed(project), native=True)
     _polaroid_prep(info, pol_src, Path(workdir))
     info["W"], info["H"], info["fps"] = W, H, 30
+    _bg_shots(project, st, info, start, total, 30)
     _beat_info(project, st, info, start, total)
     fonts = ":fontsdir=fonts" if E._copy_fonts(workdir) else ""
     bake_static(info, workdir, W, H, total, fonts)
     (Path(workdir) / "lyric.ass").write_text("\n".join(info["head"] + info["events"]) + "\n", encoding="utf-8")
     (Path(workdir) / "lyric_soft.ass").write_text("\n".join(info["head"] + (info.get("soft_events") or [])) + "\n", encoding="utf-8")
+    if info.get("shots"):
+        info["bg_only"] = {s[2] for s in info["shots"] if s[0] < float(t) + 0.2 and s[1] + 0.5 > float(t)}
     prepare_bgmedia(info, workdir)
     if info.get("disc"):
         make_disc_png(project.get("cover") or "", Path(workdir) / "disc.png", int(info["disc"]["d"]))
@@ -2891,7 +3127,7 @@ def render_overlay(project, out_path, workdir, on_progress=None, group=None):
     щоб накласти поверх свого відео в CapCut, Premiere чи DaVinci."""
     import subprocess
     st = {**LYRIC_DEFAULTS, **(project.get("lyric") or {})}
-    st.update(drops=False, flicker=False, grunge=False, bg_media="", bg_anim="", endcard=False)  # тло й плівкові ефекти без фону не мають сенсу
+    st.update(drops=False, flicker=False, grunge=False, bg_media="", bg_list=[], bg_anim="", endcard=False)  # тло й плівкові ефекти без фону не мають сенсу
     W, H, _ = LYRIC_FORMATS.get(project.get("format", "vertical"), LYRIC_FORMATS["vertical"])
     start, total = E.song_span(project) if project.get("song") else (0.0, float(project["song_duration"]))
     wd = Path(workdir)

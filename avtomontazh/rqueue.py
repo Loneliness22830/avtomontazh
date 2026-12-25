@@ -4,11 +4,92 @@ from core import *
 from library import *
 from production import *
 
-MODULE_VERSION = "75"
+MODULE_VERSION = "76"
 
 
 # ============================================================ черга роликів ==
 QUEUE = {"items": [], "lock": threading.Lock(), "running": None}
+QUEUE_FILE = E.DATA_DIR / "queue.json"
+_QSAVE = {"last": "", "lock": threading.Lock(), "closed": False, "restart": False}
+
+
+def queue_save(restart=False, closing=False):
+    """Черга живе на диску: закриття програми, оновлення чи збій її не втрачають. Готові ролики не зберігаються.
+    closing — програма закривається сама (не збій): перерваний ролик не вважається «проблемним»."""
+    with _QSAVE["lock"]:
+        if _QSAVE["closed"]:                             # уже закриваємось: обірваний ролик не має записатись як «помилка»
+            return
+        _QSAVE["closed"], _QSAVE["restart"] = closing, _QSAVE["restart"] or restart
+        with QUEUE["lock"]:
+            items = [dict(i) for i in QUEUE["items"] if i["status"] in ("waiting", "running", "error")]
+        for i in items:
+            if closing and i["status"] == "running":
+                i["tries"] = max(0, i.get("tries", 0) - 1)
+                try:                                     # уже намальовані шматки знадобляться
+                    i["req"] = {**i["req"], "seg_id": json.loads(LAST_JOB.read_text(encoding="utf-8"))["req"]["seg_id"]}
+                except (OSError, ValueError, KeyError):
+                    pass
+        d = {"items": items, "paused": bool(QUEUE.get("paused")), "start_at": QUEUE.get("start_at") or 0,
+             "shutdown": bool(QUEUE.get("shutdown")), "restart": _QSAVE["restart"]}
+        s = json.dumps(d, ensure_ascii=False)
+        if s == _QSAVE["last"]:
+            return
+        try:
+            if items or QUEUE_FILE.exists():
+                tmp = QUEUE_FILE.with_suffix(".tmp")
+                tmp.write_text(s, encoding="utf-8")
+                safe_replace(tmp, QUEUE_FILE)
+            _QSAVE["last"] = s
+        except OSError as e:
+            log(f"Не вдалось зберегти чергу: {e}")
+
+
+def queue_seg_ids():
+    """Папки з уже намальованими шматками роликів, які ще в черзі, — при запуску їх не прибираємо."""
+    try:
+        return {i["req"].get("seg_id") for i in json.loads(QUEUE_FILE.read_text(encoding="utf-8"))["items"]} - {None}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return set()
+
+
+def queue_load():
+    """Після запуску: те, що чекало, чекає далі; ролик, на якому програма закрилась, — знову перший (з готовими шматками).
+    Повертає, скільки роликів робитиметься."""
+    try:
+        d = json.loads(QUEUE_FILE.read_text(encoding="utf-8"))
+        items = [i for i in d.get("items") or [] if i.get("req", {}).get("song") and i.get("id")]
+    except (OSError, ValueError, AttributeError):
+        return 0
+    was = [i for i in items if i["status"] == "running"]
+    for i in was:
+        i["status"] = "waiting"
+        if RESUME and RESUME.get("req", {}).get("song") == i["req"]["song"]:       # пам'ятаємо вже намальовані шматки
+            i["req"] = {**i["req"], "seg_id": RESUME["req"].get("seg_id")}
+            RESUME.clear()                               # окремо «продовжити ролик?» уже не питаємо
+        if i.get("tries", 0) >= 2:
+            i["status"], i["error"] = "error", "Програма двічі закрилась на цьому ролику. Спробуй іншу якість або шаблон."
+    items = was + [i for i in items if i not in was]
+    st = float(d.get("start_at") or 0)
+    if st and st < time.time():                           # нічний час минув, поки програма була закрита, — наступної ночі
+        st = night_time(time.strftime("%H:%M", time.localtime(st)))
+    with QUEUE["lock"]:
+        QUEUE["items"] = items + QUEUE["items"]
+    QUEUE["paused"], QUEUE["start_at"] = bool(d.get("paused")), st
+    QUEUE["shutdown"] = bool(d.get("shutdown") and d.get("restart"))   # вимикати комп'ютер — лише якщо це той самий захід
+    n = sum(1 for i in items if i["status"] == "waiting")
+    if n:
+        QUEUE["restored"] = {"n": n, "id": int(time.time()), "paused": QUEUE["paused"], "update": bool(d.get("restart"))}
+        log(f"Черга відновлена: чекає роликів — {n}.")
+    return n
+
+
+def queue_restore(wait):
+    """У фоні: даємо програмі відкритись і продовжуємо чергу."""
+    if queue_load():
+        def go():
+            time.sleep(wait)
+            ensure_queue_runner()
+        threading.Thread(target=go, daemon=True).start()
 
 
 def queue_add(req):
@@ -33,6 +114,7 @@ def queue_add(req):
                   "range": r.get("range"), "added": time.time()}
             QUEUE["items"].append(it)
             added.append(it["id"])
+    queue_save()
     ensure_queue_runner()
     return {"ok": True, "added": len(added)}
 
@@ -153,19 +235,22 @@ def _queue_loop():
             time.sleep(2)
             continue
         QUEUE["start_at"] = 0
-        if QUEUE.get("paused"):                            # черга на паузі — поточний ролик не чіпаємо, нові не беремо
+        if QUEUE.get("paused") or QUEUE.get("hold"):       # черга на паузі — поточний ролик не чіпаємо, нові не беремо
             time.sleep(1)
             continue
         with QUEUE["lock"]:
             nxt = next((i for i in QUEUE["items"] if i["status"] == "waiting"), None)
         if not nxt:
             return
+        if nxt["req"].get("song") not in LIB:              # щойно після запуску список пісень ще не прочитано
+            scan_library()
         if not start_job("lyric", _queue_run, nxt):
             time.sleep(1.5)                              # зараз робиться інший ролик — чекаємо
             continue
         QUEUE["running"] = nxt["id"]
         with QUEUE["lock"]:
-            nxt["status"] = "running"
+            nxt["status"], nxt["tries"] = "running", nxt.get("tries", 0) + 1
+        queue_save()
         while True:
             time.sleep(0.5)
             with LOCK:
@@ -181,11 +266,13 @@ def _queue_loop():
             else:
                 nxt["status"], nxt["error"] = "error", (err or {}).get("message", "Помилка")
         QUEUE["running"] = None
+        queue_save()
         if not any(i["status"] == "waiting" for i in QUEUE["items"]):
             n_ok = sum(1 for i in QUEUE["items"] if i["status"] == "done")
             TRAY["balloon"] = f"Черга готова: роликів {n_ok}."
             if QUEUE.get("shutdown"):
                 QUEUE["shutdown"] = False
+                queue_save()
                 shutdown_pc()
 
 
@@ -195,6 +282,7 @@ def _queue_run(item):
 
 def queue_pause(on):
     QUEUE["paused"] = bool(on)
+    queue_save()
     if not on:
         ensure_queue_runner()
     return queue_state()
@@ -211,6 +299,7 @@ def queue_move(item_id, index):
             wait.insert(index, it)
             k = iter(wait)
             QUEUE["items"] = [next(k) if i["status"] == "waiting" else i for i in items]
+    queue_save()
     return queue_state()
 
 
@@ -240,4 +329,4 @@ def queue_state():
             "paused": bool(QUEUE.get("paused")), "eta": round(eta),
             "shutdown": bool(QUEUE.get("shutdown")), "start_at": QUEUE.get("start_at") or 0,
             "start_at_text": time.strftime("%H:%M", time.localtime(QUEUE["start_at"])) if QUEUE.get("start_at") else "",
-            "shutdown_at": QUEUE.get("shutdown_at") or 0}
+            "per": round(k, 2), "shutdown_at": QUEUE.get("shutdown_at") or 0, "restored": QUEUE.get("restored")}

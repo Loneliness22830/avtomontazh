@@ -4,7 +4,7 @@ from core import *
 from core import _save_settings
 from library import *
 
-MODULE_VERSION = "75"
+MODULE_VERSION = "76"
 
 
 def run_lyric(req):
@@ -13,15 +13,20 @@ def run_lyric(req):
         s = LIB.get(sid)
         if not s:
             raise ValueError("Пісню не знайдено — онови список пісень")
-        a, b = req.get("range") or [0, min(30.0, s["duration"])]
+        full = bool(req.get("full"))                      # повне відео на всю пісню
+        a, b = [0, s["duration"]] if full else req.get("range") or [0, min(30.0, s["duration"])]
         a, b = max(0.0, float(a)), min(s["duration"], float(b))
         if b - a < 2:
             raise ValueError("Шматок пісні закороткий — вибери хоча б 2 секунди")
         lyrics = (req.get("lyrics") or "").strip()
-        save_song_data(sid, lyrics=lyrics, range=[a, b])
+        if full:                                          # вибраний для коротких роликів шматок і його текст не чіпаємо
+            save_song_data(sid, lyrics_full=lyrics)
+        else:
+            save_song_data(sid, lyrics=lyrics, range=[a, b])
         p = E.new_project()
         cov = COVERS / f"{sid}.jpg"
         p["cover"] = str(cov) if cov.exists() else ""
+        p["full"] = full
         p.update(kind="lyric", song=s["path"], song_name=s["name"], song_start=a, song_duration=b - a, clips=[],
                  lyrics=lyrics, format=req.get("format") or lyric_look().get("format", "vertical"),
                  language=req.get("language", ""), quality=req.get("quality", "fast"),
@@ -350,7 +355,7 @@ def build_project(video_ids, song_id, song_start, req, lyrics="", song_end=None)
 
 
 VARIANT_KEEP = ("logo_text", "logo_speed", "format", "size", "logo_img", "logo_pos", "logo_op", "logo_size", "bg_media",
-                "bg_dim", "grade", "particles", "audio_eq", "echo_tail", "vboost", "desc_tpl")
+                "bg_dim", "bg_list", "bg_every", "bg_trans", "grade", "particles", "audio_eq", "echo_tail", "vboost", "desc_tpl")
 
 
 def run_variant(req):
@@ -529,6 +534,8 @@ def output_path(p, folder=None, prefix=""):
     except (KeyError, IndexError, ValueError):
         raw = song
     stem = re.sub(r"[^\w\- ()]+", "", raw).strip(" -")[:60] or "video"
+    if p.get("full"):
+        stem = stem[:48].rstrip(" -") + " (вся пісня)"
     fpat = (load_settings().get("folder_pattern") or "").strip()
     if fpat and not prefix:                               # свій шаблон назви папки ролика
         try:
@@ -1455,6 +1462,33 @@ def run_rerender(req):
         set_job(busy=False, stage="error", error=friendly_error(e))
 
 
+def bg_info(paths):
+    """Назва, вид і мініатюра кожного фону (фото з телефона — одразу правильно повернуте)."""
+    d = E.DATA_DIR / "previews"
+    d.mkdir(parents=True, exist_ok=True)
+
+    def one(x):
+        p = Path(str(x))
+        it = {"path": str(p), "name": p.name, "ok": p.is_file(), "video": p.suffix.lower() in LY.VIDEO_EXT, "thumb": ""}
+        if it["ok"]:
+            st = p.stat()
+            th = d / f"bg_{hashlib.sha1(f'{p}|{st.st_mtime}|{st.st_size}'.encode()).hexdigest()[:12]}.jpg"
+            try:
+                if not th.exists():
+                    seek = ["-ss", "0.5"] if it["video"] and E.media_duration(p) > 1.5 else []
+                    E.run([E.FFMPEG, "-y", "-v", "error", *seek, "-i", str(p), "-frames:v", "1", "-vf", "scale=220:220:force_original_aspect_ratio=increase",
+                           "-q:v", "4", str(th)])
+                it["thumb"] = f"/media/{register_file(th, 'thumb')}"
+                if it["video"]:
+                    it["dur"] = round(E.media_duration(p), 1)
+            except Exception:
+                it["ok"] = False                          # файл не читається — видно одразу, а не під час монтажу
+        return it
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(4) as ex:
+        return list(ex.map(one, paths[:40]))
+
+
 def handle_upload(kind, name, stream, length):
     SESSION.mkdir(parents=True, exist_ok=True)
     safe = re.sub(r"[^\w.\- ]+", "_", name)[-80:] or "file"
@@ -1466,19 +1500,23 @@ def handle_upload(kind, name, stream, length):
             stream.read(length)
             raise ValueError(f"«{name}» — не фото і не відео")
         BG_DIR.mkdir(parents=True, exist_ok=True)
-        path = BG_DIR / Path(name).name
-        n = 2
-        while path.exists():
-            path = BG_DIR / f"{Path(name).stem} ({n}){Path(name).suffix}"
-            n += 1
-        left = length
-        with open(path, "wb") as f:
+        tmp, left = BG_DIR / f".{fid}.part", length
+        with open(tmp, "wb") as f:
             while left > 0:
                 chunk = stream.read(min(1 << 20, left))
                 if not chunk:
                     break
                 f.write(chunk)
                 left -= len(chunk)
+        import filecmp
+        path, n = BG_DIR / Path(name).name, 2
+        while path.exists():
+            if filecmp.cmp(tmp, path, shallow=False):     # той самий файл додали ще раз — копій не плодимо
+                tmp.unlink()
+                return {"ok": True, "path": str(path), "name": path.name}
+            path = BG_DIR / f"{Path(name).stem} ({n}){Path(name).suffix}"
+            n += 1
+        safe_replace(tmp, path)
         return {"ok": True, "path": str(path), "name": path.name}
     if kind == "libsong":                              # пісню перетягнули у вікно — кладемо в папку пісень
         if Path(safe).suffix.lower() not in SONG_EXT:

@@ -13,7 +13,7 @@ from server import *
 from updates import update_watch
 from core import _old_logs
 
-MODULE_VERSION = "75"
+MODULE_VERSION = "76"
 
 
 # ============================================================== window ==
@@ -250,6 +250,7 @@ def close_windows():
 
 
 def quit_now():
+    queue_save(closing=True)                # черга продовжиться після наступного запуску
     TRAY["quitting"] = True                 # значок у треї сам прибирається (без «привида» біля годинника)
     t = time.time()
     while tray_on() and TRAY["proc"] and time.time() - t < 3:
@@ -391,10 +392,10 @@ def main():
         return
     cleanup_session()
     keep = load_resume()                                          # недороблений ролик — його шматки ще знадобляться
-    segs = E.DATA_DIR / "segs"
+    segs, waiting = E.DATA_DIR / "segs", queue_seg_ids()
     if segs.is_dir():
         for d in segs.iterdir():                                  # готові шматки з минулого запуску вже не знадобляться
-            if d.name != keep:
+            if d.name != keep and d.name not in waiting:
                 shutil.rmtree(d, ignore_errors=True)
     threading.Thread(target=trash_purge, daemon=True).start()               # кошик: старше 7 днів — геть
     threading.Thread(target=_old_logs, daemon=True).start()
@@ -429,6 +430,7 @@ def main():
     else:
         WORKER.start()
         WORKER.prepare("fast")           # модель готується, поки користувач вибирає файли
+    queue_restore(45 if "--tray" in sys.argv else 8)      # черга, яка не встигла доробитись минулого разу
     if os.environ.get("AVT_READY_FILE"):                  # власне вікно чекає, коли програма буде готова
         try:
             f = Path(os.environ["AVT_READY_FILE"])

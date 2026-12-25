@@ -3,7 +3,7 @@
 Рушій автомонтажу (без вікна): розпізнавання пісні, фрази, стилі й анімації тексту,
 монтаж кількох відео з переходами, прев'ю-проксі та фінальний експорт через FFmpeg.
 """
-MODULE_VERSION = "75"          # має збігатися з версією app.py
+MODULE_VERSION = "76"          # має збігатися з версією app.py
 import difflib
 import hashlib
 import json
@@ -1048,24 +1048,91 @@ def song_mood(song, start, end, lyrics=""):
             "love": love, "sad": sad, "party": party, "mood": mood}
 
 
+_beat_cache = {}
+
+
 def beat_grid(song, start, end):
-    """Удари (долі такту) в пісні — щоб шматок починався і закінчувався в ритм."""
+    """Удари (долі такту) в пісні. Темп спершу оцінюється на всьому шматку, а далі удари ведуться один за одним
+    (динамічне програмування), тож сітка не «відпливає» від музики навіть на повній пісні чи коли темп трохи гуляє."""
     import numpy as np
+    try:
+        key = (str(song), Path(song).stat().st_mtime, round(float(start), 2), round(float(end), 2))
+    except OSError:
+        key = None
+    if key in _beat_cache:
+        return list(_beat_cache[key])
     sr, hop = 8000, 80                                    # 10 мс
-    x = load_pcm(song, sr, 1, max(0.0, start - 8), (end - start) + 16)[0]
     off = max(0.0, start - 8)
+    x = load_pcm(song, sr, 1, off, (end - start) + 16)[0]
     n = x.size // hop
     if n < 200:
         return []
     e = np.sqrt((x[: n * hop].reshape(n, hop) ** 2).mean(axis=1))
-    flux = np.maximum(0, np.diff(np.log(e + 1e-6), prepend=0))
+    flux = np.maximum(0, np.diff(np.log(e + 1e-4 * float(e.max() or 1)), prepend=0))
+    flux[0] = 0
     flux -= np.convolve(flux, np.ones(20) / 20, mode="same")
     flux = np.maximum(flux, 0)
-    ac = np.correlate(flux, flux, mode="full")[n - 1:]
+    size = 1 << int(np.ceil(np.log2(2 * n)))              # автокореляція через FFT: повна пісня — за частки секунди
+    f = np.fft.rfft(flux, size)
+    ac = np.fft.irfft(f * np.conj(f), size)[:n]
     lo, hi = int(60 / 180 / 0.01), int(60 / 70 / 0.01)    # 70–180 ударів на хвилину
-    period = lo + int(np.argmax(ac[lo:hi]))
-    phase = max(range(period), key=lambda p: flux[p::period].sum())
-    return [round(off + (phase + k * period) * 0.01, 3) for k in range((n - phase) // period + 1)]
+    k = lo + int(np.argmax(ac[lo:hi]))
+    y0, y1, y2 = ac[k - 1], ac[k], ac[k + 1]
+    d = y0 - 2 * y1 + y2
+    per = k + (0.5 * (y0 - y2) / d if d < 0 else 0.0)     # точніше за 10 мс
+    fl = np.convolve(flux, [0.25, 0.5, 0.25], mode="same")
+    fl = fl / (float(fl.std()) or 1.0)
+    score, prev = fl.copy(), np.full(n, -1)
+    w0, w1 = int(round(per * 0.6)), int(round(per * 1.6))
+    lag = np.arange(w0, w1 + 1)
+    pen = -60.0 * np.log(lag / per) ** 2
+    for t in range(w1, n):
+        c = score[t - lag] + pen
+        i = int(np.argmax(c))
+        if c[i] > 0:
+            score[t] = fl[t] + c[i]
+            prev[t] = t - lag[i]
+    t = n - int(per) + int(np.argmax(score[-int(per):]))
+    out = []
+    while t >= 0:
+        out.append(t)
+        t = prev[t]
+    b = np.array(out[::-1], float)
+    if len(b) >= 8:                                       # легке згладжування: поодинокі «стрибки» на 1–3 кадри прибираються
+        i = np.arange(len(b))
+        s_ = b.copy()
+        for q in range(len(b)):
+            u, v = max(0, q - 6), min(len(b), q + 7)
+            c1, c0 = np.polyfit(i[u:v], b[u:v], 1)
+            s_[q] = c1 * q + c0
+        b = s_
+    while len(b) and b[0] - per >= 0:                     # тихий початок: сітка продовжується назад рівним кроком
+        b = np.concatenate([[b[0] - per], b])
+    res = [round(float(off + v * 0.01), 3) for v in b]
+    if key:
+        if len(_beat_cache) > 40:
+            _beat_cache.clear()
+        _beat_cache[key] = res
+    return list(res)
+
+
+def bar_phase(song, start, beats):
+    """Який із чотирьох ударів — «раз»: там зазвичай найсильніший бас. Повертає 0–3 (номер удару в списку)."""
+    import numpy as np
+    if len(beats) < 8:
+        return 0
+    sr = 4000
+    x = load_pcm(song, sr, 1, max(0.0, beats[0]), beats[-1] - beats[0] + 0.5)[0]
+    low = np.convolve(x, np.ones(16) / 16, mode="same")   # лишаються низькі частоти (бочка, бас)
+    en = []
+    for t in beats:
+        i = int((t - max(0.0, beats[0])) * sr)
+        seg = low[i: i + int(0.14 * sr)]
+        en.append(float(np.sqrt((seg ** 2).mean())) if seg.size else 0.0)
+    en = np.array(en)
+    med = np.median(en) or 1.0
+    en = np.minimum(en / med, 3.0)
+    return int(np.argmax([en[k::4].mean() for k in range(4)]))
 
 
 def cover_colors(img):
@@ -1456,8 +1523,11 @@ def build_audio_remux_cmd(project, src_video, out):
 def _copy_fonts(workdir):
     if FONTS_DIR.is_dir() and any(FONTS_DIR.iterdir()):
         dst = Path(workdir) / "fonts"
-        if not dst.exists():
-            shutil.copytree(FONTS_DIR, dst)
+        dst.mkdir(parents=True, exist_ok=True)
+        for f in FONTS_DIR.iterdir():                    # шрифт міг оновитись, поки ролик лежав у роботі
+            d = dst / f.name
+            if f.is_file() and (not d.exists() or d.stat().st_size != f.stat().st_size):
+                shutil.copy2(f, d)
         return True
     return False
 

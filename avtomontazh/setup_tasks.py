@@ -7,7 +7,7 @@
 Збирає вікно програми, ставить WebView2 (якщо немає), перевіряє програму, завантажує моделі, робить ярлики.
 Про хід повідомляє рядками «@@{json}»: step (крок), text, p (0–1), warn (не вийшло, але не страшно), error, done.
 """
-MODULE_VERSION = "75"
+MODULE_VERSION = "76"
 import argparse
 import json
 import os

@@ -12,9 +12,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 from core import *
 from extras import *
-from rqueue import QUEUE
+from rqueue import QUEUE, queue_save
 
-MODULE_VERSION = "75"
+MODULE_VERSION = "76"
 
 REPO = "Loneliness22830/avtomontazh"
 # звідки брати файли: GitHub, а якщо він недоступний — його дзеркало. Вміст однаково звіряється з контрольними сумами
@@ -259,11 +259,8 @@ def _register_version():
 
 # ============================================================ стан для вікна ==
 def work_left():
-    """Чому зараз не можна перезапускатись: робиться ролик або в черзі ще щось є (черга живе лише до закриття)."""
-    if JOB["busy"] or QUEUE["running"]:
-        return "робиться ролик"
-    n = sum(1 for i in QUEUE["items"] if i["status"] == "waiting")
-    return f"у черзі ще {n}" if n else ""
+    """Чому зараз не можна перезапускатись. Черга не заважає: вона збережена й продовжиться після перезапуску."""
+    return "робиться ролик" if JOB["busy"] or QUEUE["running"] else ""
 
 
 def updates_state():
@@ -346,6 +343,8 @@ def _fetch(ref, path, sha, size, dst):
 
 
 def _wait_work():
+    QUEUE["hold"] = True                                   # нових роликів із черги не беремо, поки ставиться оновлення
+    time.sleep(1.2)
     while work_left():
         UPJ["state"], UPJ["msg"] = "wait", work_left()
         for _ in range(6):
@@ -372,11 +371,14 @@ def _install(m):
         UPJ.update(state="done", msg=f"{r['count']}")
         log(f"Версію {m['version']} поставлено, перезапускаюсь.")
         time.sleep(1.2)                                  # вікно встигає показати «Готово»
+        queue_save(restart=True)
         restart_app()
     except UpdateCancelled:
+        QUEUE["hold"] = False
         UPJ.update(state="", msg="")
         log("Оновлення скасовано.")
     except Exception as e:
+        QUEUE["hold"] = False
         log(f"Оновлення до {m['version']} не вдалось: {type(e).__name__}: {e}")
         UPJ.update(state="error", msg=str(e) if isinstance(e, (UpdateError, ValueError)) else _net_text(e) if not isinstance(e, PermissionError)
                    else f"Windows не дала замінити файл {Path(str(e.filename or '')).name}. Програма працює як раніше — закрий її повністю, відкрий і спробуй ще раз.")
@@ -400,6 +402,7 @@ def _install_setup(m, d):
         except OSError:
             os.startfile(str(exe))
     UPJ["state"] = "done"
+    queue_save(restart=True)
     if not os.environ.get("AVT_NO_RESTART"):
         from desktop import quit_now
         threading.Thread(target=quit_now, daemon=True).start()
