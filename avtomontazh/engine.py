@@ -3,7 +3,7 @@
 Рушій автомонтажу (без вікна): розпізнавання пісні, фрази, стилі й анімації тексту,
 монтаж кількох відео з переходами, прев'ю-проксі та фінальний експорт через FFmpeg.
 """
-MODULE_VERSION = "79"          # має збігатися з версією app.py
+MODULE_VERSION = "80"          # має збігатися з версією app.py
 import difflib
 import hashlib
 import json
@@ -138,8 +138,18 @@ def save_wav(path, data, sr):
 
 
 def waveform_peaks(path, buckets=1500):
-    """Пікові значення гучності для малювання хвилі пісні."""
+    """Пікові значення гучності для малювання хвилі пісні. Раз пораховане лежить на диску: пісня відкривається одразу,
+    а не через 2–3 с (раніше весь файл читався й розкодовувався при кожному кліку)."""
     import numpy as np
+    keep = None
+    try:
+        st_ = Path(path).stat()
+        keep = CACHE_DIR / "peaks" / (hashlib.sha1(f"{path}|{st_.st_size}|{st_.st_mtime}|{buckets}".encode("utf-8")).hexdigest()[:16] + ".json")
+        if keep.exists():
+            d = json.loads(keep.read_text(encoding="utf-8"))
+            return d["p"], d["d"]
+    except (OSError, ValueError, KeyError):
+        pass
     data = load_pcm(path, 8000, 1)[0]
     if data.size == 0:
         return [], 0.0
@@ -147,7 +157,14 @@ def waveform_peaks(path, buckets=1500):
     usable = data[: n * (data.size // n)].reshape(-1, n)
     peaks = np.abs(usable).max(axis=1)
     peaks = peaks / (peaks.max() or 1)
-    return peaks.tolist(), data.size / 8000
+    res = [round(float(x), 4) for x in peaks]
+    if keep:
+        try:
+            keep.parent.mkdir(parents=True, exist_ok=True)
+            keep.write_text(json.dumps({"p": res, "d": data.size / 8000}), encoding="utf-8")
+        except OSError:
+            pass
+    return res, data.size / 8000
 
 
 def separate_vocals(song, start, duration, out_wav, log=print):
@@ -1771,6 +1788,16 @@ SPEED_VARIANTS = {
     "slowed": {"name": "slowed + reverb", "k": 0.85, "fx": ",aecho=0.8:0.6:70|130:0.35|0.22"},
     "spedup": {"name": "sped up", "k": 1.18, "fx": ""},
 }
+
+
+def build_speed_copy(src_mp4, out_mp4, variant, ab="192k"):
+    """Те саме, але кадри не перекодовуються — міняється лише їхній час: 1 с замість пів хвилини і без втрати якості."""
+    v = SPEED_VARIANTS[variant]
+    k = v["k"]
+    return [FFMPEG, "-y", "-v", "error", "-i", str(src_mp4),
+            "-filter_complex", f"[0:a]aresample=44100,asetrate=44100*{k},aresample=44100{v['fx']},alimiter=limit=0.95:level=false[a]",
+            "-map", "0:v:0", "-map", "[a]", "-c:v", "copy", "-bsf:v", f"setts=pts=PTS/{k}:dts=DTS/{k}:duration=DURATION/{k}",
+            "-c:a", "aac", "-b:a", ab, "-movflags", "+faststart", str(out_mp4)]
 
 
 def build_speed_cmd(src_mp4, out_mp4, variant, encoder_args, ab="192k"):

@@ -8,7 +8,7 @@ from extras import *
 from rqueue import *
 from updates import updates_state, updates_action, work_left
 
-MODULE_VERSION = "79"
+MODULE_VERSION = "80"
 
 
 def _desk():
@@ -85,6 +85,10 @@ class Handler(BaseHTTPRequestHandler):
             if u.path.startswith("/ui/"):
                 f = (UI_DIR / unquote(u.path[4:])).resolve()
                 if UI_DIR.resolve() in f.parents and f.is_file():
+                    return self.send_static(f)
+            if u.path.startswith("/font/"):                # шрифти програми — для стилю «Сюрреалізм»
+                f = E.FONTS_DIR / Path(unquote(u.path[6:])).name
+                if f.is_file() and f.suffix.lower() in (".ttf", ".otf"):
                     return self.send_static(f)
             if u.path.startswith("/media/"):
                 fid = u.path.split("/")[2]

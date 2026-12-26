@@ -4,7 +4,7 @@ from core import *
 from core import _save_settings
 from library import *
 
-MODULE_VERSION = "79"
+MODULE_VERSION = "80"
 
 
 def run_lyric(req):
@@ -886,7 +886,16 @@ def make_variants(p):
         out = Path(p["output"])
         dst = out.with_name(f"{out.stem} ({E.SPEED_VARIANTS[key]['name']}).mp4")
         tmp = dst.with_name(dst.stem + ".new.mp4")
-        run_ff(E.build_speed_cmd(out, tmp, key, E.video_enc_args(p, "x264", "animation"), ab=E.audio_bitrate(p)), "зробити версію " + E.SPEED_VARIANTS[key]["name"])
+        what = "зробити версію " + E.SPEED_VARIANTS[key]["name"]
+        try:
+            run_ff(E.build_speed_copy(out, tmp, key, ab=E.audio_bitrate(p)), what)
+            if abs(E.media_duration(tmp) - E.media_duration(out) / E.SPEED_VARIANTS[key]["k"]) > 0.4:
+                raise RuntimeError("тривалість не збіглась")
+        except Exception as e:
+            if JOB.get("cancel"):
+                raise
+            log(f"Швидкий спосіб не спрацював ({str(e)[:120]}) — перекодовую.")
+            run_ff(E.build_speed_cmd(out, tmp, key, E.video_enc_args(p, "x264", "animation"), ab=E.audio_bitrate(p)), what)
         p["out_" + key] = str(replace_file(tmp, dst))
 
 

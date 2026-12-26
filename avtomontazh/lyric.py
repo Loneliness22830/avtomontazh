@@ -9,7 +9,7 @@
   • маленька глянцева зірка-логотип, що обертається, внизу по центру.
 Усе рендериться одним проходом FFmpeg + libass (без покадрового Python).
 """
-MODULE_VERSION = "79"          # має збігатися з версією app.py
+MODULE_VERSION = "80"          # має збігатися з версією app.py
 import math
 import os
 import random

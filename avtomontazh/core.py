@@ -4,7 +4,7 @@
 Інші модулі: library (пісні), production (створення ролика), extras (додаткове), rqueue (черга),
 server (запити від вікна), desktop (вікно, трей, запуск). Точка входу — app.py.
 """
-MODULE_VERSION = "79"
+MODULE_VERSION = "80"
 import hashlib
 import json
 import mimetypes
@@ -102,15 +102,15 @@ except Exception:
     _FA = None
     FILE_WARNINGS.append("Не знайдено файл falign.py поруч з app.py — заміни файли з останнього архіву.")
 for _m, _name in ((E, "engine.py"), (LY, "lyric.py"), *(((_FA, "falign.py"),) if _FA else ())):
-    if str(getattr(_m, "MODULE_VERSION", "")) != "79":
+    if str(getattr(_m, "MODULE_VERSION", "")) != "80":
         FILE_WARNINGS.append(f"Файл {_name} не тієї версії — заміни його на файл з останнього архіву.")
 try:
-    if 'MODULE_VERSION = "79"' not in (Path(__file__).with_name("worker.py")).read_text(encoding="utf-8"):
+    if 'MODULE_VERSION = "80"' not in (Path(__file__).with_name("worker.py")).read_text(encoding="utf-8"):
         FILE_WARNINGS.append("Файл worker.py не тієї версії — заміни його на файл з останнього архіву.")
 except OSError:
     FILE_WARNINGS.append("Не знайдено файл worker.py поруч з app.py.")
 
-APP_VERSION = os.environ.get("AVT_FAKE_VERSION") or "79"
+APP_VERSION = os.environ.get("AVT_FAKE_VERSION") or "80"
 UI_DIR = E.APP_DIR / "ui"
 SESSION = E.DATA_DIR / "session"
 OUT_DIR = Path(os.environ.get("AVT_OUT_DIR") or (Path.home() / "Videos" / "Avtomontazh"))
