@@ -9,7 +9,7 @@
   • маленька глянцева зірка-логотип, що обертається, внизу по центру.
 Усе рендериться одним проходом FFmpeg + libass (без покадрового Python).
 """
-MODULE_VERSION = "80"          # має збігатися з версією app.py
+MODULE_VERSION = "81"          # має збігатися з версією app.py
 import math
 import os
 import random
@@ -2645,7 +2645,7 @@ class ProcGroup:
 
 
 SEG = 2.0                 # відео складається зі шматків по 2 с; при оновленні перемальовуються лише змінені
-SEG_VER = "seg6"          # змінюється, якщо змінюється сам спосіб малювання — тоді старі шматки не підійдуть
+SEG_VER = "seg7"          # змінюється, якщо змінюється сам спосіб малювання — тоді старі шматки не підійдуть
 
 
 def _ass_time(t):
@@ -2654,6 +2654,37 @@ def _ass_time(t):
 
 
 _STATIC_BAD = ("\\move", "\\t(", "\\fad", "\\fade", "\\k", "\\K", "\\clip", "\\iclip")
+
+
+def _vignette_png(wd, W, H, below, fx):
+    """Віньєтка (й нерухома графіка під нею) однією прозорою картинкою. Прозорість рахується точно і з дрібним
+    «розсипом» перед округленням: інакше плавний перехід розпадався на видимі кільця."""
+    import hashlib
+    import subprocess
+    import numpy as np
+    k = hashlib.sha1(f"{W}x{H}|{fx.get('vignette')}|{fx.get('spot')}|{below or ''}".encode()).hexdigest()[:14]
+    png = Path(wd) / f"vig_{k}.png"
+    if png.exists():
+        return png.name
+    x0, y0 = (W * 0.45, H * 0.42) if fx.get("spot") else (W / 2, H / 2)
+    yy, xx = np.ogrid[0:H, 0:W]
+    n = np.hypot(xx - x0, yy - y0).astype(np.float32) / math.hypot(W / 2, H / 2)
+    keep = np.where(n > 1, 0, np.cos((0.25 + 0.75 * float(fx["vignette"])) * n) ** 4).astype(np.float32)
+    out = np.zeros((H, W, 4), np.uint8)
+    rnd = np.random.default_rng(3).random((H, W), dtype=np.float32)
+    if below:
+        r = subprocess.run([E.FFMPEG, "-v", "error", "-i", str(Path(wd) / below), "-f", "rawvideo", "-pix_fmt", "rgba", "-"],
+                           capture_output=True, creationflags=E.NO_WINDOW)
+        b = np.frombuffer(r.stdout, np.uint8).reshape(H, W, 4).astype(np.float32)
+        ab = b[..., 3] / 255
+        a = 1 - (1 - ab) * keep
+        out[..., :3] = np.clip(b[..., :3] * (ab * keep / np.maximum(a, 1e-4))[..., None] + 0.5, 0, 255)
+    else:
+        a = 1 - keep
+    out[..., 3] = np.clip(a * 255 + rnd, 0, 255)
+    r = subprocess.run([E.FFMPEG, "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{W}x{H}", "-i", "-", "-frames:v", "1", str(png)],
+                       input=out.tobytes(), capture_output=True, creationflags=E.NO_WINDOW)
+    return png.name if r.returncode == 0 and png.exists() else None
 
 
 def _bake_png(wd, W, H, head, lines, fonts, vig, prefix):
@@ -2714,7 +2745,14 @@ def bake_static(info, wd, W, H, total, fonts):
         pos = ":x0=w*0.45:y0=h*0.42" if fx.get("spot") else ""
         vig = f",vignette=angle={ang:.3f}{pos}"
     if below or vig:
-        f = _bake_png(wd, W, H, info["head"], below, fonts, vig, "static")
+        f = None
+        if vig:
+            try:
+                b0 = _bake_png(wd, W, H, info["head"], below, fonts, "", "static") if below else None
+                f = _vignette_png(wd, W, H, b0, fx) if b0 or not below else None
+            except Exception:
+                f = None                                  # запасний шлях — як раніше
+        f = f or _bake_png(wd, W, H, info["head"], below, fonts, vig, "static")
         if f:
             info["static_file"], info["vig_baked"] = f, bool(vig)
         else:
