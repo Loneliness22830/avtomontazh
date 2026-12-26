@@ -2,7 +2,7 @@
 """Автомонтаж — Бібліотека пісень: папки, обкладинки, тексти, шаблони-приклади."""
 from core import *
 
-MODULE_VERSION = "77"
+MODULE_VERSION = "78"
 
 
 # ============================================================ бібліотека пісень з папки
@@ -183,6 +183,9 @@ def extra_dirs():
     return [d for d in (load_settings().get("songs_dirs_extra") or []) if Path(d).is_dir()]
 
 
+SHORT_S = 10.0
+
+
 def scan_library():
     root = songs_dir()
     roots = [root] + [Path(d) for d in extra_dirs() if Path(d) != root]
@@ -193,7 +196,8 @@ def scan_library():
                 files.append(f)
                 owner[f] = r
     cache = _lib_cache()
-    found, todo = [], []
+    found, todo, short = [], [], 0
+    all_ = bool(load_settings().get("show_short"))
     for f in files:
         try:
             st = f.stat()
@@ -219,9 +223,15 @@ def scan_library():
         data = song_data(sid)
         LIB[sid] = {"id": sid, "path": str(f), "name": f.name, "duration": info["duration"]}
         FILES[sid] = {"id": sid, "path": str(f), "kind": "song", "name": f.name, "duration": info["duration"]}
+        # звуки з ігор, сповіщення, семпли — це не пісні: ховаємо все, що коротше 10 с (якщо з ним ще нічого не робили)
+        if info.get("probed") and 0 < info["duration"] < SHORT_S and not (data.get("lyrics") or "").strip() and not data.get("fav") \
+                and not data.get("videos"):
+            short += 1
+            if not all_:
+                continue
         found.append({"id": sid, "title": title, "artist": artist, "file": f.name, "folder": str(rel) if str(rel) != "." else "",
                       "duration": info["duration"], "added": st.st_mtime,
-                      "cover": f"/media/{register_cover(sid)}" if info.get("cover") else "",
+                      "cover": f"/media/{register_cover(sid)}" if info.get("cover") and (COVERS / f"{sid}.jpg").exists() else "",
                       "has_lyrics": bool((data.get("lyrics") or "").strip()),
                       "range": data.get("range"), "videos": len(made_videos(sid)),
                       "bad": bool(info.get("probed") and not info["duration"]),
@@ -241,7 +251,7 @@ def scan_library():
     if not files:
         log(f"У папці {root} не знайдено аудіофайлів ({', '.join(sorted(SONG_EXT))}).")
     return {"dir": str(root), "songs": found, "scanning": bool(todo), "pending": len(todo),
-            "exts": sorted(SONG_EXT)}
+            "short": short, "show_short": all_, "exts": sorted(SONG_EXT)}
 
 
 def register_cover(sid):

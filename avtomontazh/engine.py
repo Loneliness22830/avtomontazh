@@ -3,7 +3,7 @@
 Рушій автомонтажу (без вікна): розпізнавання пісні, фрази, стилі й анімації тексту,
 монтаж кількох відео з переходами, прев'ю-проксі та фінальний експорт через FFmpeg.
 """
-MODULE_VERSION = "77"          # має збігатися з версією app.py
+MODULE_VERSION = "78"          # має збігатися з версією app.py
 import difflib
 import hashlib
 import json
@@ -1330,17 +1330,22 @@ def font_family(path):
     """Назва шрифту з .ttf/.otf (таблиця name), щоб передати її в libass."""
     import struct
     try:
-        data = Path(path).read_bytes()
-        num = struct.unpack(">H", data[4:6])[0]
-        for i in range(num):
-            tag, _, off, ln = struct.unpack(">4sIII", data[12 + 16 * i: 28 + 16 * i])
-            if tag == b"name":
-                fmt_, count, sto = struct.unpack(">HHH", data[off:off + 6])
+        with open(path, "rb") as fh:                      # лише таблиця назв, а не весь файл — у Windows сотні шрифтів
+            head = fh.read(12)
+            num = struct.unpack(">H", head[4:6])[0]
+            tabs = fh.read(16 * num)
+            for i in range(num):
+                tag, _, off, ln = struct.unpack(">4sIII", tabs[16 * i: 16 + 16 * i])
+                if tag != b"name":
+                    continue
+                fh.seek(off)
+                data = fh.read(ln)
+                fmt_, count, sto = struct.unpack(">HHH", data[:6])
                 best = None
                 for k in range(count):
-                    pid, eid, lid, nid, l2, o2 = struct.unpack(">6H", data[off + 6 + 12 * k: off + 18 + 12 * k])
+                    pid, eid, lid, nid, l2, o2 = struct.unpack(">6H", data[6 + 12 * k: 18 + 12 * k])
                     if nid in (1, 16) and pid == 3:
-                        s = data[off + sto + o2: off + sto + o2 + l2].decode("utf-16-be", "ignore")
+                        s = data[sto + o2: sto + o2 + l2].decode("utf-16-be", "ignore")
                         if nid == 16 or best is None:
                             best = s
                 return best

@@ -2207,6 +2207,57 @@ input[type=date],input[type=time]{border:0;border-radius:999px;background:var(--
 .fulld .seg2.full{display:flex}.fulld .seg2.full button{flex:1}
 .navi:has(.nbadge.new:not(.hidden)) #navReady{display:none}
 
+/* --- v78: живий перегляд і власна панель програвання --- */
+.live{position:absolute;inset:0;background:#000;cursor:pointer}
+.live canvas{position:absolute;pointer-events:none}
+#vwrap:fullscreen{border-radius:0;max-height:none;width:100vw;height:100vh}
+#sResult .vwrap{min-width:300px}
+#sResult #vwrap:fullscreen video{max-height:100vh;height:100vh;width:100vw}
+#video{cursor:pointer}
+.vbar{position:absolute;left:0;right:0;bottom:0;z-index:4;display:flex;align-items:center;gap:8px;padding:26px 12px 10px;color:#fff;
+  background:linear-gradient(transparent,rgba(0,0,0,.72));transition:opacity .2s;font-size:12px}
+.playing:not(.hov) .vbar{opacity:0}
+.playing:not(.hov){cursor:none}
+.vbar button{width:30px;height:30px;flex:none;border:0;border-radius:50%;background:transparent;color:#fff;display:grid;place-items:center;cursor:pointer;padding:0}
+.vbar button:hover{background:rgba(255,255,255,.16)}
+.vbar svg{width:18px;height:18px}
+.vbar .vtime{white-space:nowrap;font-variant-numeric:tabular-nums;opacity:.95}
+.vbar .vtime b{font-weight:600}.vbar .vtime i{font-style:normal;opacity:.7}
+.vbar input[type=range]{-webkit-appearance:none;appearance:none;height:16px;background:transparent;margin:0;padding:0;border:0;box-shadow:none;cursor:pointer;min-width:0}
+.vbar .vseek{flex:1}.vbar .vvol{width:58px;flex:none}
+.vbar input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(to right,var(--ac,#fff) var(--p,0%),rgba(255,255,255,.28) var(--p,0%))}
+.vbar input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-4px;border-radius:50%;background:#fff;border:0;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.livebadge{position:absolute;left:10px;top:10px;z-index:4;display:none;align-items:center;gap:6px;padding:4px 10px;border-radius:20px;background:rgba(0,0,0,.6);color:#fff;font-size:12px}
+.livebadge i{width:7px;height:7px;border-radius:50%;background:#4ade80}
+.islive .livebadge{display:flex}
+.vwrap .busy{z-index:6}.vwrap .shot{pointer-events:none}
+
+/* --- v78: більше місця для відео, рівні ряди кнопок --- */
+#sResult #outPath{display:none}
+#sResult .qcbox.ok{padding:3px 12px;font-size:12px;border-radius:20px;margin:0}
+#sResult .qcbox.warn{padding:5px 14px;font-size:12px;border-radius:14px;margin:0;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+#sResult .qcbox.warn ul{display:flex;flex-wrap:wrap;gap:2px 14px;margin:0;padding:0;list-style:none}
+.qcbox .linkb{color:inherit;text-decoration:underline}
+.edtools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start}
+.edtools .etr{grid-column:1/-1;display:flex;gap:6px;align-items:center}
+.edtools .etr.e1{grid-column:1}
+.edtools .e1 .btn,.edtools .e3 .btn{flex:1 1 0;min-width:0;justify-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.edtools .e2 .hint{flex:1;white-space:nowrap}
+.edtools .e2 .btn{flex:none;min-width:52px;justify-content:center;padding-inline:8px}
+.xfrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+.xfrow .hint{flex-basis:100%}
+.sgshort{padding:12px;text-align:center}
+.linkb{background:none;border:0;color:var(--ac);cursor:pointer;font:inherit;padding:0}
+
+/* --- v78: гортання без підвисань — список малюється відеокартою окремим шаром, а не заново кожен кадр --- */
+#secSettings .cards2.set{will-change:transform;scroll-behavior:auto}
+.trdlg{width:min(560px,92vw);max-width:none!important}
+.trdlg .trl .vrow{display:flex;align-items:center;gap:14px;padding:10px 4px;border-bottom:1px solid var(--ln)}
+.trdlg .trl .vrow:last-child{border-bottom:0}
+.trdlg .trl .vrow b,.trdlg .trl .vrow span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trdlg .trl .vrow .b2{flex:none;width:auto}
+#sgList,.homewrap,.xmain,#sResult .pane{will-change:transform}
+
 </style>
 </head>
 <body>
@@ -2569,7 +2620,7 @@ input[type=date],input[type=time]{border:0;border-radius:999px;background:var(--
           <video id="video" controls playsinline></video>
           <img class="shot hidden" id="shot" alt="">
           <div class="badge hidden" id="shotBadge">Так виглядатиме після оновлення</div>
-          <div class="busy hidden" id="vBusy"><div><div id="vBusyMsg">Оновлюю відео…</div><div class="bar"><i></i></div></div></div>
+          <div class="busy hidden" id="vBusy"><div><div id="vBusyMsg">Зберігаю відео…</div><div class="bar"><i></i></div></div></div>
         </div>
         <div class="tl"><canvas id="tlCanvas"></canvas>
           <div class="tlbar off" id="tlBar" title="Тягни, щоб прокрутити шкалу"><i id="tlThumb"></i></div>
@@ -2611,7 +2662,7 @@ input[type=date],input[type=time]{border:0;border-radius:999px;background:var(--
           <button class="btn" id="btnMakeDefault" style="width:100%;justify-content:center;margin-top:6px">★ Зробити цей вигляд стилем за замовчуванням</button>
         </div>
         <div class="pane hidden" id="tLyric">
-          <div class="hint" style="margin-bottom:10px">Оформлення цього ролика. Після змін натисни «Оновити відео».</div>
+          <div class="hint" style="margin-bottom:10px">Оформлення цього ролика. Кожна зміна видна одразу. Щоб записати її у файл, натисни «Зберегти відео».</div>
           <div class="tplhd">Шаблон</div>
           <div class="tplmini" id="eTpl"></div>
           <div class="tplhd" style="margin-top:12px">Кольори</div>
@@ -2632,7 +2683,7 @@ input[type=date],input[type=time]{border:0;border-radius:999px;background:var(--
         </div>
         <div class="apply">
           <div class="note" id="applyNote">Усе збережено</div>
-          <button class="primary btn" id="btnApply" disabled>Оновити відео</button>
+          <button class="primary btn" id="btnApply" disabled>Зберегти відео</button>
         </div>
       </div>
     </div>
@@ -3296,7 +3347,7 @@ function onResult(res, kind) {
   const item = res.items[0];
   if (kind === 'rerender') {
     if (S.batch) S.batch.items = S.batch.items.map(i => i.pid === item.pid ? item : i);
-    openEditor(item, S.from, true); toast('Відео оновлено');
+    openEditor(item, S.from, true); toast('Збережено — відео готове');
   } else { S.batch = null; openEditor(item, 'single'); toast('Готово! Відео збережене у папку «Відео → Avtomontazh»', 4000); }
 }
 function renderBatchResult() {
@@ -3404,7 +3455,7 @@ function onStyle() {
 $('#stWmText').addEventListener('input', onStyle);
 SL.forEach(([id]) => $('#' + id).addEventListener('input', onStyle));
 function setDirty(d) { S.dirty = d; $('#btnApply').disabled = !d;
-  $('#applyNote').textContent = d ? 'Є зміни — натисни «Оновити»' : 'Усе збережено'; }
+  $('#applyNote').textContent = d ? 'Зміни видно на екрані. У файл — «Зберегти»' : 'Усе збережено'; }
 
 let frameT = null, frameReq = 0;
 function schedFrame(p) { clearTimeout(frameT); frameT = setTimeout(() => exactFrame(p), 450); }
@@ -3427,13 +3478,13 @@ $('#btnApply').onclick = async () => {
   catch (e) { toast(e.message); return; }
   $('#video').pause(); $('#vBusy').classList.remove('hidden'); $('#btnApply').disabled = true; poll('rerender');
 };
-function updateBusy(j) { $('#vBusyMsg').textContent = (j.message && /8D|MP3|гучність/.test(j.message) ? j.message + ' ' : 'Оновлюю відео… ') + Math.round((j.progress || 0) * 100) + '%';
+function updateBusy(j) { $('#vBusyMsg').textContent = (j.message && /8D|MP3|гучність/.test(j.message) ? j.message + ' ' : 'Зберігаю відео… ') + Math.round((j.progress || 0) * 100) + '%';
   $('#vBusy .bar i').style.width = Math.round((j.progress || 0) * 100) + '%'; }
 function hideBusy() { $('#vBusy').classList.add('hidden'); }
 $('#btnFolder').onclick = () => api('/api/open_folder', {path: S.ver === '8d' && S.cur.path8d ? S.cur.path8d : S.cur.path});
 function leaveEditor(btn, go) {      // незбережені зміни — підтвердження в тому ж рядку
   const doIt = () => { $('#video').pause(); $('#video').removeAttribute('src'); $('#video').load(); S.dirty = false; go(); };
-  if (S.dirty) confirmInline(btn, 'Зміни не оновлені. Вийти?', doIt); else doIt();
+  if (S.dirty) confirmInline(btn, 'Зміни не збережені. Вийти?', doIt); else doIt();
 }
 $('#btnNew2').onclick = () => leaveEditor($('#btnNew2'), () => { show('sInput'); renderInput(); });
 $('#btnNew3').onclick = () => { show('sInput'); renderInput(); };
@@ -3907,7 +3958,7 @@ const coverHtml = s => s.cover ? `<img class="cov" src="${s.cover}" alt="" loadi
   : `<span class="cov" style="background:${COVER_COLORS[parseInt(s.id.slice(0, 4), 16) % COVER_COLORS.length]}">${esc((s.title || '?').trim()[0] || '♪').toUpperCase()}</span>`;
 async function loadLibrary(keepSel, fromScan) {
   try {
-    const r = await api('/api/library'); SG.lib = r.songs; SG.dir = r.dir; SG.loaded = true; SG.exts = r.exts || SG.exts;
+    const r = await api('/api/library'); SG.lib = r.songs; SG.dir = r.dir; SG.loaded = true; SG.exts = r.exts || SG.exts; SG.short = r.short || 0; SG.showShort = !!r.show_short;
     SG.scanning = r.scanning ? r.pending : 0;
     // нові пісні дочитуються у фоні (тривалість, обкладинка) — оновлюємо список, поки не закінчиться
     // поки сканується велика папка — опитуємо дедалі рідше (1,5 → 3 → … → 8 с), а не щоразу перемальовуємо сотні пісень
@@ -3953,6 +4004,8 @@ function renderSongs() {
       try { await api('/api/song_fav', {id: s.id, fav: s.fav}); } catch (er) {} renderSongs(); };
     box.appendChild(r);
   }
+  if (SG.short) { box.insertAdjacentHTML('beforeend', `<div class="hint2 sgshort">${SG.showShort ? 'Показано й короткі звуки' : `Сховано коротких звуків: ${SG.short}`} <button class="linkb">${SG.showShort ? 'сховати' : 'показати'}</button></div>`);
+    box.querySelector('.sgshort button').onclick = async () => { await api('/api/prefs', {show_short: !SG.showShort}); loadLibrary(true); }; }
   $('#sgMake').disabled = !SG.sel;
 }
 seg('sgFilter', v => { SG.filter = v; renderSongs(); });
@@ -4794,7 +4847,7 @@ tlTimeAt = function (clientX) {
     <ul><li>Помаранчеві слова — програма в них не впевнена: перевір текст і час.</li>
     <li>🎯 біля фрази — поставити її слова точно на звук голосу.</li>
     <li>Бірюзова тінь на шкалі — де співають. Фрази краще ставити на неї.</li>
-    <li>«Оновити відео» переробляє лише змінені місця — це кілька секунд.</li>
+    <li>«Зберегти відео» переробляє лише змінені місця — це кілька секунд.</li>
     <li>Режим якості «Точно» — найкраще розпізнавання, але довше. Голос завжди відділяється від музики.</li>
     <li>Щось пішло не так — «Скопіювати звіт про помилку» і встав його в чат.</li></ul></div></section>`);
 })();
@@ -5062,7 +5115,7 @@ openEditor = function (...a) { _openEditor5(...a); renderMarks(); missUi(); setT
 (function () {
   let busy = false, last = 0;
   window.addEventListener('mousemove', () => {
-    const d = TL.drag; if (!d || d.kind === 'seek' || !d.moved || busy || Date.now() - last < 350) return;
+    const d = TL.drag; if (!d || d.kind === 'seek' || !d.moved || busy || Date.now() - last < (LIVE && !LIVE.broken ? 40 : 350)) return;
     busy = true; last = Date.now();
     Promise.resolve(exactFrame(S.phrases[d.i])).finally(() => { busy = false; });
   });
@@ -5195,13 +5248,13 @@ function compareVideos(list) {
   $('#rOpen').insertAdjacentHTML('beforebegin', '<button class="b2" id="rTrash" title="Видалені ролики — можна повернути протягом 7 днів">🗑 Кошик</button>');
   $('#rTrash').onclick = async () => {
     const d = document.createElement('div'); d.className = 'player2';
-    d.innerHTML = `<div class="pbox qdlg"><div class="rowf"><b style="font-size:17px">Кошик</b><span class="sp"></span><button class="b2 danger small">Очистити кошик</button><button class="b2">✕</button></div>
+    d.innerHTML = `<div class="pbox qdlg trdlg"><div class="rowf"><b style="font-size:17px">Кошик</b><span class="sp"></span><button class="b2 danger small">Очистити кошик</button><button class="b2">✕</button></div>
       <div class="hint2" style="margin:4px 0 10px">Ролики лежать тут 7 днів, потім видаляються самі.</div><div class="trl"></div></div>`;
     const [emp, cl] = d.querySelectorAll('.rowf button'); cl.onclick = () => d.remove(); d.onclick = e => { if (e.target === d) d.remove(); };
     const fill = r => { const L = d.querySelector('.trl');
       L.innerHTML = r.items.length ? '' : '<div class="empty2"><b>Кошик порожній</b></div>';
       r.items.forEach(it => { const x = document.createElement('div'); x.className = 'vrow';
-        x.innerHTML = `<div style="flex:1;min-width:0"><b class="ell">${esc(it.title)}</b><span>${new Date(it.time * 1000).toLocaleString('uk-UA')} · ${(it.size / 1048576).toFixed(1)} МБ · ще ${it.left_days} дн.</span></div><button class="b2 accent small">Повернути</button>`;
+        x.innerHTML = `<div style="flex:1;min-width:0"><b class="ell">${esc(it.title)}</b><span>${new Date(it.time * 1000).toLocaleString('uk-UA', {day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit'})} · ${(it.size / 1048576).toFixed(1)} МБ · ще ${it.left_days} дн.</span></div><button class="b2 accent small">Повернути</button>`;
         x.querySelector('button').onclick = async () => { fill(await api('/api/trash', {restore: it.name})); loadOutputs(); toast('Повернуто'); };
         L.appendChild(x); }); };
     emp.onclick = () => confirmInline(emp, 'Видалити назавжди?', async () => fill(await api('/api/trash', {empty: true})));
@@ -5248,7 +5301,7 @@ api('/api/lyric_config').then(c => {
 // --- підказки при наведенні: короткий опис для кнопок без підказки
 (function () {
   const T = {'Створити відео': 'Розпізнати спів і зробити ролик з цим текстом і оформленням', 'Зберегти': 'Зберегти текст пісні (і шматок) — наступного разу він підставиться сам',
-    'Вставити': 'Вставити текст з буфера обміну', 'Оновити відео': 'Перемалювати лише змінені місця ролика — кілька секунд', 'Показати': 'Відкрити папку з файлом',
+    'Вставити': 'Вставити текст з буфера обміну', 'Зберегти відео': 'Перемалювати лише змінені місця ролика — кілька секунд', 'Показати': 'Відкрити папку з файлом',
     '▶ Дивитись': 'Переглянути ролик', '✎ Редагувати': 'Відкрити ролик у редакторі: текст, час слів, оформлення', 'Скасувати': 'Зупинити',
     'Відкрити папку': 'Відкрити папку з готовими роликами', 'Оновити': 'Перечитати папку з піснями'};
   const fill = () => $$('button:not([title])').forEach(b => { const t = T[b.textContent.trim()]; if (t) b.title = t; });
@@ -5313,7 +5366,7 @@ fillPresets = function (list) { _fillPresets5(list); renderMyTemplates(); };
   $('#fileList').insertAdjacentHTML('afterend', `<div class="ovbox"><button class="btn" id="btnOverlay">Зробити прозоре відео з текстом</button>
     <div class="hint">MOV з прозорим фоном (ProRes 4444): лише текст і графіка, без фону і звуку — накладаєш поверх свого відео в CapCut, Premiere чи DaVinci. Файл великий.</div></div>`);
   $('#btnOverlay').onclick = async () => {
-    if (S.dirty) { toast('Спершу натисни «Оновити відео» — прозоре відео робиться з останньої версії'); return; }
+    if (S.dirty) { toast('Спершу натисни «Зберегти відео» — прозоре відео робиться з останньої версії'); return; }
     try { const r = await api('/api/overlay', {pid: S.cur.pid}); if (!r.ok) { toast('Зачекай — програма ще працює'); return; } }
     catch (e) { toast(e.message, 6000, true); return; }
     $('#video').pause(); $('#vBusy').classList.remove('hidden'); poll('rerender');
@@ -5382,7 +5435,7 @@ $('#helpWiz').onclick = () => { show('secSongs'); setTimeout(() => wizard(0), 30
 (function () {
   $('#edTools .sp').insertAdjacentHTML('beforebegin', '<button class="btn mini" id="btnRef" title="Коли час слів виправлено ідеально — збережи ролик як еталон. На еталонах програма міряє, наскільки точно вона сама ставить слова">⭐ Зберегти як еталон</button>');
   $('#btnRef').onclick = async () => {
-    if (S.dirty) { toast('Спершу натисни «Оновити відео» — в еталон іде збережена версія'); return; }
+    if (S.dirty) { toast('Спершу натисни «Зберегти відео» — в еталон іде збережена версія'); return; }
     try { const r = await api('/api/reference', {pid: S.cur.pid}); toast(`Еталон збережено (${r.words} слів). Еталонів: ${r.refs.length}. Перевірка — у «Налаштуваннях»`, 5000); }
     catch (e) { toast(e.message, 5000, true); }
   };
@@ -5477,7 +5530,7 @@ lookOptions = function (box, look, onChange, withReset) {
   $$('[data-xf]').forEach(c => { c.checked = saved.includes(c.dataset.xf); c.onchange = () => LS.set('avt_xf', $$('[data-xf]').filter(x => x.checked).map(x => x.dataset.xf).join(',')); });
   const _lb = lyricBody; lyricBody = function () { return {..._lb(), extra_formats: $$('[data-xf]').filter(x => x.checked).map(x => x.dataset.xf)}; };
   // у редакторі: ті самі галочки у вкладці звуку
-  $('#stLoop').closest('.f').insertAdjacentHTML('afterend', `<div class="f"><span class="hint">Ще формати:</span>
+  $('#stLoop').closest('.f').insertAdjacentHTML('afterend', `<div class="f xfrow"><span class="hint">Ще формати:</span>
     <label class="chk"><input type="checkbox" data-sxf="square"> 1:1</label><label class="chk"><input type="checkbox" data-sxf="portrait"> 4:5</label><label class="chk"><input type="checkbox" data-sxf="wide"> 16:9</label></div>`);
   const _fa = fillAudio; fillAudio = function () { _fa(); const x = (S.audio && S.audio.extra_formats) || []; $$('[data-sxf]').forEach(c => { c.checked = x.includes(c.dataset.sxf); }); };
   const _oa = onAudio; onAudio = function () { _oa(); S.audio.extra_formats = $$('[data-sxf]').filter(c => c.checked).map(c => c.dataset.sxf); };
@@ -5854,7 +5907,7 @@ openSong = async function (...a) { const r = await _openSong12(...a);
 $('#secHelp .help ul').insertAdjacentHTML('beforeend', `<li>Пошук пісень шукає й за рядком тексту та за #міткою.</li>
   <li>Нові шаблони: «Неон» (слова світяться) і «Кінотитри» (чорні смуги, текст унизу).</li>
   <li>У редакторі будь-яке слово можна виділити кольором.</li>`);
-// виправлення: після «Оновити відео» правки вже збережені — чернетку прибираємо (раніше з'являлось «Є незбережені правки»)
+// виправлення: після «Зберегти відео» правки вже збережені — чернетку прибираємо (раніше з'являлось «Є незбережені правки»)
 (function () {
   const _or = onResult;
   onResult = function (res, kind) {
@@ -5870,7 +5923,7 @@ $('#secHelp .help ul').insertAdjacentHTML('beforeend', `<li>Пошук пісе�
 const HK_ACTIONS = [
   {id: 'make', name: 'Зробити ролик (сторінка «Пісні»)', def: 'Ctrl+Enter', btn: '#sgMake'},
   {id: 'queue', name: 'Поставити в чергу', def: 'Alt+Q', btn: '#sgQueue'},
-  {id: 'apply', name: 'Оновити відео (редактор)', def: 'Ctrl+Enter', btn: '#btnApply'},
+  {id: 'apply', name: 'Зберегти відео (редактор)', def: 'Ctrl+Enter', btn: '#btnApply'},
   {id: 'addph', name: 'Додати фразу в поточний момент', def: 'Alt+A', btn: '#btnAddPh'},
   {id: 'tap', name: 'Тапати слова', def: 'Alt+T', btn: '#btnTap'},
   {id: 'next', name: 'Наступна пісня', def: 'Alt+N', btn: '#btnNextSong'},
@@ -6156,7 +6209,7 @@ lookOptions = function (box, look, onChange, withReset) {
 };
 // --- редактор: повернути попередню версію
 (function () {
-  $('#btnApply').insertAdjacentHTML('beforebegin', `<button class="btn hidden" id="btnUndoVer" title="Повернути ролик і правки, як було до останнього «Оновити відео». Ще раз — знову нова версія">↶ Попередня версія</button>`);
+  $('#btnApply').insertAdjacentHTML('beforebegin', `<button class="btn hidden" id="btnUndoVer" title="Повернути ролик і правки, як було до останнього «Зберегти відео». Ще раз — знову нова версія">↶ Попередня версія</button>`);
   $('#btnUndoVer').onclick = async () => {
     if (S.dirty && !confirm('Є неоновлені зміни — вони пропадуть. Повернути попередню версію?')) return;
     const b = $('#btnUndoVer'); b.disabled = true;
@@ -6193,7 +6246,7 @@ lookOptions = function (box, look, onChange, withReset) {
   $$('.navi').find(b => b.dataset.sec === 'secSettings').addEventListener('click', () => renderPresetMgr());
 })();
 $('#secHelp .help ul').insertAdjacentHTML('beforeend', `<li>Шаблон «Гліч»; в оформленні — рамка кадру, градієнт тексту, розмита обкладинка як фон.</li>
-  <li>У редакторі «↶ Попередня версія» повертає ролик, як було до останнього «Оновити відео».</li>
+  <li>У редакторі «↶ Попередня версія» повертає ролик, як було до останнього «Зберегти відео».</li>
   <li>«Налаштування» → «Мої набори оформлення»: перейменувати, дублювати, видалити.</li>`);
 
 // ================================================================ партія I (Н83–Н87)
@@ -6341,7 +6394,7 @@ renderTemplates = function () {
   $('#btnVariant').addEventListener('focus', fill); $('#btnVariant').addEventListener('mousedown', fill);
   const _oe18 = openEditor; openEditor = function (...a) { const r = _oe18(...a); fill(); return r; };
   $('#btnVariant').onchange = async () => { const t = $('#btnVariant').value; $('#btnVariant').value = ''; if (!t || !S.cur) return;
-    if (S.dirty) { toast('Спершу натисни «Оновити відео» — версія береться з уже оновленого ролика', 5000); return; }
+    if (S.dirty) { toast('Спершу натисни «Зберегти відео» — версія береться з уже оновленого ролика', 5000); return; }
     try { const r = await api('/api/project/variant', {pid: S.cur.pid, template: t}); if (!r.ok) { toast('Програма вже працює над роликом'); return; } }
     catch (e) { toast(e.message, 6000, true); return; }
     $('#video').pause(); S.mode = 'single'; S.lyricJob = true; resetProgress();
@@ -6374,7 +6427,7 @@ lookOptions = function (box, look, onChange, withReset) {
     try { const r = await api('/api/project/cover', {pid: S.cur.pid, t: v.currentTime}); S.cur.files = r.item.files;
       const d = document.createElement('div'); d.className = 'player2';
       d.innerHTML = `<div class="pbox" style="max-width:360px"><div class="rowf"><b>Нова обкладинка (${fmt(v.currentTime)})</b><span class="sp"></span><button class="b2 small ghost" data-x>✕</button></div>
-        <img src="${r.url}" style="width:100%;border-radius:10px;margin-top:8px"><div class="hint2">Збережено поруч із роликом. Після «Оновити відео» обкладинка буде з того ж моменту.</div></div>`;
+        <img src="${r.url}" style="width:100%;border-radius:10px;margin-top:8px"><div class="hint2">Збережено поруч із роликом. Після «Зберегти відео» обкладинка буде з того ж моменту.</div></div>`;
       document.body.appendChild(d); d.onclick = e => { if (e.target === d || e.target.closest('[data-x]')) d.remove(); }; }
     catch (e) { toast(e.message, 6000, true); }
     b.disabled = false; };
@@ -7188,11 +7241,11 @@ function welcome() {
   setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
 })();
 
-// --- Д20: «Оновити відео» з кількістю змін
+// --- Д20: «Зберегти відео» з кількістю змін
 (function () {
   let n = 0, last = 0;
   const btn = $('#btnApply'); if (!btn) return;
-  const base = 'Оновити відео';
+  const base = 'Зберегти відео';
   const ui = () => { btn.innerHTML = n ? `${base}<span class="chg">${n}</span>` : base; btn.title = n ? `Змін з останнього оновлення: ${n}` : ''; };
   const _sd = setDirty;
   setDirty = function (d) { _sd(d); const now = Date.now(); if (d) { if (now - last > 700) n++; last = now; } else n = 0; ui(); };
@@ -7249,15 +7302,26 @@ function welcome() {
       if (!c.id) c.id = 'setc' + (++setN);
       const name = (sh.childNodes[0] && sh.childNodes[0].textContent || sh.textContent).trim();
       const a = document.createElement('button'); a.className = 'setl'; a.textContent = name; a.dataset.for = c.id;
-      a.onclick = () => { c.scrollIntoView({block: 'start', behavior: 'smooth'}); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 900); };
+      a.onclick = () => { goCard(c); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 900); };
       L.appendChild(a); });
   }
   const find = () => { const q = $('#setFind').value.trim().toLowerCase();
     cards.querySelectorAll(':scope > .sec2').forEach(c => c.classList.toggle('hidden', !!q && !c.textContent.toLowerCase().includes(q)));
     nav.querySelectorAll('.setl').forEach(a => { const c = document.getElementById(a.dataset.for); a.classList.toggle('dim', !!c && c.classList.contains('hidden')); }); };
   $('#setFind').addEventListener('input', find);
-  cards.addEventListener('scroll', () => { let cur = null; for (const c of cards.querySelectorAll(':scope > .sec2:not(.hidden)')) { if (c.offsetTop - cards.scrollTop < 120) cur = c.id; }
-    nav.querySelectorAll('.setl').forEach(a => a.classList.toggle('on', a.dataset.for === cur)); });
+  // місця розділів рахуються один раз, а не під час кожного руху коліщатка — інакше гортання «підвисало»
+  let tops = null, cur = '', tick = 0;
+  const measure = () => { tops = [...cards.querySelectorAll(':scope > .sec2:not(.hidden)')].map(c => [c.offsetTop, c.id]); };
+  const mark = () => { tick = 0; if (!tops) measure(); let id = ''; const y = cards.scrollTop + 120; for (const [t, i] of tops) if (t < y) id = i;
+    if (cards.scrollTop + cards.clientHeight >= cards.scrollHeight - 4 && jump) id = jump;
+    if (id === cur) return; cur = id; nav.querySelectorAll('.setl').forEach(a => a.classList.toggle('on', a.dataset.for === cur)); };
+  cards.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(mark); }, {passive: true});
+  new ResizeObserver(() => { tops = null; }).observe(cards); new MutationObserver(() => { tops = null; }).observe(cards, {childList: true, subtree: true, attributes: true, attributeFilter: ['class']});
+  // перехід до розділу: одразу й точно — навіть якщо вміст вище ще дочитується і змінює висоту
+  let jump = '';
+  const goCard = c => { jump = c.id; const put = () => { if (jump !== c.id) return; cards.scrollTo({top: c.offsetTop - cards.offsetTop - 2 + (cards.offsetParent === c.offsetParent ? 0 : cards.offsetTop), behavior: 'instant'}); mark(); };
+    put(); [80, 250, 600, 1200].forEach(t => setTimeout(put, t)); };
+  ['wheel', 'pointerdown', 'keydown'].forEach(e => cards.addEventListener(e, () => { jump = ''; }, {passive: true}));
   // --- Д24: «Небезпечна зона» — скидання і видалення окремо, внизу
   const dz = document.createElement('div'); dz.className = 'sec2 danger-zone'; dz.innerHTML = `<div class="sh">Небезпечна зона</div><div class="hint2">Ці дії скидають налаштування або видаляють файли. Перед натисканням переконайся, що це справді потрібно.</div><div class="dzb"></div>`;
   cards.appendChild(dz);
@@ -7500,10 +7564,10 @@ function focusMode(on) {
 // --- Д74: «Що нового» після оновлення
 (function () {
   const NEWS = [
-    ['Рядок з\'являється вчасно', 'Після вдиху чи паузи програма чекає на справжній вступ голосу, а не приклеює перше слово до попереднього рядка.'],
-    ['Рядки не рвуться посередині', 'Трохи довший рядок лишається цілим, довгий ділиться після коми чи на вдиху, а не після «the», «let» чи «і».'],
-    ['«Слів у фразі» працює і в редакторі', 'Зміни число — і готовий ролик поділиться на фрази заново. Раніше ця зміна нічого не робила.'],
-    ['Вчиться на зсувах рядків', 'Пересунеш початок рядка — програма запам\'ятає, наскільки раніше чи пізніше голосу ти їх ставиш.'],
+    ['Зміни видно одразу', 'У редакторі кожна правка — слово, час, шаблон, колір, фон — з\'являється на екрані миттю, навіть поки ролик грає. «Зберегти відео» потрібне лише, щоб записати готовий файл.'],
+    ['Більше місця для відео', 'Кадр у редакторі більший, під ним — нова панель програвання, а кнопки над текстом стоять рівними рядами.'],
+    ['Налаштування гортаються плавно', 'Раніше список перемальовувався в кожному кадрі. Перехід до розділу тепер точний.'],
+    ['Без зайвого', 'Звуки з ігор більше не потрапляють у «Пісні», а темні кадри «Німого кіно» не вважаються помилкою.'],
   ];
   api('/api/lyric_config').then(c => {
     const v = String(c.version || ''), seen = LS.get('avt_seen_ver');
@@ -7862,7 +7926,7 @@ function focusMode(on) {
   const META = {
     'Папка з піснями': ['music', 'Звідки програма бере пісні'], 'Куди зберігаються ролики': ['folder', 'Папка, де з\'являються готові відео'],
     'Якість відео': ['film', 'Розмір кадру, плавність і стиснення для нових роликів'], 'Вигляд програми': ['sliders', 'Тема, колір, розмір тексту, щільність'],
-    'Історія версій роликів': ['loop', 'Попередні варіанти після кожного «Оновити відео»'],
+    'Історія версій роликів': ['loop', 'Попередні варіанти після кожного «Зберегти відео»'],
     'Файли роликів': ['pencil', 'Як називаються файли й папки, обкладинка, автозапуск'], 'Додаткові папки з піснями': ['folder', 'Ще папки, з яких показувати пісні'],
     'Резервні копії': ['download', 'Копії твоїх налаштувань і текстів'], 'Набори оформлення файлом': ['upload', 'Поділитися своїм оформленням або взяти чуже'],
     'Масштаб інтерфейсу': ['search', 'Збільшити чи зменшити все у вікні'], 'Статистика': ['beat', 'Скільки роликів і часу — лише на цьому комп\'ютері'],
@@ -8101,7 +8165,7 @@ playVideo = function (src, title) {
   // Д103: порожньо
   function none() { const n = visible().length, el = $('#xNone'); el.classList.toggle('hidden', n > 0); g.classList.toggle('hidden', view === 'list' || n === 0); if (n) { el.innerHTML = ''; return; }
     const all = (typeof OUTS !== 'undefined' && OUTS) ? OUTS.length : 0;
-    el.innerHTML = all ? `<div class="xni">${icon('search')}</div><b>Нічого не знайдено</b><span>Жоден ролик не підходить під пошук чи фільтри.</span><button class="b2 accent" id="xReset">Скинути фільтри</button>`
+    el.innerHTML = all ? `<div class="xni">${icon('search')}</div><b>${RF === 'unpub' ? 'Усе вже викладено' : 'Нічого не знайдено'}</b><span>${RF === 'unpub' ? 'Усі ролики мають позначку «викладено». Зняти її можна правою кнопкою миші на ролику.' : 'Жоден ролик не підходить під пошук чи фільтри.'}</span><button class="b2 accent" id="xReset">Скинути фільтри</button>`
       : `<div class="xni">${icon('film')}</div><b>Ще немає роликів</b><span>Тут з'являться готові відео, щойно зробиш перше.</span><button class="b2 accent" id="xNew">${icon('plus')} Новий ролик</button>`;
     const r = $('#xReset'); if (r) r.onclick = resetAll; const nw = $('#xNew'); if (nw) nw.onclick = () => ($('#navNew') || {click() {}}).click(); }
   function refresh() { none(); if (view === 'list') table(); cards(); paint(); status(); prev(); }
@@ -8455,7 +8519,7 @@ const ACNT = {get() { try { return JSON.parse(LS.get('avt_cnt') || '{}'); } catc
     tier(C8, 'pl', [10, 50, 100, 500], ['🍿'], ['Глядачка', 'Кіноманка', 'Сто переглядів', 'Власний кінотеатр'], v => `Переглянути ролики ${v} разів`, c => c.cnt('play'));
     tier(C8, 'q', [1, 10, 50, 100], ['📋'], ['Перша черга', 'Десять у черзі', 'Нічна зміна', 'Сто в черзі'], v => v === 1 ? 'Поставити пісню в чергу' : `Поставити в чергу ${v} разів`, c => c.cnt('queue'));
     tier(C8, 'lk', [10, 100, 500], ['🖌'], ['Стилістка', 'Дизайнерка', 'Арт-директорка'], v => `Змінити оформлення ${v} разів`, c => c.cnt('look'));
-    tier(C8, 'ed', [1, 10, 50], ['✂'], ['Перша правка', 'Перфекціоністка', 'Ювелірна робота'], v => v === 1 ? 'Оновити відео після правок у редакторі' : `Оновити відео після правок ${v} разів`, c => c.cnt('edit'));
+    tier(C8, 'ed', [1, 10, 50], ['✂'], ['Перша правка', 'Перфекціоністка', 'Ювелірна робота'], v => v === 1 ? 'Зберегти відео після правок у редакторі' : `Оновити відео після правок ${v} разів`, c => c.cnt('edit'));
     tier(C8, 'pr', [1, 5], ['💼'], ['Мій стиль', 'Колекція стилів'], v => v === 1 ? 'Зберегти свій набір оформлення' : `Зберегти ${v} наборів оформлення`, c => c.cnt('preset'));
     tier(C8, 'gf', [1, 10], ['🌀'], ['Перша GIF-ка', 'GIF-майстриня'], v => v === 1 ? 'Зробити GIF-прев\'ю' : `Зробити ${v} GIF-прев'ю`, c => c.cnt('gif'));
     tier(C8, 'ls', [1, 10], ['🔎'], ['Пошук слів', 'Детективка текстів'], v => v === 1 ? 'Знайти текст пісні через пошук' : `Шукати тексти ${v} разів`, c => c.cnt('lsearch'));
@@ -8615,9 +8679,9 @@ const ACNT = {get() { try { return JSON.parse(LS.get('avt_cnt') || '{}'); } catc
     if (qc.state === 'run') { b.className = 'qcbox run'; b.innerHTML = '<i class="spin"></i> Перевіряю готовий ролик: чорні кадри, тиша, гучність…'; return; }
     if (qc.state === 'fail') { b.className = 'qcbox'; b.innerHTML = 'Перевірку ролика не вдалось виконати'; return; }
     const I = qc.issues || [];
-    b.className = 'qcbox ' + (I.length ? 'warn' : 'ok');
+    b.className = 'qcbox ' + (I.length ? 'warn' : 'ok'); b.title = I.length ? '' : (qc.good || []).join(' · ') + ' · без чорних кадрів і провалів звуку';
     b.innerHTML = I.length ? `<b>⚠ Перевірка знайшла: ${I.length}</b><ul>${I.map(x => `<li>${esc(x.t)}${x.at != null ? ` <button class="linkb" data-at="${x.at}">показати</button>` : ''}</li>`).join('')}</ul>`
-      : `<b>✓ Ролик перевірено</b> <span class="hint2">${esc((qc.good || []).join(' · '))} · без чорних кадрів і провалів звуку</span>`;
+      : `<b>✓ Ролик перевірено</b>`;
     b.querySelectorAll('[data-at]').forEach(x => x.onclick = () => { const v = $('#video'); v.currentTime = +x.dataset.at; v.play().catch(() => {}); });
   }
   async function poll(pid, my) {
@@ -8628,7 +8692,7 @@ const ACNT = {get() { try { return JSON.parse(LS.get('avt_cnt') || '{}'); } catc
   }
   const _oe = openEditor; openEditor = function (item, ...a) { const r = _oe(item, ...a); const my = ++tok;
     if (item && item.pid) { show(item.qc || {state: 'run'}); if (!item.qc || item.qc.state === 'run') poll(item.pid, my); } else show(null); return r; };
-  // після «Оновити відео» — перевірка заново
+  // після «Зберегти відео» — перевірка заново
   if (typeof STAT !== 'undefined') { let was = false; STAT.on(j => { const now = !!j.busy; if (was && !now && j.stage === 'done' && S.cur && S.cur.pid && $('#sResult').classList.contains('on')) { const my = ++tok; show({state: 'run'}); setTimeout(() => poll(S.cur.pid, my), 800); } was = now; }); }
 })();
 
@@ -9013,7 +9077,7 @@ function runTour(id) {
     const d = document.createElement('div'); d.className = 'player2 verd noic';
     d.innerHTML = `<div class="pbox"><div class="rowf"><b>🕘 Версії ролика</b><span class="sp"></span><button class="b2 small ghost" data-x title="Закрити (Esc)">✕</button></div>
       <div class="verw"><div class="verl"></div><div class="verp"><video controls playsinline></video><div class="verh hint2"></div><button class="b2 accent" data-back>Повернути цю версію</button></div></div>
-      <div class="hint2">Нова версія з'являється після кожного «Оновити відео». Зберігаються останні ${r.max}; версії із зірочкою самі не видаляються.</div></div>`;
+      <div class="hint2">Нова версія з'являється після кожного «Зберегти відео». Зберігаються останні ${r.max}; версії із зірочкою самі не видаляються.</div></div>`;
     document.body.appendChild(d);
     const v = d.querySelector('video'), L = d.querySelector('.verl'); let items = r.items, sel = (items.find(x => !x.cur) || items[0]).id, shown = '';
     const close = () => { v.pause(); v.removeAttribute('src'); v.load(); d.remove(); window.removeEventListener('keydown', key, true); };
@@ -9023,7 +9087,7 @@ function runTour(id) {
       L.innerHTML = items.map(x => `<div class="veri${x.id === sel ? ' on' : ''}" data-id="${x.id}" tabindex="0">${x.thumb ? `<img src="${x.thumb}" alt="">` : '<i></i>'}
         <div class="vert"><b>${esc(x.name || 'Версія ' + x.n)}${x.cur ? ' <em>зараз</em>' : ''}</b><span>${x.name ? 'Версія ' + x.n + ' · ' : ''}${when(x.t)} · ${mb(x.size)}</span>${x.note ? `<span>Змінено: ${esc(x.note)}</span>`.replace('Змінено: перша версія', 'Перша версія') : ''}</div>
         <div class="vera"><button data-a="star" title="${x.star ? 'Зняти зірочку' : 'Зберегти назавжди — не видаляти автоматично'}">${x.star ? '★' : '☆'}</button><button data-a="name" title="Назвати">✎</button>${x.cur ? '' : '<button data-a="del" title="Видалити з історії">✕</button>'}</div></div>`).join('')
-        + (items.length < 2 ? '<div class="hint2 vere">Поки є лише одна версія. Зміни щось і натисни «Оновити відео» — ця лишиться тут.</div>' : '');
+        + (items.length < 2 ? '<div class="hint2 vere">Поки є лише одна версія. Зміни щось і натисни «Зберегти відео» — ця лишиться тут.</div>' : '');
       const x = items.find(y => y.id === sel); if (shown !== x.id) { shown = x.id; v.src = x.video; }
       d.querySelector('.verh').textContent = `Версія ${x.n}${x.cur ? ' — така зараз' : ''}`; d.querySelector('[data-back]').disabled = !!x.cur;
       L.querySelectorAll('.veri').forEach(el => { const id = el.dataset.id, it = items.find(y => y.id === id);
@@ -9148,7 +9212,7 @@ function tapApply(phrases, taps, mode, D) {
     const close = () => { cancelAnimationFrame(raf); au.pause(); au.removeAttribute('src'); au.load(); d.remove(); window.removeEventListener('keydown', key, true); window.removeEventListener('keyup', up, true); };
     function apply() { if (!taps.length) return; if (!res) finish(); const n = taps.length, part = n < seq.length;
       S.phrases = res; S.selW = -1; S.selPh = Math.min(S.selPh, res.length - 1); close(); renderPhrases(); drawTL(); setDirty(true); schedFrame(); api('/api/learn_skip', {pid: S.cur.pid}).catch(() => {});
-      toast(`${mode === 'lines' ? 'Рядків' : 'Слів'} розставлено: ${n}${part ? ` з ${seq.length}` : ''}. Натисни «Оновити відео»; Ctrl+Z — скасувати`, 5000); }
+      toast(`${mode === 'lines' ? 'Рядків' : 'Слів'} розставлено: ${n}${part ? ` з ${seq.length}` : ''}. Натисни «Зберегти відео»; Ctrl+Z — скасувати`, 5000); }
     const key = e => { const k = e.key, inSel = /SELECT/.test(document.activeElement.tagName); if (e.ctrlKey || e.metaKey || e.altKey) return;
       const own = () => { e.preventDefault(); e.stopImmediatePropagation(); };
       if (k === 'Escape') { own(); close(); } else if (k === ' ') { own(); if (inSel) document.activeElement.blur(); if (!e.repeat) tap(e); }
@@ -9166,7 +9230,7 @@ function tapApply(phrases, taps, mode, D) {
     reset(); raf = requestAnimationFrame(frame);
     window.__tap = {au, get state() { return state; }, get taps() { return taps; }};
   }
-  $('#secHelp .help ul').insertAdjacentHTML('beforeend', `<li>«🕘 Версії» в редакторі — історія ролика: кожне «Оновити відео» лишає попередню версію, яку можна подивитись і повернути.</li>
+  $('#secHelp .help ul').insertAdjacentHTML('beforeend', `<li>«🕘 Версії» в редакторі — історія ролика: кожне «Зберегти відео» лишає попередню версію, яку можна подивитись і повернути.</li>
     <li>«🥁 На слух» у редакторі: пісня грає, а ти натискаєш пробіл на кожне слово (або на початку кожного рядка). Для швидких пісень увімкни 0,5× або 0,75×.</li>`);
 })();
 
@@ -9514,6 +9578,234 @@ if ($('#lkOpts') && SG.look) renderLook();
 { const u = $('#secHelp .help ul'); if (u) u.insertAdjacentHTML('beforeend', `<li>«Вигляд» → «Фон — мої фото й відео»: додай кілька файлів (або перетягни їх у вікно) — вони міняються в такт. Порядок змінюється перетягуванням.</li>
   <li>«Шматок» → «Уся пісня»: повне відео 16:9 для YouTube. Потрібен увесь текст пісні; кнопка «Знайти в інтернеті» часто знаходить його разом із часом рядків.</li>
   <li>Черга запам'ятовується: закрий програму чи вимкни комп'ютер — після запуску ролики доробляться самі.</li>`); }
+
+// ================================================================ v78: живий перегляд
+// Поки є незбережені зміни, поверх відео лежить кадр, намальований тут же: текст малює той самий рушій (libass),
+// що й у готовому ролику, фон — цей файл. Тому кожна зміна видна одразу, без монтажу.
+const LIVE = (function () {
+  const wrap = $('#vwrap'), v = $('#video'); if (!wrap || !v) return null;
+  const box = document.createElement('div'); box.className = 'live hidden'; box.id = 'live';
+  const mk = () => { const c = document.createElement('canvas'); box.appendChild(c); return c; };
+  const bgc = mk(), subc = mk(), topc = mk(), bx = bgc.getContext('2d'), tx = topc.getContext('2d');
+  v.insertAdjacentElement('afterend', box);
+  let J = null, ready = null, sc = null, have = new Set(), seq = 0, busy = false, again = null, on = false, broken = false, raf = 0, lastT = -1, dirtyDraw = true, vis = [1, 1];
+  const imgs = {}, vids = {};
+
+  const base = () => location.origin + '/ui/live/';
+  function engine() {
+    if (ready) return ready;
+    return ready = (async () => {
+      if (!window.JASSUB) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/ui/live/libass.js'; s.onload = ok; s.onerror = () => no(new Error('live')); document.head.appendChild(s); });
+      J = new JASSUB({canvas: subc, subContent: '[Script Info]\nScriptType: v4.00+\nPlayResX: 100\nPlayResY: 100\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize\nStyle: Main,Arial,60\n\n[Events]\nFormat: Layer, Start, End, Style, Text\nDialogue: 0,0:00:00.00,0:00:00.01,Main,\n', workerUrl: base() + 'libass-worker.js',
+        modernWasmUrl: base() + 'libass-core.wasm.txt', wasmUrl: base() + 'libass-core.wasm.txt', modernWasmWorkerUrl: base() + 'libass-core.js', wasmWorkerUrl: base() + 'libass-core.js',
+        queryFonts: false, defaultFont: 'arial', maxRenderHeight: 1080});
+      await Promise.race([J.ready, new Promise((_, no) => setTimeout(() => no(new Error('live')), 12000))]);
+      J._ro.disconnect();
+    })();
+  }
+  const hex = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16));
+  function img(u) { let i = imgs[u]; if (!i) { i = imgs[u] = new Image(); i.onload = () => { i.ok = true; i.pre = null; dirtyDraw = true; }; i.src = u; } return i.ok ? i : null; }
+  function vid(u) { let i = vids[u]; if (!i) { i = vids[u] = document.createElement('video'); i.muted = true; i.playsInline = true; i.preload = 'auto'; i.src = u; i.addEventListener('seeked', () => { dirtyDraw = true; }); i.addEventListener('loadeddata', () => { dirtyDraw = true; }); } return i; }
+
+  // --- розмір: стільки пікселів, скільки видно на екрані (не більше) — тож процесор не малює зайвого
+  function fit() {
+    if (!sc) return false;
+    const r = box.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1); if (!r.width || !r.height) return false;
+    const k = Math.min(r.width / sc.W, r.height / sc.H), cw = sc.W * k, ch = sc.H * k, s = Math.min(1, 1080 / (ch * dpr)) * dpr;
+    const w = Math.max(2, Math.round(cw * s)), h = Math.max(2, Math.round(ch * s)), left = (box.clientWidth - cw) / 2, top = (box.clientHeight - ch) / 2;
+    [bgc, subc, topc].forEach(c => Object.assign(c.style, {left: left + 'px', top: top + 'px', width: cw + 'px', height: ch + 'px'}));
+    if (vis[0] !== w || vis[1] !== h || topc.dataset.k !== sc.key) { vis = [w, h]; [bgc, topc].forEach(c => { if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } });
+      topc.dataset.k = sc.key; drawTop(); if (J && J.renderer) J.renderer._resizeCanvas(w, h, 0, 0); J._videoWidth = sc.W; J._videoHeight = sc.H; J.resize = async () => {}; dirtyDraw = true; }
+    return true;
+  }
+  let vig = null;
+  function vignette(w, h) {
+    const f = sc.fx.vignette, k = `${w}x${h}|${f}|${sc.fx.spot}`; if (vig && vig.k === k) return vig;
+    const q = 4, cw = Math.ceil(w / q), ch = Math.ceil(h / q), c = document.createElement('canvas'); c.width = cw; c.height = ch; const g = c.getContext('2d'), d = g.createImageData(cw, ch);
+    const a = 0.25 + 0.75 * f, x0 = cw * (sc.fx.spot ? 0.45 : 0.5), y0 = ch * (sc.fx.spot ? 0.42 : 0.5), dm = Math.hypot(cw / 2, ch / 2);
+    for (let y = 0, i = 3; y < ch; y++) for (let x = 0; x < cw; x++, i += 4) { const n = Math.hypot(x - x0, y - y0) / dm, m = n > 1 ? 0 : Math.pow(Math.cos(a * n), 4); d.data[i] = 255 * (1 - m) + Math.random(); }
+    g.putImageData(d, 0, 0); c.k = k; return vig = c;
+  }
+  function drawTop() {                                      // те, що не рухається: зерно, рядки VHS, логотип
+    const w = topc.width, h = topc.height; tx.clearRect(0, 0, w, h);
+    const gr = (sc.fx.grain || 0) + (sc.vhs ? 7 : 0);
+    if (gr) { const d = tx.createImageData(w, h), p = d.data; for (let i = 0; i < p.length; i += 4) { const n = (Math.random() - 0.5) * gr * 1.16; if (n > 0) p[i] = p[i + 1] = p[i + 2] = 255; p[i + 3] = Math.abs(n) * 1.6; } tx.putImageData(d, 0, 0); }
+    if (sc.vig_top) tx.drawImage(vignette(w, h), 0, 0, w, h);
+    if (sc.vhs) { tx.fillStyle = 'rgba(0,0,0,.16)'; const s = Math.max(2, 4 * h / sc.H); for (let y = 0; y < h; y += s) tx.fillRect(0, y, w, s / 4); }
+    if (sc.logo) { const i = img(sc.logo.img); if (!i) { setTimeout(() => { if (sc && on) { drawTop(); } }, 150); return; }
+      const k = w / sc.W, lw = sc.W * sc.logo.size * k, lh = lw * i.naturalHeight / i.naturalWidth, m = Math.min(sc.W, sc.H) * 0.045 * k, P = sc.logo.pos;
+      tx.globalAlpha = sc.logo.op; tx.drawImage(i, P.includes('l') ? m : w - lw - m, P.includes('t') ? m : h - lh - sc.H * 0.06 * k, lw, lh); tx.globalAlpha = 1; }
+  }
+  const beatAge = t => { const b = sc.beats; if (!b.length) return 9; let lo = 0, hi = b.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (b[m] <= t) lo = m; else hi = m - 1; }
+    if (t >= b[lo]) return t - b[lo]; const per = (b[b.length - 1] - b[0]) / (b.length - 1); return ((t - b[0]) % per + per) % per; };
+  const GR = {warm: [1.03, 1, 0.9, 0.045, 0.01, -0.03], cold: [0.94, 1, 1.02, -0.03, 0, 0.055], vintage: [0.95, 0.93, 0.8, 0.06, 0.04, 0.05], cinema: [1.03, 1, 0.98, -0.02, 0, 0.03]};
+  // те саме, що робить монтаж: яскравість множиться на K, колір — лише на 0,88 (тому темний фон лишається соковитим)
+  function bgFilter(g, dim) {
+    const K = 1 - 0.9 * dim, id = `lb_${Math.round(K * 1000)}_${g || 'n'}`;
+    if (!$('#' + id)) { const L = [0.299, 0.587, 0.114], m = [0, 1, 2].map(r => L.map((l, c) => ((K - 0.88) * l + (r === c ? 0.88 : 0)).toFixed(4)).join(' ') + ' 0 0').join(' ');
+      const G = GR[g] ? `<feColorMatrix values="${GR[g][0]} 0 0 0 ${GR[g][3]} 0 ${GR[g][1]} 0 0 ${GR[g][4]} 0 0 ${GR[g][2]} 0 ${GR[g][5]} 0 0 0 1 0"/>` : '';
+      document.body.insertAdjacentHTML('beforeend', `<svg width="0" height="0" style="position:absolute"><filter id="${id}" color-interpolation-filters="sRGB"><feColorMatrix values="${m} 0 0 0 1 0"/>${G}</filter></svg>`); }
+    return `url(#${id})` + (g === 'bw' ? ' grayscale(1) contrast(1.12)' : ''); }
+  let gc = null;
+  function gradient(t, w, h) {
+    const gw = Math.max(16, Math.round(sc.W / 16)), gh = Math.max(16, Math.round(sc.H / 16)); if (!gc) gc = document.createElement('canvas'); if (gc.width !== gw || gc.height !== gh) { gc.width = gw; gc.height = gh; }
+    const g = gc.getContext('2d'), d = g.createImageData(gw, gh), p = d.data, c = sc.grad.map(hex), T = 2 * Math.PI;
+    for (let y = 0, i = 0; y < gh; y++) for (let x = 0; x < gw; x++, i += 4) { const a = 0.5 + 0.5 * Math.sin(T * (x / gw * 0.55 + y / gh * 0.8) + t * 0.45), b = (0.5 + 0.5 * Math.sin(T * (x / gw * -0.7 + y / gh * 0.35) - t * 0.31)) * 0.6;
+      for (let k = 0; k < 3; k++) p[i + k] = c[0][k] + (c[1][k] - c[0][k]) * a + (c[2][k] - c[0][k]) * b; p[i + 3] = 255; }
+    g.putImageData(d, 0, 0); bx.imageSmoothingQuality = 'high'; bx.drawImage(gc, 0, 0, w, h);
+  }
+  function background(t, w, h) {
+    const B = sc.bg, S = B.shots, many = S.length > 1; let k = S.findIndex(s => t >= s[0] && t < s[1]); if (k < 0) k = S.length - 1;
+    const fd = B.trans === 'fade' ? 0.4 : 0, paint = (k, alpha) => {
+      const [t0, t1, idx, off] = S[k], it = B.items[idx % B.items.length]; let src, iw, ih;
+      if (it.video) { src = vid(it.url); const want = (off + t - t0) % (it.dur || 1), playing = !v.paused; if (!src.videoWidth) return;
+        if (playing) { src.playbackRate = v.playbackRate; if (src.paused) src.play().catch(() => {}); if (Math.abs(src.currentTime - want) > 0.25 && !src.seeking) src.currentTime = want; }
+        else { if (!src.paused) src.pause(); if (Math.abs(src.currentTime - want) > 0.03 && !src.seeking) src.currentTime = want; }
+        iw = src.videoWidth; ih = src.videoHeight; }
+      else { src = img(it.url); if (!src) return; iw = src.naturalWidth; ih = src.naturalHeight;
+        const key = `${w}x${h}|${B.grade}|${B.dim}`;            // готове фото: зменшене, затемнене й оброблене — один раз
+        if (!src.pre || src.pre.k !== key) { const s = Math.max(w * 1.12 / iw, h * 1.12 / ih), c = document.createElement('canvas'); c.width = Math.round(iw * s); c.height = Math.round(ih * s); const g = c.getContext('2d');
+          g.imageSmoothingQuality = 'high'; g.filter = bgFilter(B.grade, B.dim); g.drawImage(src, 0, 0, c.width, c.height); g.filter = 'none'; c.k = key; src.pre = c; }
+        src = src.pre; iw = src.width; ih = src.height; }
+      let s = it.video ? Math.max(w / iw, h / ih) : 1, dw = iw * s, dh = ih * s, mx = (dw - w) / 2, my = (dh - h) / 2, x = -mx, y = -my;
+      if (!it.video && B.ken) { if (!many) { x = -mx * (1 + 0.85 * Math.sin(t * 0.11)); y = -my * (1 + 0.85 * Math.cos(t * 0.08)); }
+        else { const D = Math.max(2, Math.min(t1 - t0, 9)), [sx, sy] = [[1, 0.5], [-1, -0.5], [0.4, -1], [-0.4, 1]][k % 4], p = Math.min(t - t0, D) / D * 2 - 1;
+          x = -(mx + Math.min(mx, w * 0.055) * sx * p); y = -(my + Math.min(my, h * 0.055) * sy * p); } }
+      bx.save(); bx.globalAlpha = alpha;
+      if (many && k > 0 && B.trans === 'zoom' && t - t0 < 0.7) { const z = 1 + 0.14 * Math.exp(-(t - t0) * 7); bx.translate(w / 2, h / 2); bx.scale(z, z); bx.translate(-w / 2, -h / 2); }
+      if (it.video) { bx.filter = bgFilter(B.grade, B.dim); bx.drawImage(src, x, y, dw, dh); bx.filter = 'none'; }
+      else bx.drawImage(src, x, y);
+      bx.restore(); };
+    const age = t - S[k][0];
+    if (many && k > 0 && fd && age < fd) { paint(k - 1, 1); paint(k, Math.max(0, age / fd)); } else paint(k, 1);
+    B.items.forEach((it, i) => { if (it.video && vids[it.url] && i !== S[k][2] % B.items.length && !vids[it.url].paused) vids[it.url].pause(); });
+    if (many && B.trans === 'flash' && k > 0 && age < 0.6) { bx.fillStyle = `rgba(255,255,255,${0.42 * Math.exp(-age * 9)})`; bx.globalCompositeOperation = 'lighter'; bx.fillRect(0, 0, w, h); bx.globalCompositeOperation = 'source-over'; }
+  }
+  function drawBg(t) {
+    const w = bgc.width, h = bgc.height, k = w / sc.W; let c = sc.base;
+    for (const col in sc.boxes) if (sc.boxes[col].some(([a, b]) => t >= a && t <= b)) c = col;
+    let [r, g, b] = hex(c), add = 0; const age = sc.beats.length ? beatAge(t) : 9;
+    if (sc.beats.length) add += 0.055 * Math.exp(-age * 9);
+    if (sc.flicker) add += 0.03 * (Math.abs((Math.sin(Math.floor(t * 7) * 12.9898) * 43758.5453) % 1) - 0.5);
+    if (add) { add *= 297; r += add; g += add; b += add; }
+    bx.fillStyle = `rgb(${clamp(r, 0, 255)},${clamp(g, 0, 255)},${clamp(b, 0, 255)})`; bx.fillRect(0, 0, w, h);
+    if (sc.bg) background(t, w, h);
+    if (sc.grad) gradient(t, w, h);
+    if (sc.pol) { const i = img(sc.pol.img); if (i) { const iw = i.naturalWidth * k, ih = i.naturalHeight * k; bx.save(); bx.shadowColor = 'rgba(0,0,0,.45)'; bx.shadowBlur = 40 * k; bx.shadowOffsetX = 10 * k; bx.shadowOffsetY = 16 * k; bx.drawImage(i, sc.pol.cx * k - iw / 2, sc.pol.cy * k - ih / 2, iw, ih); bx.restore(); } }
+    if (sc.disc) { const D = sc.disc, i = img(D.img), sh = img(D.shadow), gl = img(D.glare), d = D.d * k, cx = D.cx * k, cy = D.cy * k; if (i) {
+      const z = sc.beats.length ? 1 + 0.045 * Math.exp(-age * 7) : 1, a = t * 2 * Math.PI / 7, S = d * 1.16;
+      if (sh) bx.drawImage(sh, cx - S / 2, cy - S / 2 + d * 0.035, S, S);
+      bx.save(); bx.translate(cx, cy); bx.rotate(a); bx.drawImage(i, -d * z / 2, -d * z / 2, d * z, d * z); bx.restore();
+      if (gl) bx.drawImage(gl, cx - d / 2, cy - d / 2, d, d);
+      const y0 = cy + d / 2 + d * 0.03; bx.save(); bx.beginPath(); bx.rect(cx - d, y0, d * 2, d * 0.38); bx.clip(); bx.globalAlpha = 0.2; bx.translate(cx, y0 + d / 2); bx.scale(1, -1); bx.rotate(a); bx.drawImage(i, -d / 2, -d / 2, d, d); bx.restore(); } }
+    if (sc.fx.vignette && !sc.vig_top) { bx.imageSmoothingQuality = 'high'; bx.drawImage(vignette(w, h), 0, 0, w, h); }
+  }
+  async function draw(t) {
+    if (!sc || !J || !fit()) return;
+    drawBg(t); await J.manualRender({expectedDisplayTime: performance.now(), width: sc.W, height: sc.H, mediaTime: t}, dirtyDraw);
+  }
+  function loop() {
+    raf = 0; if (!on) return;
+    if (!v.paused) raf = requestAnimationFrame(loop);
+    if (document.hidden) return;
+    const t = v.currentTime; if (t === lastT && !dirtyDraw) return;
+    const d = dirtyDraw; lastT = t; draw(t); if (d) dirtyDraw = false;
+  }
+  const wake = () => { if (on && !raf) raf = requestAnimationFrame(loop); };
+  const poke = () => { dirtyDraw = true; wake(); };
+  ['play', 'seeking', 'seeked', 'timeupdate'].forEach(e => v.addEventListener(e, wake));
+  v.addEventListener('pause', () => { Object.values(vids).forEach(x => x.pause()); poke(); });
+  new ResizeObserver(poke).observe(wrap);
+  setInterval(() => { if (on && v.paused && dirtyDraw) wake(); }, 120);        // фото чи відео фону щойно дочиталось
+
+  async function refresh() {
+    if (!S.cur || S.cur.kind !== 'lyric' || broken) return false;
+    if (busy) { again = true; return true; }
+    busy = true; const my = ++seq, pid = S.cur.pid;
+    try {
+      const [d] = await Promise.all([api('/api/scene', {pid, phrases: cleanPhrases(), style: S.style, lyric: S.lyricEdit}), engine()]);
+      if (!S.cur || S.cur.pid !== pid || !S.dirty) return true;
+      const nf = d.fonts.filter(f => !have.has(f)); if (nf.length) { await J.renderer.addFonts(nf.map(f => location.origin + f)); nf.forEach(f => have.add(f)); }
+      await J.renderer.setTrack(d.ass); d.ass = ''; d.key = my + ''; sc = d; dirtyDraw = true;
+      if (!on) { on = true; box.classList.remove('hidden'); wrap.classList.add('islive'); hideShot(); }
+      fit(); lastT = -1; const t = v.currentTime; await draw(t); dirtyDraw = !!(sc.bg || sc.disc || sc.pol); wake();
+      return true;
+    } catch (e) {
+      if (/live|WASM|wasm|Worker|module/i.test(e.message || '')) { broken = true; console.warn('живий перегляд недоступний', e); return false; }
+      toast(e.message); return true;
+    } finally { busy = false; if (again) { again = null; refresh(); } }
+  }
+  function hide() { on = false; seq++; box.classList.add('hidden'); wrap.classList.remove('islive'); Object.values(vids).forEach(x => x.pause()); }
+  function drop() { hide(); sc = null; for (const u in vids) { vids[u].removeAttribute('src'); vids[u].load(); delete vids[u]; } for (const u in imgs) delete imgs[u]; }
+  return {refresh, hide, drop, get on() { return on; }, get broken() { return broken; }, draw, get scene() { return sc; }, poke};
+})();
+
+// --- кожна зміна: перехід до зміненої фрази (якщо відео стоїть) і перемальовування просто зараз
+(function () {
+  if (!LIVE) return;
+  const oldSched = schedFrame, oldSet = setDirty, oldHide = hideShot, v = $('#video'); let q = 0;
+  schedFrame = function (p) {
+    if (!S.cur || S.cur.kind !== 'lyric' || LIVE.broken) return oldSched(p);
+    if (v.paused) { const t = v.currentTime, cur = p || S.phrases.find(x => t >= x.start && t < x.end) || S.phrases[0];
+      if (cur && !(t >= cur.start && t < cur.end)) { v.currentTime = cur.start + Math.min(0.9, (cur.end - cur.start) * 0.7); drawTL(); } }
+    go();
+  };
+  const oldExact = exactFrame;
+  exactFrame = async function (p) {                          // тягнуть край фрази чи слова
+    if (!S.cur || S.cur.kind !== 'lyric' || LIVE.broken) return oldExact(p);
+    S.dirty = true; return LIVE.refresh();
+  };
+  const go = () => { if (q) return; q = requestAnimationFrame(async () => { q = 0; if (!S.dirty) return; if (await LIVE.refresh() === false) oldSched(); }); };
+  setDirty = function (d) { oldSet(d); if (!S.cur || S.cur.kind !== 'lyric') return;
+    if (d) go(); else LIVE.hide(); };
+  const so = setVideo; setVideo = function (k) { if (!S.dirty) LIVE.drop(); so(k); };
+})();
+
+// --- кнопки над фразами: рівними рядами, а не як ляжуть
+(function () {
+  const T = $('#edTools'); if (!T) return;
+  const row = c => { const d = document.createElement('div'); d.className = 'etr ' + c; T.appendChild(d); return d; };
+  const put = (r, ids) => ids.forEach(i => { const b = $(i); if (b) r.appendChild(b); });
+  setTimeout(() => {
+    const help = [...T.children].filter(x => !x.id && !x.dataset.sh && !x.classList.contains('sp') && !x.classList.contains('hint') && !x.classList.contains('etr'));
+    put(row('e1'), ['#btnTap', '#btnSnapAll', '#btnFind']);
+    const s = row('e2'); s.innerHTML = '<span class="hint">Зсунути весь текст</span>'; $$('#edTools > [data-sh]').forEach(b => s.appendChild(b));
+    put(row('e3'), ['#btnRef', '#btnNextSong']);
+    help.forEach(h => T.appendChild(h)); T.querySelectorAll(':scope > .sp, :scope > .hint').forEach(x => x.remove());
+    $('#btnSnapAll').textContent = '🎯 До голосу'; $('#btnFind').textContent = 'Замінити'; $('#btnRef').lastChild.textContent = ' В еталон';
+  }, 0);
+  const b = $('#btnFolder'), so = setVideo; setVideo = function (k) { so(k); if (b && S.cur) b.title = 'Показати у папці: ' + (S.ver === '8d' ? S.cur.path8d : S.cur.path); };
+})();
+
+// --- власна панель програвання: однакова для готового відео й живого перегляду
+(function () {
+  const wrap = $('#vwrap'), v = $('#video'); if (!wrap) return;
+  v.removeAttribute('controls'); v.setAttribute('disablepictureinpicture', '');
+  const P = {play: '<path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/>', pause: '<path d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z" fill="currentColor"/>',
+    vol: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 010 6M18 6.5a8 8 0 010 11"/>', mute: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/>', full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'};
+  const sv = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg>`;
+  wrap.insertAdjacentHTML('beforeend', `<div class="vbar" id="vBar"><button data-a="play" title="Грати / пауза (пробіл)">${sv('play')}</button><span class="vtime"><b>0:00</b> / <i>0:00</i></span>
+    <input type="range" class="vseek" min="0" max="1000" value="0" title="Перемотати"><button data-a="mute" title="Звук">${sv('vol')}</button><input type="range" class="vvol" min="0" max="100" value="100" title="Гучність перегляду (на ролик не впливає)"><button data-a="full" title="На весь екран">${sv('full')}</button></div>
+    <div class="livebadge" title="Так виглядатиме ролик після збереження. Щоб зберегти зміни у файл, натисни «Зберегти відео»"><i></i>Наживо</div>`);
+  const bar = $('#vBar'), sk = bar.querySelector('.vseek'), vol = bar.querySelector('.vvol'), T = bar.querySelector('.vtime b'), D = bar.querySelector('.vtime i'); let drag = false;
+  const f = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+  const toggle = () => { if (!v.src) return; if (v.paused) { if (v.ended || v.currentTime >= v.duration - 0.05) v.currentTime = 0; v.play().catch(() => {}); } else v.pause(); };
+  const tick = () => { const d = v.duration || 0; if (!drag) sk.value = d ? v.currentTime / d * 1000 : 0; sk.style.setProperty('--p', sk.value / 10 + '%'); T.textContent = f(v.currentTime || 0); D.textContent = f(d); };
+  const lp = () => { tick(); if (!v.paused && !document.hidden) requestAnimationFrame(lp); };
+  const st = () => { bar.querySelector('[data-a=play]').innerHTML = sv(v.paused ? 'play' : 'pause'); wrap.classList.toggle('playing', !v.paused); if (!v.paused) lp(); else tick(); };
+  ['play', 'pause', 'ended'].forEach(e => v.addEventListener(e, st)); ['timeupdate', 'loadedmetadata', 'seeked', 'emptied'].forEach(e => v.addEventListener(e, tick));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) st(); });
+  sk.addEventListener('input', () => { drag = true; if (v.duration) v.currentTime = sk.value / 1000 * v.duration; tick(); drawTL(); }); sk.addEventListener('change', () => { drag = false; sk.blur(); });
+  const vu = () => { bar.querySelector('[data-a=mute]').innerHTML = sv(v.muted || !v.volume ? 'mute' : 'vol'); vol.value = v.muted ? 0 : Math.round(v.volume * 100); vol.style.setProperty('--p', vol.value + '%'); };
+  const sv0 = LS.get('avt_pvol'); if (sv0 != null && sv0 !== '') v.volume = clamp(+sv0 || 0, 0, 1);
+  vol.addEventListener('input', () => { v.muted = false; v.volume = vol.value / 100; LS.set('avt_pvol', v.volume + ''); }); vol.addEventListener('change', () => vol.blur());
+  v.addEventListener('volumechange', vu); vu();
+  const full = () => { if (document.fullscreenElement) document.exitFullscreen(); else wrap.requestFullscreen().catch(() => {}); };
+  bar.addEventListener('click', e => { const b = e.target.closest('button'); e.stopPropagation(); if (!b) return; b.blur(); if (b.dataset.a === 'play') toggle(); else if (b.dataset.a === 'mute') { v.muted = !v.muted; } else full(); });
+  v.addEventListener('click', toggle); v.addEventListener('dblclick', full); $('#live') && ($('#live').onclick = toggle, $('#live').ondblclick = full);
+  let ht = 0; wrap.addEventListener('mousemove', () => { wrap.classList.add('hov'); clearTimeout(ht); ht = setTimeout(() => wrap.classList.remove('hov'), 2200); });
+  wrap.addEventListener('mouseleave', () => wrap.classList.remove('hov'));
+})();
 
 // ================================================================ старт
 (async () => {

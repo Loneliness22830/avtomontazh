@@ -9,7 +9,7 @@
   • маленька глянцева зірка-логотип, що обертається, внизу по центру.
 Усе рендериться одним проходом FFmpeg + libass (без покадрового Python).
 """
-MODULE_VERSION = "77"          # має збігатися з версією app.py
+MODULE_VERSION = "78"          # має збігатися з версією app.py
 import math
 import os
 import random
@@ -3121,6 +3121,126 @@ def render_lyric_frame(project, t, out_png, workdir):
     t = max(0.0, float(t))
     E.run([E.FFMPEG, "-y", "-v", "error", "-f", "lavfi", "-i", f"color=c={_hex(info['base'])}:s={W}x{H}:r=30:d=0.1",
            "-vf", lyric_vf(info, t, t + 0.1, fonts), "-frames:v", "1", str(Path(out_png).resolve())], cwd=workdir)
+
+# ------------------------------------------------------------- «живий» перегляд у редакторі
+_FONT_FILES = {}
+
+
+def font_files(family):
+    """Файли шрифту за назвою родини (звичайний, курсив, жирний): свої — з папки програми, решта — з Windows."""
+    if not _FONT_FILES:
+        dirs = [E.FONTS_DIR]
+        if os.name == "nt":
+            dirs += [Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts",
+                     Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "Windows" / "Fonts"]
+        else:
+            dirs += [Path("/usr/share/fonts")]
+        for d in dirs:
+            if not d.is_dir():
+                continue
+            own = d == E.FONTS_DIR
+            for f in (d.iterdir() if own or os.name == "nt" else d.rglob("*")):
+                if f.suffix.lower() in (".ttf", ".otf"):
+                    fam = E.font_family(f)
+                    if fam:
+                        L_ = _FONT_FILES.setdefault(fam.lower(), [])
+                        if own or not any(x[1] for x in L_):
+                            L_.append((str(f), own))
+        _FONT_FILES.setdefault("", [])
+    hit = _FONT_FILES.get((family or "").lower())
+    if hit is None and os.name == "nt":                    # .ttc (Cambria) — читаємо напряму за відомою назвою
+        ttc = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts" / f"{(family or '').lower()}.ttc"
+        hit = [(str(ttc), False)] if ttc.is_file() else None
+    return [x[0] for x in hit or []]
+
+
+def scene(project, wd, url):
+    """Опис кадру для живого перегляду: той самий ASS, що й у готовому відео, і все, чим малюється фон.
+    Самих картинок не готує (крім диска й полароїда) — тож відповідає за частки секунди."""
+    import re as _re
+    st = {**LYRIC_DEFAULTS, **(project.get("lyric") or {}), "_full": bool(project.get("full"))}
+    W, H, _ = LYRIC_FORMATS.get(project.get("format", "vertical"), LYRIC_FORMATS["vertical"])
+    start, total = E.song_span(project) if project.get("song") else (0.0, float(project["song_duration"]))
+    wd = Path(wd)
+    wd.mkdir(parents=True, exist_ok=True)
+    if project.get("song") and (st.get("sticker", True) or st.get("wave_bar")):
+        key = (str(project["song"]), round(start, 2), round(total, 2))
+        if _LEVELS.get("k") != key:
+            _LEVELS.update(k=key, v=music_levels(project, start, total))
+        st["_levels"] = _LEVELS["v"]
+    _song_meta(project, st)
+    _text_beats(project, st, start, total)
+    _bg_norm(st)
+    _cover_bg(project, st, wd, W, H)
+    pol_src = _polaroid_src(project, st)
+    _cover_palette(project, st)
+    info = write_lyric_ass(project.get("phrases", []), total, W, H, st, wd / "live.ass",
+                           wm=project.get("style"), seed=_seed(project), native=True)
+    _polaroid_prep(info, pol_src, wd)
+    info["W"], info["H"], info["fps"] = W, H, 30
+    _bg_shots(project, st, info, start, total, 30)
+    _beat_info(project, st, info, start, total)
+    items = []
+    for src in info.get("bglist") or []:
+        if not Path(src).is_file():
+            continue
+        video = Path(src).suffix.lower() in VIDEO_EXT
+        it = {"url": url(src), "video": video}
+        if video:
+            k = (str(src), Path(src).stat().st_mtime)
+            if k not in _VMETA:
+                _VMETA[k] = _video_meta(src)
+            it["dur"] = _VMETA[k][0]
+        items.append(it)
+    shots = info.get("shots") if len(items) > 1 else None
+    disc = None
+    if info.get("disc"):
+        D = int(info["disc"]["d"])
+        cov = project.get("cover") or ""
+        dd = wd / f"disc_{D}_{int(Path(cov).stat().st_mtime) if cov and Path(cov).exists() else 0}"
+        if not (dd / "ok").exists():
+            dd.mkdir(exist_ok=True)
+            make_disc_png(cov, dd / "disc.png", D)
+            (dd / "ok").write_text("1")
+        disc = {**info["disc"], "img": url(dd / "disc.png"), "glare": url(dd / "disc_glare.png"), "shadow": url(dd / "disc_shadow.png")}
+    pol = None
+    if info.get("polaroid") and info.get("polaroid_file"):
+        pol = {**info["polaroid"], "img": url(wd / info["polaroid_file"])}
+    logo = None
+    if info.get("logo_img") and Path(info["logo_img"]).is_file():
+        logo = {"img": url(info["logo_img"]), "pos": info.get("logo_pos", "br"),
+                "op": max(0.1, min(1.0, info.get("logo_op", 0.85))), "size": max(0.06, min(0.5, info.get("logo_size", 0.2)))}
+    ass = "\n".join(info["head"] + info["events"]) + "\n"
+    fams = set(_re.findall(r"\\fn([^\\}]+)", ass)) | {st["font"]}
+    fonts = []
+    for f in sorted(fams):
+        fonts += [url(x) for x in font_files(f.strip())]
+    return {"W": W, "H": H, "total": total, "ass": ass, "fonts": fonts, "base": info["base"],
+            "boxes": {c: [[round(a, 3), round(b, 3)] for a, b in w] for c, w in info["boxes"].items()},
+            "beats": [round(x, 3) for x in info.get("beats") or []] if info.get("beat_fx") else [],
+            "vig_top": bool((info.get("fx") or {}).get("vignette") and _covering(info["events"], total)),
+            "flicker": info["flicker"], "vhs": info["vhs"], "fx": info.get("fx") or {},
+            "grad": info.get("grad") if not items else None,
+            "bg": {"items": items, "shots": [[s[0], min(s[1], 1e6), s[2], s[3]] for s in shots or [(0, 1e6, 0, 0)]],
+                   "dim": max(0.0, min(0.9, float(info.get("bg_dim", 0.45)))), "grade": info.get("grade") or "",
+                   "trans": info.get("bg_trans") or "cut", "ken": bool(info.get("kenburns", True))} if items else None,
+            "disc": disc, "pol": pol, "logo": logo}
+
+
+_LEVELS, _VMETA = {}, {}
+
+
+def _covering(events, total):
+    """Чи є під текстом графіка на весь ролик (смуги, тло шаблону): тоді віньєтка лежить над нею, а не під нею."""
+    for line in events:
+        try:
+            a, b = _event_span(line)
+            if int(line.split(":", 1)[1].split(",", 1)[0]) <= 3 and a <= 0.001 and b >= total - 0.05:
+                return True
+        except Exception:
+            continue
+    return False
+
 
 def render_overlay(project, out_path, workdir, on_progress=None, group=None):
     """Прозоре відео лише з текстом і графікою (без фону і звуку) — MOV ProRes 4444 з альфа-каналом,

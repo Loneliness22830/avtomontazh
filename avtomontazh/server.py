@@ -8,7 +8,7 @@ from extras import *
 from rqueue import *
 from updates import updates_state, updates_action, work_left
 
-MODULE_VERSION = "77"
+MODULE_VERSION = "78"
 
 
 def _desk():
@@ -427,6 +427,11 @@ class Handler(BaseHTTPRequestHandler):
                 if self.read_json().get("pid") not in PROJECTS:
                     return self.send_json({"error": "Цей ролик уже недоступний для редагування"}, 400)
                 return self.send_json({"url": make_frame(self.read_json())})
+            if u.path == "/api/scene":
+                r = self.read_json()
+                if r.get("pid") not in PROJECTS:
+                    return self.send_json({"error": "Цей ролик уже недоступний для редагування"}, 400)
+                return self.send_json(make_scene(r))
             if u.path == "/api/library/dir":
                 req = self.read_json()
                 path = pick_folder() if req.get("pick") else req.get("path")
@@ -583,7 +588,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": True, "presets": sorted(pres), "look": lyric_look(), "looks": pres})
             if u.path == "/api/prefs":                      # налаштування програми (назви файлів, папки…)
                 r = self.read_json()
-                for k in ("name_pattern", "upload_dir_on", "cache_limit_gb", "lead_in", "folder_pattern", "ui_theme", "make_cover"):
+                for k in ("name_pattern", "upload_dir_on", "cache_limit_gb", "lead_in", "folder_pattern", "ui_theme", "make_cover", "show_short"):
                     if k in r:
                         set_setting(k, r[k])
                 if "vq" in r:
@@ -741,6 +746,10 @@ class Handler(BaseHTTPRequestHandler):
         data = f.read_bytes()
         self.send_response(200)
         ctype = mimetypes.guess_type(str(f))[0] or "application/octet-stream"
+        if f.name.endswith(".wasm.txt"):
+            ctype = "application/wasm"
+        elif f.suffix == ".js":                          # у реєстрі Windows .js буває «text/plain» — тоді браузер його не виконає
+            ctype = "text/javascript"
         if ctype.startswith("text/") or ctype.endswith("javascript"):
             ctype += "; charset=utf-8"
         self.send_header("Content-Type", ctype)

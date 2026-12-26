@@ -4,7 +4,7 @@ from core import *
 from core import _save_settings
 from library import *
 
-MODULE_VERSION = "77"
+MODULE_VERSION = "78"
 
 
 def run_lyric(req):
@@ -394,7 +394,7 @@ def prev_video(pid):
     """Н100: адреса попередньої версії — для порівняння поруч."""
     p = PROJECTS.get(pid)
     if not p or not p.get("output") or not _prev_path(p["output"]).exists():
-        raise ValueError("Попередньої версії немає — вона з'являється після «Оновити відео»")
+        raise ValueError("Попередньої версії немає — вона з'являється після «Зберегти відео»")
     f = _prev_path(p["output"])
     return {"ok": True, "prev": f"/media/{register_file(f, 'result')}?v={int(f.stat().st_mtime)}",
             "cur": f"/media/{register_file(p['output'], 'result')}?v={int(Path(p['output']).stat().st_mtime)}"}
@@ -661,7 +661,7 @@ def _keep_copy(src, dst):
 
 
 def keep_prev(p, snap):
-    """Н82: перед «Оновити відео» відкладаємо поточний ролик і правки, щоб можна було повернутись."""
+    """Н82: перед «Зберегти відео» відкладаємо поточний ролик і правки, щоб можна було повернутись."""
     try:
         _keep_copy(p["output"], _prev_path(p["output"]))
         o8 = p.get("output8d")
@@ -674,14 +674,14 @@ def keep_prev(p, snap):
 
 
 def undo_rerender(pid):
-    """Н82: повертає ролик і правки, як було до останнього «Оновити відео». Повторне натискання — знову нова версія."""
+    """Н82: повертає ролик і правки, як було до останнього «Зберегти відео». Повторне натискання — знову нова версія."""
     p = PROJECTS.get(pid)
     if not p:
         raise ValueError("Цей ролик уже недоступний для редагування")
     snap = p.get("prev")
     out = Path(p["output"])
     if not snap or not _prev_path(out).exists():
-        raise ValueError("Попередньої версії немає — вона з'являється після «Оновити відео»")
+        raise ValueError("Попередньої версії немає — вона з'являється після «Зберегти відео»")
     ver_ensure(p)
     cur = json.loads(json.dumps({k: p.get(k) for k in PREV_KEYS}))
     ver_archive(p, cur)                           # те, що було щойно, теж лишається в історії
@@ -1204,7 +1204,7 @@ def run_rebuild(req):
         save_project(p)
         set_job(busy=False, stage="done", progress=1.0,
                 result={"mode": "single", "items": [item_payload(p["pid"])], "folder": str(Path(path).parent), "song": sid,
-                        "note": "Проєкт відновлено: оформлення — поточне з «Пісень». Натисни «Оновити відео», щоб перемалювати."})
+                        "note": "Проєкт відновлено: оформлення — поточне з «Пісень». Натисни «Зберегти відео», щоб перемалювати."})
     except Cancelled:
         set_job(busy=False, stage="cancelled")
     except Exception as e:
@@ -1363,6 +1363,23 @@ def make_frame(req):
     return f"/media/{register_file(out, 'frame')}"
 
 
+_LIVE_LOCK = threading.Lock()
+
+
+def make_scene(req):
+    """Живий перегляд: опис кадру для редактора з ще не збереженими змінами. Нічого не монтує."""
+    p = dict(PROJECTS[req["pid"]])
+    if p.get("kind") != "lyric":
+        raise ValueError("Живий перегляд працює лише для відео з текстом")
+    before = apply_edits(req.get("phrases", p["phrases"]))
+    p["phrases"] = resplit_if(p, before, {**(p.get("lyric") or {}), **(req.get("lyric") or {})})
+    p["style"] = {**p["style"], **(req.get("style") or {})}
+    if req.get("lyric") is not None:
+        p["lyric"] = {**(p.get("lyric") or {}), **req["lyric"]}
+    with _LIVE_LOCK:
+        return LY.scene(p, Path(tempfile.gettempdir()) / f"avt_live_{os.getpid()}", lambda f: f"/media/{register_file(f, 'live')}")
+
+
 def resplit_if(p, phrases, lyric):
     """У редакторі змінили «Слів у фразі» — ділимо рядки заново (раніше ця зміна на готовий ролик не діяла)."""
     a, b = (p.get("lyric") or {}).get("max_words"), lyric.get("max_words")
@@ -1459,7 +1476,7 @@ def run_rerender(req):
                 result={"mode": "item", "items": [item_payload(p["pid"])]})
     except Exception as e:
         if snap is not None and not replaced:         # відео не оновилось — правки ще не застосовані, інакше
-            for k in PREV_KEYS:                       # повторне «Оновити відео» вирішило б, що міняти нічого
+            for k in PREV_KEYS:                       # повторне «Зберегти відео» вирішило б, що міняти нічого
                 if snap.get(k) is None:
                     p.pop(k, None)
                 else:
@@ -1759,8 +1776,10 @@ def quality_check(p):
             issues.append({"k": "dur", "t": f"Ролик триває {dur:.1f} с, а шматок пісні — {exp:.1f} с"})
         else:
             good.append(f"тривалість {dur:.1f} с")
+        # у ліричному ролику темний кадр із дрібним текстом — задум шаблону: чорним вважаємо лише зовсім порожній кадр
+        lyr = p.get("kind") == "lyric"
         r = subprocess.run([E.FFMPEG, "-hide_banner", "-nostats", "-i", str(out),
-                            "-vf", "scale=360:-2,blackdetect=d=0.4:pic_th=0.97:pix_th=0.08",
+                            "-vf", f"scale=720:-2,blackdetect=d=0.4:pic_th={'0.99995' if lyr else '0.97'}:pix_th=0.08",
                             "-af", "ebur128=peak=true,silencedetect=n=-45dB:d=1.5", "-f", "null", "-"],
                            capture_output=True, text=True, encoding="utf-8", errors="replace",
                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), timeout=600)
@@ -1775,6 +1794,9 @@ def quality_check(p):
             issues.append({"k": "noaudio", "t": "У ролику немає звуку"})
         for bs, be in re.findall(r"black_start:([\d.]+) black_end:([\d.]+)", log_):
             bs, be = float(bs), float(be)
+            if lyr and not any(min(be, x["end"]) - max(bs, x["start"]) > 0.35 for x in p.get("phrases") or []
+                               if any(w.get("text", "").strip() for w in x["words"])):
+                continue                             # пауза між фразами на темному фоні
             if bs > 0.4 and be < dur - 1.2:          # затемнення на початку і в кінці — нормально
                 issues.append({"k": "black", "t": f"Чорний екран {bs:.1f}–{be:.1f} с", "at": round(bs, 2)})
         for ss, sd in re.findall(r"silence_start: ([\d.]+)[\s\S]*?silence_duration: ([\d.]+)", log_):
