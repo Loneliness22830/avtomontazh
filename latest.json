@@ -1,8 +1,8 @@
 {
  "app": "avtomontazh",
- "version": "77",
- "date": "2026-12-26",
- "commit": "5cf0452d9e69c5e63c28589e6dc32161c2997bb2",
+ "version": "78",
+ "date": "2026-12-27",
+ "commit": "a88bdc088e60a521cb9e79ac1dd3755a161c7d09",
  "libs": 1,
  "files": {
   "README.txt": {
@@ -10,31 +10,31 @@
    "size": 2014
   },
   "app.py": {
-   "sha256": "a15bdd4e47dfc0268a66da8aac28078bab8050cbbc28bcfc7331b718327c2b1f",
+   "sha256": "225bca844efaf268d2ad57d7ab3854046f7dc4041b4c2ce4a59bd4e18d7ce447",
    "size": 7635
   },
   "build_app.py": {
-   "sha256": "d6d5d35fa3235dc5e3eaa212af02a8bf7166cd07035ed3117ed273dea01c3fef",
+   "sha256": "af63e2bd7b528365fc0696a4eb233ef6779239825e8a1b02f54f8abd70d8797f",
    "size": 22998
   },
   "core.py": {
-   "sha256": "9c8aefba3c9457490f85aa26f492f711c9c977ef4c53f33506c608ed7e6e26a3",
+   "sha256": "48955b94c0b8bdf6b07ef8a4ab7cc25f01642c60c768a372c1c3131971a7c58b",
    "size": 28213
   },
   "desktop.py": {
-   "sha256": "5978e6ec5aea77a884c83042d42ef9ca497f282b5201206b0c752bf81a1c8507",
+   "sha256": "2c30f35f19532332deeb0a609b0c77c21c07aecb79557465571ec5487dacc342",
    "size": 22664
   },
   "engine.py": {
-   "sha256": "48210cd50bdece9be8a96a082c3161bf3f7eb781f9fe2ade21657bcea229fd9a",
-   "size": 88209
+   "sha256": "e5358af5fa38622457df9016ed7fe38a25ad6e98d7ceffe0accd7badc87d24d9",
+   "size": 88470
   },
   "extras.py": {
-   "sha256": "8c819b664744fa1275aa68e03bc70905ecbcac4b74d4c14c744613dda5ab77e7",
+   "sha256": "661540f8ba33d0594b6acc2abb2ac962cda2f1cfc8f59853474aafcce5de81aa",
    "size": 49924
   },
   "falign.py": {
-   "sha256": "de3bc08ab90025059d109b1cc59b329e9267a192fb17de978e7a2f447237f391",
+   "sha256": "02bf53e646d9565fe898ff4ac7675b18dfc7692adfb82dc6aa89737c28055217",
    "size": 4980
   },
   "fonts/AvtAccent-Italic.ttf": {
@@ -106,35 +106,35 @@
    "size": 155033
   },
   "library.py": {
-   "sha256": "a0d85e85dd99664795ec5161bcd5f2388fa0c931bc1f941e66d4904fab5843cc",
-   "size": 15881
+   "sha256": "d7c8cf3ddc6356ded35aaf17aabd01d9ee3f61bcd589af59deefd0d52b5703d8",
+   "size": 16484
   },
   "lyric.py": {
-   "sha256": "6d201b5af034b7aa2849c2f72800eaddc80df92c45df2a8e06407f869982484a",
-   "size": 193679
+   "sha256": "a23661eeb1e64a2a4155bab5b8e53d675b012c2a5253c997cc6b819e834c23f5",
+   "size": 200026
   },
   "production.py": {
-   "sha256": "aa0cb160e310d9654a5c4868590cfdb50ee6f776c17fb8d6428c6ffe44485e97",
-   "size": 108285
+   "sha256": "a09b4d66a8933ce939df8e5b5c3becdf2947c042642407b82446228953721e8e",
+   "size": 109764
   },
   "qr.py": {
-   "sha256": "ace0ec06a7e8d70dff153f4842843ddb95b7512075b13569347ecb4b6a8c45aa",
+   "sha256": "fe4a56ac80295b98c72a77e724ed28d5c86194b2763ed677bec4b223501cc410",
    "size": 7995
   },
   "remote.py": {
-   "sha256": "1cadffc724eab530256a84bfaa1488c9fe448ffe87be844dffced3a416c5f8f0",
+   "sha256": "83d6a6720e59ee532e0529aee436b564ffec71d8ca80ce3ecbb78fa628a72011",
    "size": 13431
   },
   "rqueue.py": {
-   "sha256": "6b4314da17f846861a1593ccc641610fdf095a003c2f41d69ca19ab3b8ad03cb",
+   "sha256": "0614fcbb973f70926770359ed4e7169cd5a1f925d2d79d6c3e5449730b7d87af",
    "size": 16728
   },
   "server.py": {
-   "sha256": "94cbc0b394fa40e4a4eeccd0786f7e63ad4f703498aed25f16ea17174e540185",
-   "size": 49669
+   "sha256": "2be26fd6eef451219a51f6e187db610dfe2778fbbe5fa00e544de23eaf70825a",
+   "size": 50290
   },
   "setup_tasks.py": {
-   "sha256": "2c205ca955c9d4d48f2987db8b560e95ee0eb8feda8e4ab6a10af56d3fbfd091",
+   "sha256": "8b8a84cbd48e78a4cb509bb56d51110aeab487075497516b805daf4e12af3f1c",
    "size": 11463
   },
   "ui/icon.png": {
@@ -142,15 +142,35 @@
    "size": 134084
   },
   "ui/index.html": {
-   "sha256": "46ec8c2c03faa30b03908e17b152808d363e417a7429cf59fae9ab2f2bc1d909",
-   "size": 935894
+   "sha256": "3cf13783ebc770036da0bf95f16ec3a8eb005dcbe8df07e7bafacaf69c1f08de",
+   "size": 964979
+  },
+  "ui/live/LICENSE.txt": {
+   "sha256": "aee17c27c1f3adcd54e9898faa6584bf18205299a89a0cec20d95d7a3c3b68af",
+   "size": 1758
+  },
+  "ui/live/libass-core.js": {
+   "sha256": "9d26b4e925711e169de1a7c844e52f984957e7ad65042e48e340f9381b15f999",
+   "size": 33108
+  },
+  "ui/live/libass-core.wasm.txt": {
+   "sha256": "6b93d40622da13c5aa413c712a065225d4f73991de33473d3dcdf3225ee399df",
+   "size": 1549772
+  },
+  "ui/live/libass-worker.js": {
+   "sha256": "f7bce50a78fc28e7dd59397c3ba1b77db02fb5ebcfed3d93b79d94f1844bba7e",
+   "size": 90433
+  },
+  "ui/live/libass.js": {
+   "sha256": "63e1f2a11f6a6983102186c32ab409d570f316f491c49ab0d976727da844c071",
+   "size": 13876
   },
   "updates.py": {
-   "sha256": "42a39b70ff4f78c8a29c3b605e0d2759de181c4876e3ea69965c3661ed160cfe",
+   "sha256": "58908568f0ec984ac361f4b5650654b45495925876bb7cd8c36c1af598a92ae2",
    "size": 19656
   },
   "worker.py": {
-   "sha256": "ae1fca3862686a256e66a17879727af91530cd0de4e79134521f7fc7bb5641c0",
+   "sha256": "460ffacb821b54abd0d76592405de979f1ee0cac397fa2121f0c187e2d0ffb98",
    "size": 20062
   }
  },
@@ -163,6 +183,28 @@
   "version": "75"
  },
  "history": [
+  {
+   "version": "78",
+   "date": "2026-12-27",
+   "news": [
+    [
+     "Зміни видно одразу",
+     "У редакторі кожна правка — слово, час, шаблон, колір, фон — з'являється на екрані миттю, навіть поки ролик грає. «Зберегти відео» потрібне лише, щоб записати готовий файл."
+    ],
+    [
+     "Більше місця для відео",
+     "Кадр у редакторі більший, під ним — нова панель програвання, а кнопки над текстом стоять рівними рядами."
+    ],
+    [
+     "Налаштування гортаються плавно",
+     "Раніше список перемальовувався в кожному кадрі. Перехід до розділу тепер точний."
+    ],
+    [
+     "Без зайвого",
+     "Звуки з ігор більше не потрапляють у «Пісні», а темні кадри «Німого кіно» не вважаються помилкою."
+    ]
+   ]
+  },
   {
    "version": "77",
    "date": "2026-12-26",
