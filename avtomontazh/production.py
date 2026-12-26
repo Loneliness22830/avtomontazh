@@ -4,7 +4,7 @@ from core import *
 from core import _save_settings
 from library import *
 
-MODULE_VERSION = "76"
+MODULE_VERSION = "77"
 
 
 def run_lyric(req):
@@ -842,7 +842,7 @@ def recognize_into(p, visible=lambda: True):
     p["_recog_s"] = round(time.time() - p.pop("_t_recog0", time.time()), 1)
     if p.get("kind") == "lyric":                   # ліричне відео: фрази по рядках пісні, до N слів
         mw = int((p.get("lyric") or {}).get("max_words", LY.LYRIC_DEFAULTS["max_words"]))
-        p["phrases"] = E.words_to_phrases(p["words"], p["song_duration"], mw, 26, p["lyrics"], env=p["env"], refine=not aligned)
+        p["phrases"] = E.words_to_phrases(p["words"], p["song_duration"], mw, 26, p["lyrics"], env=p["env"], refine=not aligned, lead=learn_state()["lead"])
         n = E.apply_lrc(p["phrases"], p["lyrics"], float(p.get("song_start") or 0), float(p["song_duration"]))
         if n:
             log(f"За часом рядків з LRC виправлено фраз: {n}.")
@@ -1350,6 +1350,7 @@ def make_frame(req):
     src = PROJECTS[req["pid"]]
     p = dict(src)
     p["phrases"] = apply_edits(req.get("phrases", p["phrases"]))
+    p["phrases"] = resplit_if(p, p["phrases"], {**(p.get("lyric") or {}), **(req.get("lyric") or {})})
     p["style"] = {**p["style"], **(req.get("style") or {})}
     if req.get("lyric") is not None:
         p["lyric"] = {**(p.get("lyric") or {}), **req["lyric"]}
@@ -1362,6 +1363,12 @@ def make_frame(req):
     return f"/media/{register_file(out, 'frame')}"
 
 
+def resplit_if(p, phrases, lyric):
+    """У редакторі змінили «Слів у фразі» — ділимо рядки заново (раніше ця зміна на готовий ролик не діяла)."""
+    a, b = (p.get("lyric") or {}).get("max_words"), lyric.get("max_words")
+    return E.resplit(phrases, int(b)) if p.get("kind") == "lyric" and a and b and int(a) != int(b) else phrases
+
+
 def run_rerender(req):
     snap, replaced = None, False
     try:
@@ -1371,6 +1378,12 @@ def run_rerender(req):
         new_ph = apply_edits(req.get("phrases", p["phrases"]))
         new_style = {**p["style"], **(req.get("style") or {})}
         new_lyric = {**(p.get("lyric") or {}), **(req.get("lyric") or {})}
+        if "auto_shown" in p:
+            try:
+                learn_from_edits(p, new_ph)
+            except Exception as e:
+                log(f"Навчання на правках: {e}")
+        new_ph = resplit_if(p, new_ph, new_lyric)
         visual = (json.dumps(new_ph, sort_keys=True) != json.dumps(p["phrases"], sort_keys=True)
                   or new_style != p["style"] or new_lyric != (p.get("lyric") or {}))
         if "draft" in req and bool(req["draft"]) != bool(p.get("draft")):   # чернетка ↔ повна якість
@@ -1389,10 +1402,6 @@ def run_rerender(req):
         old_audio = (p.get("eight_d"), p.get("eight_d_preset"), p.get("mp3"))
         if json.dumps(new_ph, sort_keys=True) != json.dumps(p["phrases"], sort_keys=True):
             p["edited"] = True
-            try:
-                learn_from_edits(p, new_ph)
-            except Exception as e:
-                log(f"Навчання на правках: {e}")
         p.update(phrases=new_ph, style=new_style, volume=vol,
                  eight_d=bool(a.get("eight_d", p.get("eight_d"))),
                  eight_d_preset=a.get("eight_d_preset", p.get("eight_d_preset", "soft")),
@@ -1632,14 +1641,40 @@ def run_recheck(req):
 
 # ============================================================ v70: навчання на правках ==
 def _flat_words(phrases):
-    return [(E.norm(str(w.get("text", ""))), float(w.get("s", 0))) for ph in phrases for w in ph.get("words", [])
+    # перше слово з'являється не раніше за свою фразу — тож зсув початку фрази теж рахується
+    return [(E.norm(str(w.get("text", ""))), max(float(w.get("s", 0)), float(ph.get("start", 0))) if not i else float(w.get("s", 0)))
+            for ph in phrases for i, w in enumerate(ph.get("words", []))
             if str(w.get("text", "")).strip()]
 
 
 def learn_state():
     s = load_settings()
     return {"on": s.get("learn_on", True), "bias": float(s.get("learn_bias", 0.0) or 0.0),
-            "samples": len(s.get("learn_recent") or []), "projects": int(s.get("learn_projects", 0) or 0)}
+            "samples": len(s.get("learn_recent") or []), "projects": int(s.get("learn_projects", 0) or 0),
+            "lead": float(s.get("learn_lead", 0.0) or 0.0) if s.get("learn_on", True) else 0.0}
+
+
+def learn_lines(p, auto, moves):
+    """Початки рядків: наскільки раніше чи пізніше справжнього вступу голосу людина їх ставить. Рахуються лише рядки,
+    які вона пересунула сама; після п'яти таких — програма ставить нові рядки так само."""
+    import statistics
+    env, fixed = p.get("env") or [], []
+    segs = E.vocal_segments(env)[0] if env else []
+    for k, new_t in moves:
+        old = auto[k][1]
+        near = [a for a, _ in segs if abs(a - new_t) <= 0.3]
+        if 0.05 <= abs(new_t - old) <= 0.8 and near:
+            fixed.append(round(new_t - min(near, key=lambda a: abs(a - new_t)), 3))
+    if not fixed:
+        return
+    with SETTINGS_LOCK:
+        s = load_settings()
+        rec = ((s.get("learn_lines") or []) + fixed)[-20:]
+        s["learn_lines"] = rec
+        if len(rec) >= 5:
+            s["learn_lead"] = round(max(-0.2, min(0.15, statistics.median(rec))), 3)
+            log(f"Навчання на правках: початок рядка {s['learn_lead']:+.2f} с від вступу голосу.")
+        _save_settings(s)
 
 
 def apply_learn(p):
@@ -1670,12 +1705,21 @@ def learn_from_edits(p, new_ph):
         return
     new = _flat_words(new_ph)
     sm = difflib.SequenceMatcher(None, [x[0] for x in auto], [x[0] for x in new], autojunk=False)
-    d = []
+    d, firsts, moves, n = [], set(), [], 0
+    for ph in new_ph:
+        k = sum(1 for w in ph.get("words", []) if str(w.get("text", "")).strip())
+        if k:
+            firsts.add(n)
+        n += k
     for blk in sm.get_matching_blocks():
         for k in range(blk.size):
             dd = new[blk.b + k][1] - auto[blk.a + k][1]
+            if blk.b + k in firsts:
+                moves.append((blk.a + k, new[blk.b + k][1]))
             if abs(dd) <= 0.8:                       # великі зсуви — це виправлення помилки, а не звичка
                 d.append(dd)
+    if new != auto:
+        learn_lines(p, auto, moves)
     if len(d) < 6:
         return
     med = statistics.median(d)

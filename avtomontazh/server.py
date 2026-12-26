@@ -8,7 +8,7 @@ from extras import *
 from rqueue import *
 from updates import updates_state, updates_action, work_left
 
-MODULE_VERSION = "76"
+MODULE_VERSION = "77"
 
 
 def _desk():
@@ -278,7 +278,7 @@ class Handler(BaseHTTPRequestHandler):
                     if "on" in req:
                         s["learn_on"] = bool(req["on"])
                     if req.get("reset"):
-                        s.update(learn_bias=0.0, learn_recent=[], learn_projects=0)
+                        s.update(learn_bias=0.0, learn_lead=0.0, learn_lines=[], learn_recent=[], learn_projects=0)
                     if "on" in req or req.get("reset"):
                         _save_settings(s)
                 return self.send_json(learn_state())

@@ -3,7 +3,7 @@
 Рушій автомонтажу (без вікна): розпізнавання пісні, фрази, стилі й анімації тексту,
 монтаж кількох відео з переходами, прев'ю-проксі та фінальний експорт через FFmpeg.
 """
-MODULE_VERSION = "76"          # має збігатися з версією app.py
+MODULE_VERSION = "77"          # має збігатися з версією app.py
 import difflib
 import hashlib
 import json
@@ -254,6 +254,9 @@ def norm(word):
     return re.sub(r"[\W_]+", "", word.lower()).replace("ё", "е")
 
 
+BRK = re.compile(r"[,.;:!?…—–)»”\"]+$")                 # після такого слова фразу природно розділити
+
+
 def clean_words(words, max_len=1.2):
     out, prev_s = [], 0.0
     for w in words:
@@ -265,6 +268,7 @@ def clean_words(words, max_len=1.2):
         e = max(e, s + 0.08)
         out.append({"text": text, "s": s, "e": e, "line": w.get("line"), "p": w.get("p", 1.0),
                     **({"miss": True} if w.get("miss") else {}), **({"back": True} if w.get("back") else {}),
+                    **({"brk": True} if w.get("brk") or BRK.search(w["text"]) else {}),
                     **({"icon": w["icon"]} if w.get("icon") else {})})
         prev_s = s
     return out
@@ -287,6 +291,7 @@ def parse_lyrics(text):
                 word = "".join(ch for ch in word if ch not in ICONS and ch not in "\ufe0f\u200d")
             if norm(word):
                 tokens.append({"text": display(word), "line": li, **({"back": True} if back else {}),
+                               **({"brk": True} if BRK.search(word) else {}),
                                **({"icon": icon} if icon else {})})
             elif icon and tokens and tokens[-1]["line"] == li:
                 tokens[-1]["icon"] = icon                # окремий значок після слова — до попереднього слова
@@ -345,6 +350,7 @@ def align_lyrics(recognized, lyrics, log=print):
                 times[k] = (t0 + step * (k - first_k), t0 + step * (k - first_k + 1))
         s, e = times[i]
         out.append({"text": lyrics[i]["text"], "s": s, "e": e, "line": lyrics[i]["line"], "p": conf[i],
+                    **({"brk": True} if lyrics[i].get("brk") else {}),
                     **({"miss": True} if miss[i] else {}), **({"back": True} if lyrics[i].get("back") else {}),
                     **({"icon": lyrics[i]["icon"]} if lyrics[i].get("icon") else {})})
     return out
@@ -407,6 +413,45 @@ def vocal_segments(env, hop=ENV_HOP):
     return merged, {"on": on, "off": off}
 
 
+LINE_LEAD = -0.04         # рядок на екрані — на мить раніше за голос: так його встигають прочитати
+
+
+def line_onsets(words, env, hop=ENV_HOP, lead=0.0):
+    """Розпізнавання ставить початок слова впритул до кінця попереднього, навіть коли між рядками є вдих: «You» нібито
+    звучить пів секунди. Кінець слова надійний, тож шукаємо всередині такого задовгого слова паузу й справжній вступ
+    голосу після неї. lead — звичка людини ставити рядок трохи раніше чи пізніше вступу."""
+    if not env or not words:
+        return words
+    n, out = len(env), [dict(w) for w in words]
+    for i, w in enumerate(out):
+        if not i or w.get("miss"):
+            continue
+        prev, s, e = out[i - 1], float(w["s"]), float(w["e"])
+        first = w.get("line") is None or w.get("line") != prev.get("line")
+        if not first:
+            continue
+        exp = 0.12 + 0.055 * len(norm(w["text"]))        # скільки слово звучить зазвичай
+        if s - float(prev["e"]) > 0.06 or e - s < exp + (0.12 if w.get("line") is not None else 0.35):
+            continue
+        a, b = max(0, int(s / hop)), min(n, int((e - 0.05) / hop))
+        if b - a < 12:
+            continue
+        lo = min(range(a, b), key=lambda k: (env[k], -k))
+        peak = max(env[lo: min(n, int((e + 0.15) / hop))])
+        before = max(env[max(0, a - 15): lo + 1])
+        if peak - env[lo] < 9 or before - env[lo] < 7:   # справжньої паузи немає — слово просто тягнеться
+            continue
+        k = lo
+        while k < b and env[k] < env[lo] + 0.35 * (peak - env[lo]):
+            k += 1
+        on = max(s, min(e - 0.08, k * hop + LINE_LEAD + lead))
+        if on - s < 0.08:
+            continue
+        prev["e"] = round(max(float(prev["s"]) + 0.08, min(float(prev["e"]), on)), 3)
+        w["s"], w["on"] = round(on, 3), round(k * hop, 3)
+    return out
+
+
 def refine_timings(words, env, hop=ENV_HOP):
     """Точний початок і кінець кожного слова за відокремленим голосом:
     • слово не може починатися, поки голос не зазвучав (у програші слів немає);
@@ -450,7 +495,7 @@ def refine_timings(words, env, hop=ENV_HOP):
     for idx in sorted(groups):
         a, b = segs[idx]
         G = groups[idx]
-        if G[0]["s"] - a < 0.6:
+        if G[0].get("on") is None and G[0]["s"] - a < 0.6:
             G[0]["s"] = a
         starts = [G[0]["s"]]
         # очікувані початки: від розпізнавання, а якщо слова «злиплись» — пропорційно довжині слів
@@ -466,10 +511,14 @@ def refine_timings(words, env, hop=ENV_HOP):
         used = set()
         for i in range(1, len(G)):
             target = exp[i]
-            cand = [d for d in dips if d not in used and d > starts[-1] + 0.08 and abs(d - target) <= 0.3]
+            tol = 0.1 if any(w.get("on") is not None for w in G[max(0, i - 3): i + 1]) else 0.3   # одразу після точної опори далеких провалів не беремо
+            cand = [d for d in dips if d not in used and d > starts[-1] + 0.08 and abs(d - target) <= tol]
             t = min(cand, key=lambda d: abs(d - target)) if cand else max(target, starts[-1] + 0.08)
             used.add(t)
             starts.append(t)
+        for i, w in enumerate(G):                         # знайдений вступ рядка сильніший за найближчий провал гучності
+            if w.get("on") is not None and i and starts[i - 1] + 0.08 < w["s"] and (i + 1 == len(G) or w["s"] < starts[i + 1] - 0.05):
+                starts[i] = w["s"]
         for i, w in enumerate(G):
             st_ = starts[i]
             en = starts[i + 1] if i + 1 < len(G) else b
@@ -507,16 +556,70 @@ def build_chunks(words, max_words, max_chars):
         groups.append(cur)
     chunks = []
     for g in groups:
-        chars = sum(len(x["text"]) + 1 for x in g)
-        n = min(max(-(-len(g) // max_words), -(-chars // max_chars), 1), len(g))
-        for k in range(n):
-            part = g[round(k * len(g) / n):round((k + 1) * len(g) / n)]
-            if part:
-                chunks.append(part)
+        chunks += split_line(g, max_words, max_chars)
     return chunks
 
 
-def words_to_phrases(words, total, max_words=3, max_chars=24, lyrics="", env=None, refine=True):
+# після цих слів рядок не рвуть: вони тримаються за наступне
+WEAK = set("""a an the to of in on at by for from with and or but if as is are was be i'm it's my your his her our their this that i you we he she
+they it let so no not don't і й та а але що як не ні в у на до з із зі за по від для без під над про мій моя моє твій твоя твоє я ти ми ви він
+вона то це бо чи б би ж же и в с к о но я ты мы он она не за от для мой твой что как too just very more gonna wanna дуже ще лише так""".split())
+
+
+def split_line(g, max_words, max_chars):
+    """Рядок пісні → фрази. Рядок, трохи довший за вибране число слів, лишається цілим; довгий ділиться там, де це
+    природно: після коми, на вдиху, але не після «the», «let», «і», «на»."""
+    n, size = len(g), lambda a, b: sum(len(x["text"]) + 1 for x in g[a:b]) - 1
+    whole = max_words if max_words < 3 else max_words + max_words // 2
+    if n <= whole and (n <= max_words and size(0, n) <= max_chars or max_words >= 3 and size(0, n) <= max_chars * 1.15
+                       and not any(x.get("brk") for x in g[:-1])):
+        return [g]
+    cap = max(max_words, 1) + (1 if max_words >= 3 else 0)
+    want = n / max(int(n / max(max_words, 1) + (0.4 if max_words >= 3 else 0.999)), -(-size(0, n) // max_chars), 1)
+    best = [(0.0, 0)] + [(1e9, 0)] * n
+    for b in range(1, n + 1):
+        for a in range(max(0, b - cap), b):
+            c = best[a][0] + 1.0 + 0.25 * (b - a - want) ** 2 + (1.0 if b - a > max_words else 0)
+            if size(a, b) > max_chars and b - a > 1:
+                c += 6
+            if b < n:
+                x, y = g[b - 1], g[b]
+                c -= 1.6 if x.get("brk") else 0
+                c -= min(1.2, max(0.0, float(y["s"]) - float(x["e"])) * 4)
+                c += 1.0 if x["text"].lower().replace("’", "'") in WEAK and not x.get("brk") else 0
+            if c < best[b][0]:
+                best[b] = (c, a)
+    cuts, b = [], n
+    while b:
+        cuts.append((best[b][1], b))
+        b = best[b][1]
+    return [g[a:b] for a, b in reversed(cuts)]
+
+
+def resplit(phrases, max_words, max_chars=26):
+    """Змінилась кількість слів у фразі: ділимо рядки заново, час і вигляд слів не чіпаємо."""
+    words = []
+    for ph in phrases:
+        for i, w in enumerate(ph.get("words") or []):
+            w = dict(w)
+            if not i:                                     # рядок міг бути зсунутий цілою фразою
+                w["s"] = max(float(w["s"]), float(ph["start"]))
+                w["e"] = max(float(w["e"]), w["s"] + 0.05)
+            words.append({**w, "_p": ph})
+    out = []
+    chunks = build_chunks(words, max_words, max_chars)
+    for i, ch in enumerate(chunks):
+        a, z = ch[0]["_p"], ch[-1]["_p"]
+        end = float(z["end"]) if ch[-1]["text"] == z["words"][-1]["text"] and float(ch[-1]["s"]) >= float(z["words"][-1]["s"]) else float(ch[-1]["e"])
+        if i + 1 < len(chunks):
+            nxt = float(chunks[i + 1][0]["s"])
+            end = nxt if nxt - end < 0.35 else end
+        out.append({**{k: v for k, v in a.items() if k not in ("start", "end", "words")}, "start": round(float(ch[0]["s"]), 3), "end": round(end, 3),
+                    "words": [{k: v for k, v in w.items() if k != "_p"} for w in ch]})
+    return out
+
+
+def words_to_phrases(words, total, max_words=3, max_chars=24, lyrics="", env=None, refine=True, lead=0.0):
     """Слова з розпізнавання -> список фраз для редагування."""
     # з точною гучністю голосу (env) довгі слова не підрізаємо навмання — межі уточнить refine_timings
     ml = 30.0 if env else 1.2
@@ -524,7 +627,7 @@ def words_to_phrases(words, total, max_words=3, max_chars=24, lyrics="", env=Non
     if lyrics.strip() and words:
         words = clean_words(align_lyrics(words, parse_lyrics(lyrics)), ml)
     # після точного вирівнювання час слів уже точний — не «підправляємо» його за гучністю
-    words = order_words(refine_timings(words, env or []) if refine else words)
+    words = order_words(refine_timings(line_onsets(words, env, lead=lead), env or []) if refine else words)
     chunks = build_chunks(words, max_words, max_chars)
     phrases = []
     for ci, ch in enumerate(chunks):
@@ -537,6 +640,7 @@ def words_to_phrases(words, total, max_words=3, max_chars=24, lyrics="", env=Non
                                    **({"p": w["p"]} if w.get("p", 1.0) < 0.5 else {}),
                                    **({"miss": True} if w.get("miss") else {}),
                                    **({"back": True} if w.get("back") else {}),
+                                   **({"brk": True} if w.get("brk") else {}),
                                    **({"line": w["line"]} if w.get("line") is not None else {}),
                                    **({"icon": w["icon"]} if w.get("icon") else {})} for w in ch]})
     return phrases

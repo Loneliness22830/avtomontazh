@@ -10,7 +10,7 @@ from production import list_outputs
 from rqueue import QUEUE, queue_state, queue_save, ensure_queue_runner
 from server import Handler
 
-MODULE_VERSION = "76"
+MODULE_VERSION = "77"
 REMOTE = {"server": None, "port": 0, "token": "", "ip": ""}
 
 
