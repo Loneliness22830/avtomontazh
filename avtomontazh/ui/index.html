@@ -7321,6 +7321,7 @@ function welcome() {
   let jump = '';
   const goCard = c => { jump = c.id; const put = () => { if (jump !== c.id) return; cards.scrollTo({top: c.offsetTop - cards.offsetTop - 2 + (cards.offsetParent === c.offsetParent ? 0 : cards.offsetTop), behavior: 'instant'}); mark(); };
     put(); [80, 250, 600, 1200].forEach(t => setTimeout(put, t)); };
+  window.goSetCard = goCard;
   ['wheel', 'pointerdown', 'keydown'].forEach(e => cards.addEventListener(e, () => { jump = ''; }, {passive: true}));
   // --- Д24: «Небезпечна зона» — скидання і видалення окремо, внизу
   const dz = document.createElement('div'); dz.className = 'sec2 danger-zone'; dz.innerHTML = `<div class="sh">Небезпечна зона</div><div class="hint2">Ці дії скидають налаштування або видаляють файли. Перед натисканням переконайся, що це справді потрібно.</div><div class="dzb"></div>`;
@@ -7564,10 +7565,9 @@ function focusMode(on) {
 // --- Д74: «Що нового» після оновлення
 (function () {
   const NEWS = [
-    ['Зміни видно одразу', 'У редакторі кожна правка — слово, час, шаблон, колір, фон — з\'являється на екрані миттю, навіть поки ролик грає. «Зберегти відео» потрібне лише, щоб записати готовий файл.'],
-    ['Більше місця для відео', 'Кадр у редакторі більший, під ним — нова панель програвання, а кнопки над текстом стоять рівними рядами.'],
-    ['Налаштування гортаються плавно', 'Раніше список перемальовувався в кожному кадрі. Перехід до розділу тепер точний.'],
-    ['Без зайвого', 'Звуки з ігор більше не потрапляють у «Пісні», а темні кадри «Німого кіно» не вважаються помилкою.'],
+    ['Фрази точно по голосу', 'Невпевнене слово більше не тягне за собою весь рядок: добре розпізнані слова лишаються на своїх місцях. На реальних піснях рядки перестали запізнюватись на пів секунди.'],
+    ['Рядок після паузи', 'Якщо перед рядком є тиша чи вдих, він чекає на вступ голосу, а не з\'являється посеред паузи.'],
+    ['Слова на «с», «ш», «ф»', 'Початок слова рахується від шипіння, а не від голосної після нього.'],
   ];
   api('/api/lyric_config').then(c => {
     const v = String(c.version || ''), seen = LS.get('avt_seen_ver');
@@ -7964,9 +7964,9 @@ function focusMode(on) {
     const dir = (SG.dir || '').split(/[\\/]/).filter(Boolean).pop() || '—';
     const chip = (ic, k, v, to) => `<button class="schip" data-to="${to}">${icon(ic)}<span><em>${k}</em><b>${esc(v)}</b></span></button>`;
     sum.innerHTML = chip('music', 'Пісні', `${dir} · ${(SG.lib || []).length}`, 'Папка з піснями') + chip('film', 'Якість', q, 'Якість відео') +
-      chip('sliders', 'Тема', isLight() ? 'Світла' : 'Темна', 'Вигляд програми') + chip('bolt', 'Версія', ver, 'Про програму');
+      chip('sliders', 'Тема', isLight() ? 'Світла' : 'Темна', 'Вигляд програми') + chip('bolt', 'Версія', ver, 'Оновлення');
     sum.querySelectorAll('[data-to]').forEach(b => b.onclick = () => { const c = [...cards.querySelectorAll(':scope > .sec2')].find(x => (x.dataset.nm || '').startsWith(b.dataset.to));
-      if (c) { c.classList.remove('closed'); c.scrollIntoView({block: 'start', behavior: 'smooth'}); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 900); } });
+      if (c) { c.classList.remove('closed'); window.goSetCard ? goSetCard(c) : c.scrollIntoView(); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 900); } });
   }
   // Д94: «Збережено ✓» біля зміненого
   cards.addEventListener('change', e => { const row = e.target.closest('.opt, .sec2 > .rowf, .pathrow, .f') || e.target.closest('.sec2'); if (!row) return;

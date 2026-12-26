@@ -6,7 +6,7 @@ from library import *
 from production import *
 from core import _save_settings
 
-MODULE_VERSION = "78"
+MODULE_VERSION = "79"
 
 
 # ============================================================ кошик ==

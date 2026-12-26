@@ -3,7 +3,7 @@
 Рушій автомонтажу (без вікна): розпізнавання пісні, фрази, стилі й анімації тексту,
 монтаж кількох відео з переходами, прев'ю-проксі та фінальний експорт через FFmpeg.
 """
-MODULE_VERSION = "78"          # має збігатися з версією app.py
+MODULE_VERSION = "79"          # має збігатися з версією app.py
 import difflib
 import hashlib
 import json
@@ -428,28 +428,63 @@ def line_onsets(words, env, hop=ENV_HOP, lead=0.0):
             continue
         prev, s, e = out[i - 1], float(w["s"]), float(w["e"])
         first = w.get("line") is None or w.get("line") != prev.get("line")
-        if not first:
+        if not first and float(w.get("p") or 1) >= 0.5:   # посеред рядка чіпаємо лише невпевнено почуте: «wri…ting» буває з паузою всередині
             continue
         exp = 0.12 + 0.055 * len(norm(w["text"]))        # скільки слово звучить зазвичай
         if s - float(prev["e"]) > 0.06 or e - s < exp + (0.12 if w.get("line") is not None else 0.35):
             continue
         a, b = max(0, int(s / hop)), min(n, int((e - 0.05) / hop))
+        # буває, що й кінець слова поставлено ще в тишу перед рядком («try … [вдих] … I guess»): тоді голос вступає
+        # аж після нього — шукаємо далі, до кінця наступного слова
+        nx = out[i + 1] if i + 1 < len(out) and not out[i + 1].get("miss") else None
+        tail = env[max(a, int((e - 0.1) / hop)): min(n, int((e + 0.05) / hop))]
+        late = bool(nx and tail and max(env[a: b + 1] or [-99]) - max(tail) > 12)
+        if late:
+            b = min(n, int((float(nx["e"]) - 0.05) / hop))
         if b - a < 12:
             continue
         lo = min(range(a, b), key=lambda k: (env[k], -k))
-        peak = max(env[lo: min(n, int((e + 0.15) / hop))])
+        peak = max(env[lo: (b if late else min(n, int((e + 0.15) / hop)))])
         before = max(env[max(0, a - 15): lo + 1])
-        if peak - env[lo] < 9 or before - env[lo] < 7:   # справжньої паузи немає — слово просто тягнеться
+        # посеред рядка вимагаємо справжньої тиші: слово, що тягнеться, теж буває тихішим усередині
+        if peak - env[lo] < (9 if first else 16) or before - env[lo] < (7 if first else 12):
             continue
         k = lo
         while k < b and env[k] < env[lo] + 0.35 * (peak - env[lo]):
             k += 1
+        if late:
+            if k >= b:
+                continue
+            e = w["e"] = round(max(e, k * hop + 0.12), 3)
+            nx["s"] = round(max(float(nx["s"]), e), 3)
+            nx["e"] = round(max(float(nx["e"]), nx["s"] + 0.08), 3)
         on = max(s, min(e - 0.08, k * hop + LINE_LEAD + lead))
         if on - s < 0.08:
             continue
         prev["e"] = round(max(float(prev["s"]) + 0.08, min(float(prev["e"]), on)), 3)
         w["s"], w["on"] = round(on, 3), round(k * hop, 3)
     return out
+
+
+_HISS = re.compile(r"^(s|sh|ch|f|h|th|ph|с|ш|щ|ч|ц|ф|х|sch|cz|sz)", re.I)
+
+
+def soft_start(text, a, env, hop, raw):
+    """Слово на «с», «ш», «ф», «х»… починається шипінням — воно тихіше за голосну, і поріг гучності його пропускав:
+    «Scratch» з'являлось на 0,15 с пізніше. Відступаємо назад до провалу перед шипінням (не далі 0,2 с)."""
+    if not _HISS.match(norm(str(text)) or str(text)):
+        return a
+    k1, k0 = int(a / hop), max(0, int((a - 0.2) / hop), int((raw - 0.05) / hop) if raw < a else 0)
+    if k1 - k0 < 5 or k1 >= len(env):
+        return a
+    lo = min(range(k0, k1 - 2), key=lambda k: env[k])
+    hiss = max(env[lo: k1 - 2])
+    if hiss - env[lo] < 6 or env[k1] - hiss > 25:            # шипіння там немає
+        return a
+    k = lo
+    while k < k1 and env[k] < env[lo] + max(4.0, 0.2 * (hiss - env[lo])):
+        k += 1
+    return min(a, k * hop)
 
 
 def refine_timings(words, env, hop=ENV_HOP):
@@ -496,22 +531,33 @@ def refine_timings(words, env, hop=ENV_HOP):
         a, b = segs[idx]
         G = groups[idx]
         if G[0].get("on") is None and G[0]["s"] - a < 0.6:
-            G[0]["s"] = a
+            G[0]["s"] = soft_start(G[0]["text"], a, env, hop, float(G[0]["s"]))
         starts = [G[0]["s"]]
         # очікувані початки: від розпізнавання, а якщо слова «злиплись» — пропорційно довжині слів
         exp = [max(starts[0], min(b - 0.05, float(w["s"]))) for w in G]
-        if any(exp[i + 1] - exp[i] < 0.05 for i in range(len(exp) - 1)):
-            lens = [max(1, len(str(w["text"]))) for w in G]
-            tot, acc = sum(lens), 0
-            exp = []
-            for L_ in lens:
-                exp.append(starts[0] + (b - starts[0]) * acc / tot)
+        # розводимо лише ті слова, що злиплись, — у межах до наступного слова. Раніше через одну таку пару наново
+        # розкладався весь рядок, і добре розпізнані слова з'їжджали на пів секунди
+        i = 0
+        while i < len(exp) - 1:
+            if exp[i + 1] - exp[i] >= 0.05:
+                i += 1
+                continue
+            j = i + 1
+            while j < len(exp) - 1 and exp[j + 1] - exp[j] < 0.05:
+                j += 1
+            right = exp[j + 1] if j + 1 < len(exp) else b
+            lens, acc = [max(1, len(str(w["text"]))) for w in G[i: j + 1]], 0
+            left = exp[i]
+            for q, L_ in enumerate(lens):
+                exp[i + q] = left + max(0.0, right - left) * acc / sum(lens)
                 acc += L_
+            i = j + 1
         dips = [d for d in dips_all if a + 0.08 < d < b - 0.08]
         used = set()
         for i in range(1, len(G)):
             target = exp[i]
-            tol = 0.1 if any(w.get("on") is not None for w in G[max(0, i - 3): i + 1]) else 0.3   # одразу після точної опори далеких провалів не беремо
+            # впевнено розпізнане слово стоїть майже точно — далеких провалів не беремо; невпевнене шукаємо ширше
+            tol = 0.1 if any(w.get("on") is not None for w in G[max(0, i - 3): i + 1]) else 0.14 if float(G[i].get("p") or 0) >= 0.6 else 0.3
             cand = [d for d in dips if d not in used and d > starts[-1] + 0.08 and abs(d - target) <= tol]
             t = min(cand, key=lambda d: abs(d - target)) if cand else max(target, starts[-1] + 0.08)
             used.add(t)
