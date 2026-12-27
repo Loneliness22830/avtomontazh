@@ -3,7 +3,7 @@
 Окремий процес розпізнавання. Тримає моделі в пам'яті між роликами,
 отримує команди (JSON-рядки) через stdin і повідомляє прогрес через stdout.
 """
-MODULE_VERSION = "102"          # має збігатися з версією app.py
+MODULE_VERSION = "103"          # має збігатися з версією app.py
 import json
 import os
 import re
@@ -250,8 +250,11 @@ def cmd_recognize(cid, a):
     prof = PROFILES.get(a.get("quality", "fast"), PROFILES["fast"])
     song, start, duration = a["song"], float(a["start"]), float(a["duration"])
     st = Path(song).stat()
+    # мова видна з тексту шматка: модель не вгадує її сама, а загальна настройка не повинна псувати пісню іншою мовою
+    inside = E.lyrics_inside(a.get("lyrics", ""), start, duration)
+    a = {**a, "language": E.pick_language(a.get("language", ""), inside)}
     key = hashlib.md5(json.dumps([str(song), st.st_size, st.st_mtime, round(start, 2), round(duration, 2),
-                                  prof, a.get("language", ""), "voc8"]).encode()).hexdigest()
+                                  prof, a["language"], "voc9"]).encode()).hexdigest()
     E.CACHE_DIR.mkdir(parents=True, exist_ok=True)
     cache = E.CACHE_DIR / f"{key}.words.json"
     # відділений голос кешується окремо від моделі розпізнавання: зміна якості чи мови — без повторного відділення
@@ -305,8 +308,6 @@ def cmd_recognize(cid, a):
         env = []
     emit(id=cid, type="stage", stage="recognize", message="Розпізнаю слова…")
     hint = E.lyrics_hint(a.get("lyrics", ""), start, duration)
-    inside = E.lyrics_inside(a.get("lyrics", ""), start, duration)     # мову видно з тексту: модель не вгадує її сама
-    a = {**a, "language": a.get("language") or E.lyrics_language(inside)}
     kw = dict(language=a["language"] or None, word_timestamps=True,
               beam_size=prof["beam"], best_of=1, temperature=[0.0, 0.2, 0.4],
               condition_on_previous_text=False, initial_prompt=hint or None,

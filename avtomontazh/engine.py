@@ -3,7 +3,7 @@
 Рушій автомонтажу (без вікна): розпізнавання пісні, фрази, стилі й анімації тексту,
 монтаж кількох відео з переходами, прев'ю-проксі та фінальний експорт через FFmpeg.
 """
-MODULE_VERSION = "102"          # має збігатися з версією app.py
+MODULE_VERSION = "103"          # має збігатися з версією app.py
 import difflib
 import hashlib
 import json
@@ -448,6 +448,22 @@ def lyrics_language(text):
         return ""
     uk, ru = len(re.findall(r"[іїєґ]", t)), len(re.findall(r"[ыэъё]", t))
     return "uk" if uk >= 3 and uk > 4 * ru else "ru" if ru >= 3 and ru > 4 * uk else ""
+
+
+CYR_LANGS = {"uk", "ru", "be", "bg", "sr", "mk", "kk"}
+
+
+def pick_language(chosen, inside):
+    """Мова розпізнавання. Вибір у налаштуваннях діє на всі пісні, тому рядки шматка головніші: якщо літери тексту
+    йому суперечать, береться мова тексту, а коли її не видно напевно — модель визначає сама (порожній рядок)."""
+    t = (inside or "").lower()
+    cyr, lat = len(re.findall(r"[а-яіїєґё]", t)), len(re.findall(r"[a-z]", t))
+    own = lyrics_language(inside)
+    if not chosen or cyr + lat < 25:
+        return chosen or own
+    if chosen in CYR_LANGS:
+        return "" if lat > 0.2 * (cyr + lat) else chosen
+    return own if cyr > 0.2 * (cyr + lat) else chosen
 
 
 def lyrics_hint(text, start, duration):

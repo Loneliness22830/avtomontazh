@@ -2382,6 +2382,10 @@ html.asleep *,html.asleep *::before,html.asleep *::after{animation:none!importan
 [data-skin=surreal] .tip3{box-shadow:0 0 18px -6px rgba(240,166,142,.7),0 10px 26px rgba(0,0,0,.5)}
 [data-skin=surreal] .empty2 svg,[data-skin=surreal] .empty2 svg *{stroke:#eeb39d!important}[data-skin=surreal] .empty2 svg{filter:drop-shadow(0 0 12px rgba(240,166,142,.6))}
 [data-skin=surreal] .empty2::before{filter:grayscale(1) sepia(.75) hue-rotate(-28deg) saturate(2) brightness(1.35)}
+/* попередження про слова й фрази — кожне своїм рядком на всю ширину, а не вузьким стовпчиком */
+#edTools .missinfo{grid-column:1/-1;min-width:0;margin-left:0;line-height:1.35}
+#edTools .missinfo:empty{display:none}
+#edTools .missinfo .btn{flex:none;margin-left:auto}
 
 </style>
 </head>
@@ -5261,7 +5265,7 @@ function missUi() {
   const n = S.phrases.reduce((a, p) => a + p.words.filter(w => w.miss).length, 0);
   let el = $('#missInfo');
   if (!el) { $('#edTools').insertAdjacentHTML('beforeend', '<span class="missinfo" id="missInfo"></span>'); el = $('#missInfo'); }
-  el.innerHTML = n ? `<b>${n}</b> ${n === 1 ? 'слово' : n < 5 ? 'слова' : 'слів'} тексту не почуто в співі — поставлено приблизно <button class="btn mini">Показати →</button>` : '';
+  el.innerHTML = n ? `<span><b>${n}</b> ${n === 1 ? 'слово' : n < 5 ? 'слова' : 'слів'} не почуто в співі, час приблизний</span> <button class="btn mini">Показати →</button>` : '';
   if (n) el.querySelector('button').onclick = () => {
     const from = S.selPh; let hit = null;
     for (let k = 1; k <= S.phrases.length && !hit; k++) { const i = (from + k) % S.phrases.length, j = S.phrases[i].words.findIndex(w => w.miss); if (j >= 0) hit = [i, j]; }
@@ -5767,7 +5771,7 @@ renderPhrases = function () { _renderPhrases10();
   $$('#phList .phc').forEach(c => { const hit = list.find(x => x.i === +c.dataset.i); c.classList.toggle('susp', !!hit); if (hit) c.title = 'Можливо, зсунуто: ' + hit.why; else c.removeAttribute('title'); });
   let el = $('#suspInfo');
   if (!el) { $('#edTools').insertAdjacentHTML('beforeend', '<span class="missinfo susp2" id="suspInfo"></span>'); el = $('#suspInfo'); }
-  el.innerHTML = list.length ? `<b>${list.length}</b> ${list.length === 1 ? 'фраза, можливо, зсунута' : 'фраз, можливо, зсунуті'} <button class="btn mini">Показати →</button>` : '';
+  el.innerHTML = list.length ? `<span><b>${list.length}</b> ${list.length === 1 ? 'фраза, можливо, зсунута' : 'фраз, можливо, зсунуті'}</span> <button class="btn mini">Показати →</button>` : '';
   if (list.length) el.querySelector('button').onclick = () => { const nx = list.find(x => x.i > S.selPh) || list[0];
     selectPhrase(nx.i, 0); seekTo(S.phrases[nx.i], S.phrases[nx.i].start + 0.05); toast('Можливо, зсунуто: ' + nx.why, 4000); };
 };
@@ -7720,8 +7724,8 @@ function focusMode(on) {
 // --- Д74: «Що нового» після оновлення
 (function () {
   const NEWS = [
-    ['Мова пісні — з тексту', 'Програма бачить мову за літерами тексту, тому не плутає українську з англійською.'],
-    ['Чистий початок', 'У перший кадр більше не потрапляє хвіст попереднього рядка.'],
+    ['Текст головніший за настройку мови', 'Якщо вибрана одна мова, а текст пісні іншою, програма слухає мовою тексту. Українські пісні більше не «чує» англійською.'],
+    ['Рівні попередження', 'У редакторі підказки про пропущені слова й фрази стоять рядками, а не вузькими стовпчиками.'],
   ];
   api('/api/lyric_config').then(c => {
     const v = String(c.version || ''), seen = LS.get('avt_seen_ver');
