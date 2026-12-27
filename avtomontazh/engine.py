@@ -3,7 +3,7 @@
 Рушій автомонтажу (без вікна): розпізнавання пісні, фрази, стилі й анімації тексту,
 монтаж кількох відео з переходами, прев'ю-проксі та фінальний експорт через FFmpeg.
 """
-MODULE_VERSION = "97"          # має збігатися з версією app.py
+MODULE_VERSION = "98"          # має збігатися з версією app.py
 import difflib
 import hashlib
 import json
@@ -450,7 +450,33 @@ def heard_badly(words, env, duration):
     return len(good) >= 12 and top > 0.6 * len(good)
 
 
-def align_lyrics(recognized, lyrics, log=print):
+def _anchor_pairs(a, b):
+    """Пари (i, j) однакових або схожих слів у двох списках, по порядку. Так слово знаходиться навіть усередині
+    великого шматка, який розпізнавання переплутало чи пропустило."""
+    n, m = len(a), len(b)
+    if not n or not m or n * m > 250000:
+        return []
+    S = [[0.0] * (m + 1) for _ in range(n + 1)]
+    for i in range(n - 1, -1, -1):
+        for j in range(m - 1, -1, -1):
+            sim = _alike(a[i], b[j])
+            S[i][j] = max(S[i + 1][j], S[i][j + 1], S[i + 1][j + 1] + sim * (1 + 0.05 * len(b[j])) if sim else 0.0)
+    out, i, j = [], 0, 0
+    while i < n and j < m:
+        sim = _alike(a[i], b[j])
+        if sim and abs(S[i][j] - (S[i + 1][j + 1] + sim * (1 + 0.05 * len(b[j])))) < 1e-9:
+            out.append((i, j, sim))
+            i, j = i + 1, j + 1
+        elif S[i + 1][j] >= S[i][j + 1]:
+            i += 1
+        else:
+            j += 1
+    return out
+
+
+def align_lyrics(recognized, lyrics, log=print, rel=None, total=None):
+    """Час кожного слова тексту. rel — {рядок: час початку в шматку} з бази текстів (LRC), якщо він відомий:
+    на нього стають рядки, початку яких розпізнавання не почуло."""
     a = [norm(w["text"]) for w in recognized]
     b = [norm(w["text"]) for w in lyrics]
     sm = difflib.SequenceMatcher(None, a, b, autojunk=False)
@@ -458,69 +484,125 @@ def align_lyrics(recognized, lyrics, log=print):
     conf = [0.3] * len(lyrics)                  # слово тексту, яке не знайшлось у співі, — під питанням
     miss = [True] * len(lyrics)
     matched = 0
+
+    def take(i, j, sim=1.0):
+        times[j] = (recognized[i]["s"], recognized[i]["e"])
+        p_ = float(recognized[i].get("p", 1.0))
+        conf[j] = p_ if sim == 1 else min(0.6, p_)       # схоже слово: час справжній, літери почуто з помилкою
+        miss[j] = False
     for op, i1, i2, j1, j2 in sm.get_opcodes():
         if op == "equal":
             for k in range(i2 - i1):
-                times[j1 + k] = (recognized[i1 + k]["s"], recognized[i1 + k]["e"])
-                conf[j1 + k] = recognized[i1 + k].get("p", 1.0)
-                miss[j1 + k] = False
+                take(i1 + k, j1 + k)
             matched += i2 - i1
         elif op == "replace":
-            if i2 - i1 == j2 - j1 and all(_alike(a[i1 + k], b[j1 + k]) for k in range(i2 - i1)):
-                for k in range(i2 - i1):                  # ті самі слова, почуті з помилкою в літерах: час справжній
-                    times[j1 + k] = (recognized[i1 + k]["s"], recognized[i1 + k]["e"])
-                    conf[j1 + k] = min(0.6, recognized[i1 + k].get("p", 1.0))
-                    miss[j1 + k] = False
-                matched += i2 - i1
-                continue
-            s, e = recognized[i1]["s"], recognized[i2 - 1]["e"]
-            if difflib.SequenceMatcher(None, "".join(a[i1:i2]), "".join(b[j1:j2]), autojunk=False).ratio() >= 0.75:
-                miss[j1] = False                          # «хворіли» замість «хворі ми»: принаймні початок почуто там
-                conf[j1] = 0.55
-            weights = [max(len(x), 1) for x in b[j1:j2]]
-            total, t = sum(weights), s
-            for k, wgt in enumerate(weights):
-                d = (e - s) * wgt / total
-                times[j1 + k] = (t, t + d)
-                t += d
+            pairs = _anchor_pairs(a[i1:i2], b[j1:j2])
+            for i, j, sim in pairs:
+                take(i1 + i, j1 + j, sim)
+            matched += len(pairs)
+            # між знайденими словами: якщо слів приблизно порівну, почуте — це вони ж, лише перекручені
+            cuts = [(-1, -1)] + [(i, j) for i, j, _ in pairs] + [(i2 - i1, j2 - j1)]
+            for (ia, ja), (ib, jb) in zip(cuts, cuts[1:]):
+                ni, nj = ib - ia - 1, jb - ja - 1
+                if not ni or not nj or nj > 2.5 * ni + 1:
+                    continue
+                s, e = recognized[i1 + ia + 1]["s"], recognized[i1 + ib - 1]["e"]
+                if difflib.SequenceMatcher(None, "".join(a[i1 + ia + 1:i1 + ib]), "".join(b[j1 + ja + 1:j1 + jb]), autojunk=False).ratio() >= 0.75:
+                    miss[j1 + ja + 1] = False              # «хворіли» замість «хворі ми»: принаймні початок почуто там
+                    conf[j1 + ja + 1] = 0.55
+                weights = [max(len(x), 1) for x in b[j1 + ja + 1:j1 + jb]]
+                t = s
+                for k, wgt in enumerate(weights):
+                    d = (e - s) * wgt / sum(weights)
+                    times[j1 + ja + 1 + k] = (t, t + d)
+                    t += d
     ratio = matched / max(len(lyrics), 1)
-    known = [i for i, t in enumerate(times) if t]
-    if not known or ratio < 0.25:
+    if not any(times) or ratio < 0.25:
         log(f"Текст пісні погано збігається зі співом ({ratio:.0%}) — беру розпізнаний текст.")
         return recognized
     log(f"Збіг тексту пісні зі співом: {ratio:.0%}")
+    heads = {}
+    for j, w in enumerate(lyrics):
+        heads.setdefault(w["line"], j)
+    N = len(lyrics)
+    base = {}
+    if rel:                                               # час рядків із бази, з поправкою на спільний зсув
+        ds = sorted(rel[li] - times[j][0] for li, j in heads.items() if li in rel and times[j] and not miss[j])
+        ds = [d for d in ds if abs(d) < 3]
+        shift = ds[len(ds) // 2] if len(ds) >= 2 else 0.0
+        spread = sorted(abs(d - shift) for d in ds)[len(ds) // 2] if len(ds) >= 2 else 0.3
+        if spread < 0.6 and abs(shift) < 2:
+            base = {li: rel[li] - shift for li in heads if li in rel and (total is None or -0.2 <= rel[li] - shift < total - 0.6)}
+    for li, t in sorted(base.items(), key=lambda x: x[1]):
+        j = heads[li]
+        if times[j] and not miss[j]:
+            continue
+        before = next((times[k][0] for k in range(j - 1, -1, -1) if times[k] and not miss[k]), -1.0)
+        after = next((times[k][0] for k in range(j + 1, N) if times[k] and not miss[k]), 1e9)
+        if before < t < after:
+            times[j] = (max(0.0, t), max(0.0, t) + 0.12)
+            for k in range(j - 1, -1, -1):                # приблизно розставлені слова попереднього рядка сюди не залазять
+                if times[k] and miss[k] and times[k][0] >= t:
+                    times[k] = None
+                elif times[k]:
+                    break
+    # темп співу в цій пісні: с на літеру (плюс дві умовні на паузу між словами)
+    pace = sorted((times[j + 1][0] - times[j][0]) / (len(b[j]) + 2) for j in range(N - 1)
+                  if times[j] and times[j + 1] and not miss[j] and not miss[j + 1] and lyrics[j]["line"] == lyrics[j + 1]["line"])
+    pace = max(0.03, min(0.12, pace[len(pace) // 2])) if len(pace) >= 4 else 0.06
+    need = lambda j: pace * (len(b[j]) + 2)
+    known = [j for j in range(N) if times[j]]
     first, last = known[0], known[-1]
     # початок першого й кінець останнього рядка, яких розпізнавання не розчуло: слова мають бути на екрані
     k = first
-    while k > 0 and lyrics[k - 1]["line"] == lyrics[first]["line"] and first - k < 8:
+    while k > 0 and lyrics[k - 1]["line"] == lyrics[first]["line"] and first - k < 10:
         k -= 1
     room = times[first][0]
-    if k < first and room > 0.12 * (first - k):
-        d = min(0.34, room / (first - k))
-        for i in range(first - 1, k - 1, -1):
-            times[i] = (times[i + 1][0] - d, times[i + 1][0])
+    if k < first and room > 0.1 * (first - k):
+        q = min(1.0, room / sum(need(j) for j in range(k, first)))
+        for j in range(first - 1, k - 1, -1):
+            times[j] = (max(0.0, times[j + 1][0] - q * need(j)), times[j + 1][0])
         first = k
-    k, d = last, 0.3
-    while k + 1 < len(lyrics) and lyrics[k + 1]["line"] == lyrics[last]["line"] and k - last < 8:
-        times[k + 1] = (times[k][1], times[k][1] + d)
-        k += 1
-    last = k
+    while last + 1 < N and lyrics[last + 1]["line"] == lyrics[last]["line"]:
+        t0 = max(times[last][1], times[last][0] + need(last)) if miss[last] else times[last][1]
+        if total is not None and t0 > total - 0.15:
+            break
+        times[last + 1] = (t0, t0 + need(last + 1))
+        last += 1
     out = []
     for i in range(first, last + 1):
         if times[i] is None:
             j = i
             while times[j] is None:
                 j += 1
-            prev_s, prev_e = times[i - 1]
-            next_s = times[j][0]
-            n = j - i
-            if next_s - prev_e >= 0.15 * n:
-                t0, slots, first_k = prev_e, n, i
+            prev_s, prev_e, next_s = times[i - 1][0], times[i - 1][1], times[j][0]
+            nat = sum(need(k) for k in range(i, j))
+            h0 = prev_s + need(i - 1) if miss[i - 1] else min(prev_e, prev_s + 2.5 * need(i - 1))
+            gap = next_s - h0
+            if gap > 1.5 * nat:                           # місця забагато: слова йдуть звичайним темпом, а не розтягуються на програш
+                head = [k for k in range(i, j) if lyrics[k]["line"] == lyrics[i - 1]["line"]]
+                tail = [k for k in range(i, j) if k not in head]
+                if head and tail or not tail:
+                    if not tail and j < N and lyrics[j]["line"] == lyrics[i - 1]["line"]:
+                        q = gap / nat                      # усе в одному рядку між двома почутими словами — рівномірно
+                    else:
+                        q = min(1.5, gap / nat)
+                    t = h0
+                    for k in head:
+                        times[k] = (t, t + q * need(k))
+                        t += q * need(k)
+                t = next_s
+                for k in reversed(tail):
+                    times[k] = (t - 1.15 * need(k), t)
+                    t -= 1.15 * need(k)
             else:
-                t0, slots, first_k = prev_s, n + 1, i - 1
-            step = max(next_s - t0, 0.05 * slots) / slots
-            for k in range(first_k, j):
-                times[k] = (t0 + step * (k - first_k), t0 + step * (k - first_k + 1))
+                t = h0 if gap >= 0.6 * nat else prev_s + (next_s - prev_s) * need(i - 1) / (need(i - 1) + nat)
+                q = max(0.05 * (j - i), next_s - t) / nat
+                if t != h0:
+                    times[i - 1] = (prev_s, t)
+                for k in range(i, j):
+                    times[k] = (t, t + q * need(k))
+                    t += q * need(k)
         s, e = times[i]
         out.append({"text": lyrics[i]["text"], "s": s, "e": e, "line": lyrics[i]["line"], "p": conf[i],
                     **({"brk": True} if lyrics[i].get("brk") else {}),
@@ -1017,7 +1099,8 @@ def words_to_phrases(words, total, max_words=3, max_chars=24, lyrics="", env=Non
     ml = 30.0 if env else 1.2
     words = clean_words(words, ml)
     if lyrics.strip() and words:
-        words = clean_words(align_lyrics(words, parse_lyrics(lyrics)), ml)
+        rel = {li: t - float(song_start) for li, t in lrc_times(lyrics).items()} if song_start is not None else {}
+        words = clean_words(align_lyrics(words, parse_lyrics(lyrics), rel=rel if len(rel) >= 3 else None, total=float(total)), ml)
         if song_start is not None:
             seen = refine_timings(line_onsets(words, env, lead=lead), env or []) if refine else words
             words = lrc_repair(words, lyrics, float(song_start), float(total), seen)
@@ -1506,7 +1589,7 @@ def line_range(text, a, b, total, chorus=False):
     i1 = i0
     while stop is not None and i1 < stop and end[i1 + 1] - L[i0][0] <= want * 1.35:      # приспів — цілий, якщо влазить
         i1 += 1
-    gap = lambda i: L[i + 1][0] - end[i] > 5              # далі довгий програш: у короткому ролику це порожній екран
+    gap = lambda i: L[i + 1][0] - end[i] > 3.5              # далі довгий програш: у короткому ролику це порожній екран
     while i1 + 1 < n and not gap(i1) and end[i1] - L[i0][0] < want * 0.8 and end[i1 + 1] - L[i0][0] <= want * 1.3:
         i1 += 1
     if i1 + 1 < n and not gap(i1) and i1 != stop and abs(end[i1 + 1] - L[i0][0] - want) < abs(end[i1] - L[i0][0] - want) and end[i1 + 1] - L[i0][0] <= want * 1.3:
