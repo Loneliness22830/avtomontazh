@@ -2276,6 +2276,7 @@ input[type=date],input[type=time]{border:0;border-radius:var(--pill);background:
 .exf video{width:100%;height:100%;object-fit:cover;display:block}.exf .spin{position:absolute;left:50%;top:50%;margin:-9px 0 0 -9px;display:none}
 .exv.wait .spin{display:block}.exv.wait video{opacity:.25}.exv span{display:block;text-align:center;margin-top:6px;font-size:12.5px;color:var(--tx2)}.exv span b{color:var(--tx)}
 .exn{margin-top:10px;font-size:12.5px;line-height:1.45;color:var(--tx2)}.exbt{display:flex;justify-content:center;margin-top:12px}.exbt .b2{min-width:150px;justify-content:center;text-align:center}
+.exc.fitex .exf{background:transparent}.exc.fitex .exf video{object-fit:contain}.fmtrow{border-bottom:0!important;min-height:30px!important;margin-top:6px}
 
 
 /* ================================================================ v80 СТИЛЬ «СЮРРЕАЛІЗМ»
@@ -4283,6 +4284,10 @@ function themeButtons(box, cur, onPick) {
   i1.onchange = i2.onchange = () => onPick('custom', {custom_dark: i1.value, custom_light: i2.value});
   box.appendChild(b);
 }
+// людські назви вбудованих шрифтів
+const FONT_NAMES = {'Avt Tall': 'Вузький важкий', 'Avt Cond': 'Вузький жирний', 'Avt Cond Medium': 'Вузький звичайний', 'Avt Narrow': 'Тонкий вузький', 'Avt Round': 'Округлий',
+  'Avt Geo': 'Геометричний', 'Avt Swiss': 'Строгий', 'Avt Swiss Black': 'Строгий жирний', 'Avt Lyric Serif': 'Із засічками', 'Avt Accent': 'Курсив', 'Avt Script': 'Рукописний'};
+const fontName = f => FONT_NAMES[f] || f;
 function lookOptions(box, look, onChange, withReset) {
   box.innerHTML = '';
   const rs = (k) => withReset && JSON.stringify(look[k]) !== JSON.stringify(SG.factory[k]) ? `<span class="mod" title="Змінено"></span><button class="rst" data-k="${k}" title="Повернути стандартне">↺</button>` : '';
@@ -4319,7 +4324,7 @@ function lookOptions(box, look, onChange, withReset) {
   for (const [k, label] of [['font_big', 'Шрифт великого тексту'], ['font_small', 'Шрифт дрібного тексту']]) {
     const r = row(`<span>${label}</span>${rs(k)}<span class="sp"></span><select class="fsel"></select>`);
     const sel = r.querySelector('select'); sel.add(new Option('Як у шаблоні', ''));
-    (SG.fonts || []).forEach(f => sel.add(new Option(f, f))); sel.value = look[k] || '';
+    (SG.fonts || []).forEach(f => sel.add(new Option(fontName(f), f))); sel.value = look[k] || '';
     sel.onchange = () => onChange(k, sel.value);
   }
   box.querySelectorAll('.rst').forEach(b => b.onclick = () => onChange(b.dataset.k, SG.factory[b.dataset.k]));
@@ -7682,9 +7687,9 @@ function focusMode(on) {
 // --- Д74: «Що нового» після оновлення
 (function () {
   const NEWS = [
-    ['«До» і «Після» біля кожного налаштування', 'Натисни на око біля налаштування: два кадри з твоєї пісні покажуть, що зміниться. Там же можна одразу ввімкнути.'],
-    ['Перехід фото «З поштовхом» працює', 'Раніше з ним відео могло не створитись. Виправлено.'],
-    ['Рамка видна від першої секунди', 'У «Зірці» вона з\'являлась із запізненням, а на світлому фоні губилась. Тепер на світлому вона темна.'],
+    ['Рух слів працює в усіх шаблонах', '«Як з\'являються слова» раніше діяло лише в кількох шаблонах. Тепер проявлення, підскок, виїзд і розмиття є майже всюди.'],
+    ['Приклад для формату кадру', 'Око біля форматів покаже, як та сама пісня виглядає для TikTok, Instagram чи YouTube.'],
+    ['Зрозумілі назви шрифтів', 'Замість «Avt Cond» — «Вузький жирний», «Рукописний», «Геометричний» тощо.'],
   ];
   api('/api/lyric_config').then(c => {
     const v = String(c.version || ''), seen = LS.get('avt_seen_ver');
@@ -9996,7 +10001,7 @@ const EX = (function () {
   let P = null, tok = 0;
   function close() { if (!P) return; tok++; P.el.remove(); P.btn.classList.remove('on'); P = null; }
   async function clip(val, probe) {
-    const {d, r} = P, ed = inEd(r), L = LK(r), b = {key: d[0], off: d[1], val, probe, look: L, format: ed ? S.cur && S.cur.format || S.format : L.format || 'vertical', style: ed ? S.style : S.wm};
+    const {d, r} = P, ed = inEd(r), L = LK(r), b = {key: d[0], off: d[1], val, probe, look: L, format: L.format || 'vertical', style: ed ? S.style : S.wm};
     if (ed) { b.pid = S.cur.pid; b.phrases = cleanPhrases(); } else { b.song = SG.sel; b.range = SG.range; b.lyrics = $('#dLyrics') ? $('#dLyrics').value : ''; }
     return api('/api/setting_example', b);
   }
@@ -10017,7 +10022,7 @@ const EX = (function () {
   // поставити цей варіант просто з вікна — тим самим перемикачем, що й у рядку
   const ctl = r => r.querySelector('input[type=checkbox],select,input[type=range]');
   function same(o) { const c = ctl(P.r), k = P.d[0]; if (!c) return null; const cur = LK(P.r)[k]; return c.type === 'range' ? Math.abs((+cur || 0) - o[0]) < .001 : c.type === 'checkbox' ? c.checked === o[0] : c.value === String(o[0]); }
-  function btnUi() { const b = P.el.querySelector('[data-set]'), o = P.opts[P.i], s = /^(bg_media|logo_img|logo_text)$/.test(P.d[0]) ? null : same(o);
+  function btnUi() { const b = P.el.querySelector('[data-set]'), o = P.opts[P.i], s = /^(bg_media|logo_img|logo_text|format)$/.test(P.d[0]) ? null : same(o);
     b.classList.toggle('hidden', s === null); if (s === null) return; b.textContent = s ? (ctl(P.r).type === 'checkbox' ? 'Вимкнути' : 'Повернути як було') : (ctl(P.r).type === 'checkbox' ? 'Увімкнути' : 'Поставити'); b.classList.toggle('accent', !s); }
   function setIt() { const o = P.opts[P.i], c = ctl(P.r), s = same(o), k = P.d[0], v = s ? (SG.factory && k in SG.factory && c.type !== 'checkbox' ? SG.factory[k] : P.d[1]) : o[0], ln = label(P.r), ed = inEd(P.r);
     if (c.type === 'checkbox') c.checked = v; else if (c.type === 'range') c.value = k === 'max_words' || k === 'logo_speed' ? v : Math.round(v * 100); else c.value = v;
@@ -10036,7 +10041,7 @@ const EX = (function () {
       <div class="exg"><div class="exv wait" data-n="a"><div class="exf"><video muted loop playsinline></video><i class="spin"></i></div><span>До</span></div><div class="exv wait" data-n="b"><div class="exf"><video muted loop playsinline></video><i class="spin"></i></div><span>Після · <b></b></span></div></div>
       <div class="exn hidden"></div><div class="exbt"><button class="b2" data-set></button></div>`;
     document.body.appendChild(el); P = {el, r, d, opts, btn, i: 0}; btn.classList.add('on');
-    const fm = inEd(r) ? S.cur && S.cur.format : (SG.look || {}).format, ar = {classic: '4/3', wide: '16/9', square: '1/1', portrait: '4/5'}[fm] || '9/16'; el.style.setProperty('--ar', ar); el.classList.toggle('wideex', /4\/3|16\/9|1\/1/.test(ar));
+    const V = $('#video'), k = d[0] === 'format' ? 1 : inEd(r) ? (V.videoWidth / V.videoHeight || 9 / 16) : {classic: 4 / 3, wide: 16 / 9, square: 1, portrait: 4 / 5}[(SG.look || {}).format] || 9 / 16; el.style.setProperty('--ar', k.toFixed(4)); el.classList.toggle('wideex', k >= 1); el.classList.toggle('fitex', d[0] === 'format');
     el.querySelector('[data-x]').onclick = close; el.querySelector('[data-set]').onclick = setIt;
     el.querySelectorAll('.exch button').forEach((x, i) => x.onclick = () => pick(i));
     const c = ctl(r), cur = c && c.tagName === 'SELECT' ? opts.findIndex(o => String(o[0]) === c.value) : -1;
@@ -10051,6 +10056,11 @@ const EX = (function () {
     b.onclick = e => { e.stopPropagation(); open(r, b); }; const s = r.querySelector('span'); s.insertAdjacentElement('afterend', b); } }
   const _lo = lookOptions; lookOptions = function (box, ...a) { _lo(box, ...a); deco(box); };
   $$('#lkOpts,#eOpts').forEach(deco);
+  // --- формат кадру: око поруч із кнопками форматів
+  const FM = [['vertical', 'TikTok 9:16'], ['portrait', 'Instagram 4:5'], ['square', 'Квадрат 1:1'], ['classic', '4:3'], ['wide', 'YouTube 16:9']];
+  const fb = $('#lkFormat'); if (fb) { const w = document.createElement('div'); w.className = 'opt fmtrow'; fb.insertAdjacentElement('beforebegin', w); w.innerHTML = '<span>Формат кадру</span>';
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'exb'; b.title = 'Подивитись: до і після'; b.innerHTML = EYE; w.appendChild(b);
+    b.onclick = e => { e.stopPropagation(); const cur = (SG.look || {}).format || 'vertical'; D['Формат кадру'] = ['format', cur, FM.filter(x => x[0] !== cur), 'Під яку мережу зроблено кадр: та сама пісня, інші пропорції.']; open(w, b); }; }
   return {close, open, deco, D, find};
 })();
 if ($('#lkOpts') && SG.look) renderLook();

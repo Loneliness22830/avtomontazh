@@ -9,7 +9,7 @@
   • маленька глянцева зірка-логотип, що обертається, внизу по центру.
 Усе рендериться одним проходом FFmpeg + libass (без покадрового Python).
 """
-MODULE_VERSION = "87"          # має збігатися з версією app.py
+MODULE_VERSION = "88"          # має збігатися з версією app.py
 import math
 import os
 import random
@@ -2279,6 +2279,9 @@ def write_lyric_ass(phrases, total, W, H, st, path, wm=None, seed=7, native=Fals
                         line = "".join(parts_) if line[hb:].startswith("{") else line
             out_g.append(line)
         L[:] = out_g
+    if tpl != "star" and st.get("anim") in ("fade", "pop", "slide", "blur") and not (
+            T.get("typewriter") or T.get("hand") or T.get("mix") in ("letters_phrases", "softlight_phrases", "laptop_phrases", "trail_phrases")):
+        word_entrance(L, st["anim"], phrases, H)
     beats = st.get("_beats") or []
     if st.get("beat_text") and beats:
         # Н73: текст «дихає» на сильних долях — легке збільшення і назад
@@ -2322,6 +2325,55 @@ def write_lyric_ass(phrases, total, W, H, st, path, wm=None, seed=7, native=Fals
 
 def _hex(c):
     return "0x" + c.lstrip("#")
+
+
+def word_entrance(L, kind, phrases, H):
+    """«Як з'являються слова» для шаблонів, що не мають власного руху: рухається лише нове слово.
+    Рядок, який росте («you» → «you didn't»), розпізнаємо за попередньою подією: її текст — початок нового."""
+    import re as _re
+    onset = {int(round(max(float(w["_t"]), 0) * 100)) for p in phrases for w in p["words"]}
+    plain = lambda x: _re.sub(r"\{[^}]*\}", "", x)
+    ends, new = {}, []
+    for i, line in enumerate(L):
+        if not line.startswith(("Dialogue: 5,", "Dialogue: 6,")) or "\\p1" in line:
+            new.append(line)
+            continue
+        f = line.split(",", 9)
+        a, b = _event_span(line)
+        ka, kb, body = int(round(a * 100)), int(round(b * 100)), f[9]
+        txt = plain(body)
+        prev = ends.get((f[0], ka), [])
+        base = max((p for p in prev if txt.startswith(p)), key=len, default="")
+        ends.setdefault((f[0], kb), []).append(txt)
+        head = body[:body.find("}") + 1] if body.startswith("{") else ""
+        if ka not in onset or txt == base or not head or "\\fad(" in head or "\\blur" in head or b - a < 0.08:
+            new.append(line)
+            continue
+        sx = _re.search(r"\\fscx([\d.]+)", head)
+        sx = float(sx.group(1)) if sx else 100.0
+        if not base:                                       # увесь текст події новий
+            tag = {"fade": "\\fad(170,0)", "blur": "\\blur12\\t(0,190,\\blur0)",
+                   "pop": f"\\fscx{sx * .72:.1f}\\fscy72\\t(0,95,\\fscx{sx * 1.06:.1f}\\fscy106)\\t(95,170,\\fscx{sx:.1f}\\fscy100)", "slide": "\\fad(110,0)"}[kind]
+            if kind == "slide":
+                m = _re.search(r"\\pos\(([-\d.]+),([-\d.]+)\)", head)
+                if m:
+                    x, y = float(m.group(1)), float(m.group(2))
+                    head = head.replace(m.group(0), f"\\move({x:.0f},{y + H * .035:.0f},{x:.0f},{y:.0f},0,170)")
+            f[9] = head[:-1] + tag + "}" + body[len(body[:body.find("}") + 1]):]
+        else:                                              # нове — лише хвіст рядка
+            tag = {"fade": "\\alpha&HFF&\\t(0,170,\\alpha&H00&)", "blur": "\\blur10\\t(0,190,\\blur0)",
+                   "pop": "\\fscy55\\t(0,95,\\fscy112)\\t(95,170,\\fscy100)", "slide": "\\alpha&HFF&\\fscy40\\t(0,170,\\alpha&H00&\\fscy100)"}[kind]
+            n, j = len(base), 0
+            while j < len(body):                           # місце, де в розмітці починається новий текст
+                if body[j] == "{":
+                    j = body.find("}", j) + 1
+                    continue
+                if n == 0:
+                    break
+                n, j = n - 1, j + 1
+            f[9] = body[:j] + "{" + tag + "}" + body[j:]
+        new.append(",".join(f))
+    L[:] = new
 
 
 def cs_ms(t):

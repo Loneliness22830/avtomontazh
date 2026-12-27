@@ -7,7 +7,7 @@ from library import _draw_sha
 from production import *
 from core import _save_settings
 
-MODULE_VERSION = "87"
+MODULE_VERSION = "88"
 
 
 # ============================================================ кошик ==
@@ -440,7 +440,7 @@ def setting_example(req):
     """Короткий ролик без звуку: як виглядає кадр із певним значенням одного налаштування.
     Якщо в поточному шаблоні воно нічого не міняє — показує шаблон, де міняє, і каже про це."""
     key, off, val = str(req.get("key") or ""), req.get("off"), req.get("val")
-    if key not in LY.LYRIC_DEFAULTS:
+    if key != "format" and key not in LY.LYRIC_DEFAULTS:
         raise ValueError("Немає прикладу для цього налаштування")
     need = _EX_NEED.get(key, "")
     dur = 5.0 if need in ("intro", "end", "gap", "photos") else 4.0
@@ -451,6 +451,7 @@ def setting_example(req):
         look["endcard"] = False
     p = E.new_project()
     song, a, cover, name = "", 0.0, "", "Виконавець - Назва.mp3"
+    fmt = (PROJECTS[req["pid"]].get("format") if req.get("pid") in PROJECTS else "") or req.get("format") or "vertical"
     if req.get("pid") in PROJECTS:
         q = PROJECTS[req["pid"]]
         song, a, cover, name = q.get("song") or "", float(q.get("song_start") or 0), q.get("cover") or "", q.get("song_name") or name
@@ -500,14 +501,14 @@ def setting_example(req):
     phrases = _ex_phrases(req, need, dur)
 
     def build(lk, v):
-        lk = {**lk, key: v}
+        lk = {**lk, key: v} if key != "format" else dict(lk)
         if key == "bg_media" and not v:
             lk["bg_list"], lk["bg_media"] = [], ""
         elif key == "bg_media":
             lk["bg_media"] = lk["bg_list"][0]
         pr = dict(p)
         ph2 = E.resplit([{**x, "words": [dict(w) for w in x["words"]]} for x in phrases], int(lk.get("max_words") or 4)) if key == "max_words" or need != "long" else phrases
-        pr.update(kind="lyric", song=song, song_name=name, song_start=a, song_duration=dur, clips=[], format=req.get("format") or "vertical",
+        pr.update(kind="lyric", song=song, song_name=name, song_start=a, song_duration=dur, clips=[], format=v if key == "format" else fmt,
                   draft=True, loudnorm=False, cover=cover, lyric=lk, style={**default_style(), **(req.get("style") or {})}, phrases=ph2)
         return pr
 
