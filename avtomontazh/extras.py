@@ -6,7 +6,7 @@ from library import *
 from production import *
 from core import _save_settings
 
-MODULE_VERSION = "81"
+MODULE_VERSION = "82"
 
 
 # ============================================================ кошик ==
@@ -658,7 +658,7 @@ def memory_info():
 
 # ============================================================ оновлення з архіву ==
 UPD_FILES = ("app.py", "core.py", "library.py", "production.py", "extras.py", "rqueue.py", "server.py", "desktop.py",
-             "engine.py", "lyric.py", "worker.py", "falign.py", "remote.py", "qr.py", "updates.py", "ui/index.html")
+             "engine.py", "lyric.py", "styles.py", "worker.py", "falign.py", "remote.py", "qr.py", "updates.py", "ui/index.html")
 UPD_EXT = {".cs", ".dll", ".manifest", ".bat", ".py", ".html", ".ttf", ".otf", ".png", ".ico", ".txt", ".md", ".json", ".css", ".js"}
 PREV_DIR = E.DATA_DIR / "попередня версія"
 

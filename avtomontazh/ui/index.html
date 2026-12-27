@@ -7664,9 +7664,10 @@ function focusMode(on) {
 // --- Д74: «Що нового» після оновлення
 (function () {
   const NEWS = [
-    ['Плавний фон без кілець', 'У «Німому кіно» та інших шаблонах із затемненими краями перехід від світла до темряви тепер рівний, без видимих смуг.'],
-    ['Рамка вікна під стиль', 'У «Сюрреалізмі» верхня смуга вікна стає графітовою, а не лишається синьою.'],
-    ['Без випадкових кліків', 'Поки пісня відкривається, «Створити відео» чекає — раніше можна було встигнути запустити ролик зі старим текстом.'],
+    ['Новий шаблон «Червона кімната»', 'Червоне світло збоку, фон міняється з текстом на кожному слові, довгі слова — по складах.'],
+    ['Новий шаблон «Зсув плівки»', 'Крем і синє чорнило: рядок сходинкою, коло, що росте, і літери, які на мить «рвуться».'],
+    ['Новий шаблон «Фіолетова зірка»', 'Зірка розкриває кадр, далі великі слова з потертостями на фіолетовому світлі.'],
+    ['Рівна зміна фону', 'Іноді на стику слів на один кадр з\'являвся порожній фон. Тепер фон і слово міняються точно разом — у всіх шаблонах.'],
   ];
   api('/api/lyric_config').then(c => {
     const v = String(c.version || ''), seen = LS.get('avt_seen_ver');
@@ -9719,10 +9720,11 @@ const LIVE = (function () {
   }
   let vig = null;
   function vignette(w, h) {
-    const f = sc.fx.vignette, k = `${w}x${h}|${f}|${sc.fx.spot}`; if (vig && vig.k === k) return vig;
+    const f = sc.fx.vignette || 0, rp = sc.fx.ramp, k = `${w}x${h}|${f}|${sc.fx.spot}|${rp}`; if (vig && vig.k === k) return vig;
     const q = 4, cw = Math.ceil(w / q), ch = Math.ceil(h / q), c = document.createElement('canvas'); c.width = cw; c.height = ch; const g = c.getContext('2d'), d = g.createImageData(cw, ch);
+    const ga = rp ? rp[0] * Math.PI / 180 : 0, ux = Math.cos(ga), uy = Math.sin(ga);
     const a = 0.25 + 0.75 * f, x0 = cw * (sc.fx.spot ? 0.45 : 0.5), y0 = ch * (sc.fx.spot ? 0.42 : 0.5), dm = Math.hypot(cw / 2, ch / 2);
-    for (let y = 0, i = 3; y < ch; y++) for (let x = 0; x < cw; x++, i += 4) { const n = Math.hypot(x - x0, y - y0) / dm, m = n > 1 ? 0 : Math.pow(Math.cos(a * n), 4); d.data[i] = 255 * (1 - m) + Math.random(); }
+    for (let y = 0, i = 3; y < ch; y++) for (let x = 0; x < cw; x++, i += 4) { const n = Math.hypot(x - x0, y - y0) / dm, v = !f ? 1 : n > 1 ? 0 : Math.pow(Math.cos(a * n), 4); let m = v; if (rp) { const p = clamp(((x / cw - .5) * ux + (y / ch - .5) * uy) / (Math.abs(ux) + Math.abs(uy)) + .5, 0, 1); m *= 1 - rp[1] * p * p * (3 - 2 * p); } d.data[i] = 255 * (1 - m) + Math.random(); }
     g.putImageData(d, 0, 0); c.k = k; return vig = c;
   }
   function drawTop() {                                      // те, що не рухається: зерно, рядки VHS, логотип
@@ -9782,7 +9784,7 @@ const LIVE = (function () {
   }
   function drawBg(t) {
     const w = bgc.width, h = bgc.height, k = w / sc.W; let c = sc.base;
-    for (const col in sc.boxes) if (sc.boxes[col].some(([a, b]) => t >= a && t <= b)) c = col;
+    for (const col in sc.boxes) if (sc.boxes[col].some(([a, b]) => t >= a - 5e-4 && t < b - 5e-4)) c = col;
     let [r, g, b] = hex(c), add = 0; const age = sc.beats.length ? beatAge(t) : 9;
     if (sc.beats.length) add += 0.055 * Math.exp(-age * 9);
     if (sc.flicker) add += 0.03 * (Math.abs((Math.sin(Math.floor(t * 7) * 12.9898) * 43758.5453) % 1) - 0.5);
@@ -9797,7 +9799,7 @@ const LIVE = (function () {
       bx.save(); bx.translate(cx, cy); bx.rotate(a); bx.drawImage(i, -d * z / 2, -d * z / 2, d * z, d * z); bx.restore();
       if (gl) bx.drawImage(gl, cx - d / 2, cy - d / 2, d, d);
       const y0 = cy + d / 2 + d * 0.03; bx.save(); bx.beginPath(); bx.rect(cx - d, y0, d * 2, d * 0.38); bx.clip(); bx.globalAlpha = 0.2; bx.translate(cx, y0 + d / 2); bx.scale(1, -1); bx.rotate(a); bx.drawImage(i, -d / 2, -d / 2, d, d); bx.restore(); } }
-    if (sc.fx.vignette && !sc.vig_top) { bx.imageSmoothingQuality = 'high'; bx.drawImage(vignette(w, h), 0, 0, w, h); }
+    if ((sc.fx.vignette || sc.fx.ramp) && !sc.vig_top) { bx.imageSmoothingQuality = 'high'; bx.drawImage(vignette(w, h), 0, 0, w, h); }
   }
   async function draw(t) {
     if (!sc || !J || !fit()) return;

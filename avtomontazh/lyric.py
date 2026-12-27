@@ -9,7 +9,7 @@
   • маленька глянцева зірка-логотип, що обертається, внизу по центру.
 Усе рендериться одним проходом FFmpeg + libass (без покадрового Python).
 """
-MODULE_VERSION = "81"          # має збігатися з версією app.py
+MODULE_VERSION = "82"          # має збігатися з версією app.py
 import math
 import os
 import random
@@ -46,6 +46,10 @@ THEMES = {
     "aqua":       {"name": "Акварель", "dark": "#f5f0e6", "light": "#2b2d42"},
     "stories":    {"name": "Сторіз", "dark": "#ff6f91", "light": "#111111"},
     "typewriter": {"name": "Друкарська машинка", "dark": "#ece6d8", "light": "#1e1c1a"},
+    # --- з роликів-прикладів (v82+)
+    "red_room":   {"name": "Червоне світло", "dark": "#350000", "light": "#d00004"},
+    "cream_ink":  {"name": "Крем і чорнило", "dark": "#04004e", "light": "#f3dfc4"},
+    "violet":     {"name": "Фіолетова ніч", "dark": "#02021c", "light": "#6a4bb0"},
 }
 
 # ------------------------------------------------------------- шаблони
@@ -143,6 +147,22 @@ TEMPLATES = {
                        "logo": False, "switch_bg": True, "max_words": 4},
               "small": "Avt Swiss", "big": "Avt Swiss Black", "big_upper": False, "big_sx": 100, "mode": "alt",
               "flip": "word", "big_track": -3, "caption": "under"},
+    # --- за роликами-прикладами: малює styles.py
+    "redroom": {"name": "Червона кімната", "desc": "Червоне світло з одного боку кадру: фон і текст міняються місцями на кожному слові, довгі слова — по складах",
+                "look": {"theme": "red_room", "intro": False, "drops": False, "grunge": False, "flicker": False,
+                         "logo": False, "switch_bg": True, "max_words": 6, "sticker": False},
+                "small": "Avt Swiss Black", "big": "Avt Tall", "big_sx": 100, "mix": "mix_phrases", "cycle": ["small", "big"],
+                "halo": True, "syll": True, "small_k": 0.082, "ramp": [180, 0.58], "ink": 0.75, "wonky": 0.5, "caption": "deco"},
+    "tape": {"name": "Зсув плівки", "desc": "Крем і синє чорнило: фраза сходинкою, велике слово, коло, що росте; літери на мить «рвуться» смугами",
+             "look": {"theme": "cream_ink", "intro": False, "drops": False, "grunge": False, "flicker": False,
+                      "logo": False, "switch_bg": True, "max_words": 4, "sticker": False},
+             "small": "Avt Narrow", "big": "Avt Tall", "big_sx": 100, "mix": "mix_phrases", "cycle": ["two", "big", "circle", "big"],
+             "tear": True, "small_k": 0.068, "halo": True, "start_light": True, "deco": "flower", "grain": 5, "vignette": 0.10, "caption": "deco"},
+    "violet": {"name": "Фіолетова зірка", "desc": "Зірка розкриває кадр, фіолетове світло пульсує, великі слова з потертостями",
+               "look": {"theme": "violet", "intro": False, "drops": False, "grunge": True, "flicker": True,
+                        "logo": False, "switch_bg": True, "max_words": 4, "sticker": False},
+               "small": "Avt Cond Medium", "big": "Avt Tall", "big_sx": 100, "mix": "mix_phrases", "cycle": ["small", "big"],
+               "opener": "star", "small_k": 0.085, "deco": "star", "vignette": 0.30, "grain": 7, "caption": "none"},
 }
 
 LYRIC_DEFAULTS = {
@@ -1360,6 +1380,7 @@ TEMPLATE_MOODS = {
     "chat": ["весело", "ніжне"], "hand": ["ніжне", "сумне"], "cutout": ["весело", "енергійне"], "oneword": ["енергійне", "мінімал"],
     "subs": ["мінімал"], "aqua": ["ніжне", "весело"], "stories": ["весело", "мінімал"], "typewriter": ["ретро", "сумне"], "glitch": ["енергійне", "нічне"], "polaroid": ["ніжне", "ретро"],
     "comic": ["весело", "енергійне"], "space": ["нічне", "сумне", "ніжне"], "swiss": ["мінімал", "енергійне"],
+    "redroom": ["нічне", "енергійне"], "tape": ["ретро", "енергійне"], "violet": ["нічне", "ніжне"],
 }
 
 
@@ -1875,6 +1896,9 @@ def write_lyric_ass(phrases, total, W, H, st, path, wm=None, seed=7, native=Fals
     elif T.get("polaroid"):
         polaroid_phrases(L, phrases, total, W, H, st, T, dark, light)
         info["polaroid"] = polaroid_box(W, H)
+    elif T.get("mix"):
+        import styles
+        getattr(styles, T["mix"])(L, info, phrases, total, W, H, st, T, dark, light, seed, intro)
     elif tpl != "star":
         kinetic_phrases(L, info, phrases, total, W, H, st, T, dark, light, seed, intro)
     for k, ph in enumerate(phrases if tpl == "star" else []):
@@ -2223,12 +2247,18 @@ def _hex(c):
     return "0x" + c.lstrip("#")
 
 
+def cs_ms(t):
+    return int(round(max(t, 0) * 100)) * 10
+
+
 def lyric_vf(info, a0, a1, fonts, ass="lyric.ass"):
     """Відеофільтр для шматка [a0, a1]: фони, мерехтіння, віньєтка, зерно і платівка — фільтрами FFmpeg
     (швидко), текст і графіка — субтитрами."""
     vf = [f"setpts=PTS+{a0:.4f}/TB", "format=yuv420p"]
     for color, wins in info["boxes"].items():
-        parts = [f"between(t,{x:.3f},{y:.3f})" for x, y in wins if y > a0 - 0.1 and x < a1 + 0.1]
+        # межі — рівно там само, де їх бачить libass (соті секунди, час кадру — цілі мілісекунди): інакше на стику
+        # слів один кадр міг показати новий текст на старому фоні
+        parts = [f"gte(floor(t*1000),{cs_ms(x)})*lt(floor(t*1000),{cs_ms(y)})" for x, y in wins if y > a0 - 0.1 and x < a1 + 0.1]
         if parts:
             vf.append(f"drawbox=x=0:y=0:w=iw:h=ih:color={_hex(color)}:t=fill:enable='{'+'.join(parts)}'")
     bt = _local_beat(info, a0, a1)
@@ -2662,14 +2692,21 @@ def _vignette_png(wd, W, H, below, fx):
     import hashlib
     import subprocess
     import numpy as np
-    k = hashlib.sha1(f"{W}x{H}|{fx.get('vignette')}|{fx.get('spot')}|{below or ''}".encode()).hexdigest()[:14]
+    k = hashlib.sha1(f"{W}x{H}|{fx.get('vignette')}|{fx.get('spot')}|{fx.get('ramp')}|{below or ''}".encode()).hexdigest()[:14]
     png = Path(wd) / f"vig_{k}.png"
     if png.exists():
         return png.name
     x0, y0 = (W * 0.45, H * 0.42) if fx.get("spot") else (W / 2, H / 2)
     yy, xx = np.ogrid[0:H, 0:W]
     n = np.hypot(xx - x0, yy - y0).astype(np.float32) / math.hypot(W / 2, H / 2)
-    keep = np.where(n > 1, 0, np.cos((0.25 + 0.75 * float(fx["vignette"])) * n) ** 4).astype(np.float32)
+    keep = np.where(n > 1, 0, np.cos((0.25 + 0.75 * float(fx["vignette"])) * n) ** 4).astype(np.float32) if fx.get("vignette") \
+        else np.ones((H, W), np.float32)
+    if fx.get("ramp"):                                    # світло з одного боку: [куди темнішає у градусах, сила]
+        g, s = math.radians(float(fx["ramp"][0])), float(fx["ramp"][1])
+        ux, uy = math.cos(g), math.sin(g)
+        p = ((xx / W - 0.5) * ux + (yy / H - 0.5) * uy) / (abs(ux) + abs(uy)) + 0.5
+        p = np.clip(p, 0, 1).astype(np.float32)
+        keep = keep * (1 - s * p * p * (3 - 2 * p))
     out = np.zeros((H, W, 4), np.uint8)
     rnd = np.random.default_rng(3).random((H, W), dtype=np.float32)
     if below:
@@ -2744,9 +2781,9 @@ def bake_static(info, wd, W, H, total, fonts):
         ang = 0.25 + 0.75 * float(fx["vignette"])
         pos = ":x0=w*0.45:y0=h*0.42" if fx.get("spot") else ""
         vig = f",vignette=angle={ang:.3f}{pos}"
-    if below or vig:
+    if below or vig or fx.get("ramp"):
         f = None
-        if vig:
+        if vig or fx.get("ramp"):
             try:
                 b0 = _bake_png(wd, W, H, info["head"], below, fonts, "", "static") if below else None
                 f = _vignette_png(wd, W, H, b0, fx) if b0 or not below else None
@@ -3254,7 +3291,7 @@ def scene(project, wd, url):
     for f in sorted(fams):
         fonts += [url(x) for x in font_files(f.strip())]
     return {"W": W, "H": H, "total": total, "ass": ass, "fonts": fonts, "base": info["base"],
-            "boxes": {c: [[round(a, 3), round(b, 3)] for a, b in w] for c, w in info["boxes"].items()},
+            "boxes": {c: [[cs_ms(a) / 1000, cs_ms(b) / 1000] for a, b in w] for c, w in info["boxes"].items()},
             "beats": [round(x, 3) for x in info.get("beats") or []] if info.get("beat_fx") else [],
             "vig_top": bool((info.get("fx") or {}).get("vignette") and _covering(info["events"], total)),
             "flicker": info["flicker"], "vhs": info["vhs"], "fx": info.get("fx") or {},

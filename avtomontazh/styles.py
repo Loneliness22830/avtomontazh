@@ -1,0 +1,465 @@
+"""Шаблони за надісланими роликами: коло, смуга, поділений кадр, рвані й хвилясті літери, шлейф, друк по літерах…
+
+Тут лише малювання подій тексту; кольори, шрифти й набір прийомів кожного шаблону — у lyric.TEMPLATES.
+Фон за можливості віддається у info["boxes"] (його малює сам FFmpeg — це в рази швидше), решта — графіка ASS."""
+import math
+import random
+
+import engine as E
+
+MODULE_VERSION = "82"
+
+
+def cuts(phrases):
+    """Кожне слово — окремий «кадр»: з якого по який час воно головне на екрані."""
+    res = []
+    for k, ph in enumerate(phrases):
+        ws = ph["words"]
+        texts = [str(w["text"]).strip() for w in ws]
+        for i, w in enumerate(ws):
+            t0 = w["_t"]
+            t1 = ws[i + 1]["_t"] if i + 1 < len(ws) else ph["_end"]
+            if t1 - t0 >= 0.03:
+                res.append({"k": k, "i": i, "t0": t0, "t1": t1, "texts": texts, "w": w, "n": len(ws), "end": ph["_end"]})
+    return res
+
+
+def rect(x0, y0, x1, y1):
+    return f"m {x0:.0f} {y0:.0f} l {x1:.0f} {y0:.0f} {x1:.0f} {y1:.0f} {x0:.0f} {y1:.0f}"
+
+
+def star4(R):
+    """Чотирипроменева зірка з увігнутими боками, центр у (0,0) — для заставки й колірного «вікна»."""
+    k = R * 0.24
+    return (f"m 0 {-R:.1f} b {k * .7:.1f} {-k * 1.5:.1f} {k * 1.5:.1f} {-k * .7:.1f} {R:.1f} 0 "
+            f"b {k * 1.5:.1f} {k * .7:.1f} {k * .7:.1f} {k * 1.5:.1f} 0 {R:.1f} "
+            f"b {-k * .7:.1f} {k * 1.5:.1f} {-k * 1.5:.1f} {k * .7:.1f} {-R:.1f} 0 "
+            f"b {-k * 1.5:.1f} {-k * .7:.1f} {-k * .7:.1f} {-k * 1.5:.1f} 0 {-R:.1f}")
+
+
+def flower(R):
+    pts = []
+    for i in range(48):
+        a = i * math.pi / 24
+        r = R * (0.80 + 0.20 * math.cos(8 * a))
+        pts.append(f"{R + r * math.cos(a):.1f} {R + r * math.sin(a):.1f}")
+    return "m " + pts[0] + " l " + " ".join(pts[1:])
+
+
+class Pen:
+    """Спільне для всіх шаблонів цього файлу: кольори, розміри, малювання слова великим і дрібним."""
+
+    def __init__(self, L, info, W, H, st, T, dark, light, seed):
+        import lyric as X
+        self.X, self.L, self.info, self.W, self.H, self.st, self.T = X, L, info, W, H, st, T
+        self.dark, self.light, self.seed = dark, light, seed
+        self.S = min(W, H)
+        self.cx, self.cy = W / 2, H / 2 + float(st.get("y_off") or 0) * H
+        self.k = float(st.get("size", 1.0))
+        self.fs, self.fb = st.get("font_small") or T.get("small", "Avt Round"), st.get("font_big") or T.get("big", "Avt Cond")
+        self.ms, self.mb = X.metrics_for(self.fs), X.metrics_for(self.fb)
+        self.sx = T.get("big_sx", 100)
+        self.bgfix = bool(st.get("bg_media") or st.get("bg_anim") == "gradient")
+        self.col = X.col
+        if self.bgfix:                                    # на фото темно-червоний чи фіолетовий текст губиться — висвітлюємо
+            for _ in range(8):
+                r, g, b = [int(self.light[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+                if 0.30 * r + 0.59 * g + 0.11 * b >= 0.62:
+                    break
+                self.light = X.mix(self.light, "#ffffff", 0.2)
+
+    def w_small(self, s, size):
+        return self.ms.width(s, size) if self.ms else len(s) * size * 0.5
+
+    def w_big(self, s, size):
+        return (self.mb.width(s, size) if self.mb else len(s) * size * 0.5) * self.sx / 100
+
+    def ev(self, layer, a, b, txt):
+        if b - a > 0.015:
+            self.L.append(self.X.ev(layer, a, b, txt))
+
+    def shape(self, layer, a, b, color, path, x=0, y=0, tags=""):
+        self.ev(layer, a, b, f"{{\\an7\\pos({x:.0f},{y:.0f})\\bord0\\shad0\\1c{self.col(color)}{tags}\\p1}}{path}{{\\p0}}")
+
+    def bg(self, a, b, color):
+        """Однотонний фон на проміжок часу (базовий темний малювати не треба)."""
+        if not self.bgfix and color != self.dark and b > a:
+            self.info["boxes"].setdefault(color, []).append((a, b))
+
+    def big_size(self, word, max_w=0.82, max_cap=0.46):
+        w100 = max(1.0, self.w_big(word, 100))
+        cap = self.mb.cap if self.mb else 0.6
+        return min(100 * self.W * max_w / w100, max_cap * min(self.H, self.W * 1.25) / cap) * min(1.0, self.k), cap
+
+    # ---- велике слово
+    def big(self, a, b, word, fg, rnd, first=True, bgc=None, **kw):
+        T, st = self.T, self.st
+        size, cap = self.big_size(word, kw.get("max_w", 0.82), kw.get("max_cap", 0.46))
+        x, y, ms = kw.get("x", self.cx), kw.get("y", self.cy), int((b - a) * 1000)
+        c = self.col(fg)
+        pop = ""
+        an = st.get("anim", "auto")
+        if first and an != "none":
+            pop = ("\\fad(140,0)" if an == "fade" else "\\blur14\\t(0,180,\\blur0)" if an == "blur"
+                   else f"\\fscx{self.sx * T.get('pop', 1.05):.1f}\\fscy{100 * T.get('pop', 1.05):.1f}\\t(0,140,0.5,\\fscx{self.sx}\\fscy100)")
+        dim = f"\\t(130,330,\\1c{self.col(kw['dim'])})" if kw.get("dim") else ""
+        base = f"\\fn{self.fb}\\fs{size:.0f}\\fscx{self.sx}\\bord0\\shad0\\1c{c}"
+        wpx, hpx = self.w_big(word, size), size * cap
+        if T.get("halo") and not self.bgfix:              # м'яке світіння довкола літер
+            self.ev(4, a, b, f"{{\\an5\\pos({x:.0f},{y:.0f}){base}\\1a&H90&\\blur{self.S * 0.012:.1f}}}{E._esc(word, False)}")
+        if T.get("wonky"):
+            self.wonky(a, b, word, x, y, size, c, rnd, T["wonky"], dim, first)
+        elif T.get("tear") and first and b - a > 0.16:
+            t = self.tear(a, b, word, x, y, size, cap, base, rnd)
+            self.ev(5, t, b, f"{{\\an5\\pos({x:.0f},{y:.0f}){base}{dim}}}{E._esc(word, False)}")
+        else:
+            j = f"\\frz{rnd.uniform(-1, 1):.1f}" if T.get("tilt") else ""
+            self.ev(5, a, b, f"{{\\an5\\pos({x:.0f},{y:.0f}){base}{j}{pop}{dim}}}{E._esc(word, False)}")
+        if T.get("shards"):
+            self.shards(a, b, x, y, wpx, hpx, fg, bgc, rnd)
+        if st.get("grunge") and bgc and not self.bgfix:
+            self.worn(a, b, x, y, wpx, hpx, size, bgc, rnd)
+        return size, wpx, hpx
+
+    def wonky(self, a, b, word, x, y, size, c, rnd, amt, dim, first):
+        """Хвилясті, ніби вирізані ножицями літери: кожна зі своїм нахилом і висотою, і ледь ворушиться."""
+        wid = [self.w_big(ch, size) for ch in word]
+        cur, ms = x - sum(wid) / 2, int((b - a) * 1000)
+        fx = 0.0
+        for i, (ch, wv) in enumerate(zip(word, wid)):
+            xc = cur + wv / 2
+            cur += wv
+            if ch == " ":
+                continue
+            r = [rnd.uniform(-1, 1) for _ in range(6)]
+            fx = -fx * 0.4 + r[0] * 0.05 * amt               # сусідні літери хиляться в різні боки — тому не злипаються
+            sy, r1 = 100 + r[1] * 3.2 * amt, r[2] * 1.1 * amt
+            go = f"\\t(0,{ms},\\frz{r1 + r[3] * 0.7 * amt:.2f}\\fax{fx + r[4] * 0.02 * amt:.3f}\\fscy{sy + r[5] * 1.6:.1f})" if ms > 250 else ""
+            pop = f"\\fad(40,0)" if first else ""
+            self.ev(5, a, b, f"{{\\an5\\pos({xc:.1f},{y:.1f})\\fn{self.fb}\\fs{size:.0f}\\fscx{self.sx * 1.01:.1f}\\fscy{sy:.1f}\\frz{r1:.2f}"
+                             f"\\fax{fx:.3f}\\bord0\\shad0\\1c{c}{pop}{go}{dim}}}{E._esc(ch, False)}")
+
+    def tear(self, a, b, word, x, y, size, cap, base, rnd, text=None, an=5, layer=5, top=None, bot=None):
+        """Слово на мить «рветься» горизонтальними смугами, як збій плівки. Повертає час, коли воно стає цілим."""
+        top = y - size * cap * 0.62 if top is None else top
+        bot = y + size * cap * 0.62 if bot is None else bot
+        t = a
+        for _ in range(3 if b - a > 0.34 else 2):
+            t2 = min(b, t + rnd.uniform(0.045, 0.075))
+            ys = sorted([top, bot] + [rnd.uniform(top, bot) for _ in range(rnd.randint(3, 6))])
+            for y0, y1 in zip(ys, ys[1:]):
+                if y1 - y0 < 2:
+                    continue
+                dx = rnd.choice((0, 0, rnd.uniform(-1, 1) * self.S * 0.035, rnd.uniform(-1, 1) * self.S * 0.012))
+                self.ev(layer, t, t2, f"{{\\an{an}\\pos({x + dx:.0f},{y:.0f})\\clip(0,{y0:.0f},{self.W},{y1:.0f}){base}}}{text or E._esc(word, False)}")
+            t = t2
+        return t
+
+    def shards(self, a, b, x, y, w, h, fg, bgc, rnd):
+        """Гострі скалки вздовж літер: світлі стирчать за край, темні прорізають."""
+        t = a
+        while t < b - 0.02:
+            t2 = min(b, t + (0.10 if t - a < 0.3 else 0.24))
+            if b - t2 < 0.06:
+                t2 = b
+            n = 3 if t - a < 0.3 else 2
+            for c, m, far in ((fg, n, 0.62), (bgc, n + 1, 0.50)):
+                if not c:
+                    continue
+                P = []
+                for _ in range(m):
+                    sx_, y0 = x + rnd.uniform(-0.5, 0.5) * w, y + rnd.uniform(-far, 0.1) * h
+                    ln, wd = rnd.uniform(0.25, 0.75) * h, rnd.uniform(0.6, 2.2) * self.S / 540
+                    y1 = min(y0 + ln, y + far * h)
+                    b1, b2 = rnd.uniform(-1, 1) * self.S * 0.012, rnd.uniform(-1, 1) * self.S * 0.012
+                    P.append(f"m {sx_:.1f} {y0:.1f} l {sx_ + b1 + wd:.1f} {(y0 * 2 + y1) / 3:.1f} {sx_ + b2 + wd * .7:.1f} {(y0 + y1 * 2) / 3:.1f} "
+                             f"{sx_ + b2:.1f} {y1:.1f} {sx_ + b2 - wd * .5:.1f} {(y0 + y1 * 2) / 3:.1f} {sx_ + b1 - wd * .4:.1f} {(y0 * 2 + y1) / 3:.1f}")
+                self.shape(6, t, t2, c, " ".join(P))
+            t = t2
+
+    def worn(self, a, b, x, y, w, h, size, bgc, rnd):
+        X, bx, by = self.X, x - w / 2, y - h / 2
+        P = [X.blob_path(rnd.uniform(bx, bx + w), rnd.uniform(by, by + h), rnd.uniform(0.5, 1.7) * size / 160, rnd) for _ in range(int(w / size * 34))]
+        P += [X.scratch_path(rnd.uniform(bx, bx + w), rnd.uniform(by, by + h * .6), rnd.uniform(.15, .5) * h, rnd.uniform(.5, 1.1) * size / 160, rnd)
+              for _ in range(int(w / size * 2) + 1)]
+        self.shape(6, a, b, bgc, " ".join(P))
+
+    # ---- дрібний рядок, що росте по слову
+    def small(self, a, b, shown, all_words, fg, rnd=None, first=False, **kw):
+        T = self.T
+        size = self.S * T.get("small_k", 0.056) * self.k * kw.get("scale", 1.0) * (1.22 if self.H > self.W * 1.3 else 1)
+        x, y, an = kw.get("x", self.cx), kw.get("y", self.cy), kw.get("an", 5)
+        fam = kw.get("font", self.fs)
+        fm = self.X.metrics_for(fam)
+        lines = self.X._wrap_balanced(all_words, fm, size, kw.get("max_w", self.W * 0.8)) if fm else [all_words]
+        out, cnt = [], 0
+        for ln in lines:
+            part = ln[:max(0, len(shown) - cnt)]
+            cnt += len(ln)
+            if part:
+                out.append(" ".join(part))
+        txt = "\\N".join(E._esc(o, False) for o in out)
+        dim = f"\\t(130,330,\\1c{self.col(kw['dim'])})" if kw.get("dim") else ""
+        base = f"\\fn{fam}\\fs{size:.0f}\\bord0\\shad0\\q2\\1c{self.col(fg)}{kw.get('tags', '')}"
+        if T.get("halo") and not self.bgfix:
+            self.ev(4, a, b, f"{{\\an{an}\\pos({x:.0f},{y:.0f}){base}\\1a&HA0&\\blur{self.S * 0.007:.1f}}}{txt}")
+        if kw.get("shadow"):                              # м'яка тінь праворуч униз (ролик «Рожевий захід»)
+            self.ev(4, a, b, f"{{\\an{an}\\pos({x + self.S * .014:.0f},{y + self.S * .010:.0f}){base}\\1c{self.col(kw['shadow'])}\\1a&H50&\\blur{self.S * 0.010:.1f}}}{txt}")
+        if T.get("tear") and rnd and rnd.random() < 0.35 and b - a > 0.2:
+            h = size * 0.6 * len(out)
+            a = self.tear(a, b, "", x, y, size, 1, base, rnd, text=txt, an=an, top=y - h, bot=y + h)
+        self.ev(5, a, b, f"{{\\an{an}\\pos({x:.0f},{y:.0f}){base}{dim}}}{txt}")
+        w = max((fm.width(o, size) if fm else len(o) * size * .5) for o in out) if out else 0
+        return size, w, size * 1.0 * len(out)
+
+
+def _subs(sc, T, st, b1):
+    """Довге слово ділиться на «удари»: на кожному фон блимає або колір спалахує."""
+    step = T.get("rehit")
+    a, b = sc["t0"], b1
+    if not step or b - a < step * 1.7:
+        return [(a, b)]
+    bs = [x for x in (st.get("_beats") or []) if a + 0.16 < x < b - 0.14]
+    if not bs:
+        n = int((b - a) / step)
+        bs = [a + (b - a) * j / n for j in range(1, n)]
+    pts = [a]
+    for x in bs[:24]:
+        if x - pts[-1] >= step * 0.8:
+            pts.append(x)
+    pts.append(b)
+    return list(zip(pts, pts[1:]))
+
+
+def mix_phrases(L, info, phrases, total, W, H, st, T, dark, light, seed, intro):
+    """Головний рушій цих шаблонів: фрази по черзі показуються різними прийомами зі списку T["cycle"]."""
+    P = Pen(L, info, W, H, st, T, dark, light, seed)
+    X, light = P.X, P.light
+    S_, cx, cy = P.S, P.cx, P.cy
+    seq = cuts(phrases)
+    cyc = T.get("cycle") or ["small", "big"]
+    lm = st.get("layout_mode")
+    if lm in ("small", "big"):
+        cyc = [lm]
+    elif lm == "alt":
+        cyc = ["small", "big"]
+    upper = st.get("uppercase")
+    switch = st.get("switch_bg", True) and not P.bgfix
+    kinds = []
+    for k, ph in enumerate(phrases):
+        m = cyc[k % len(cyc)]
+        if m == "splitR" and (not kinds or kinds[-1] != "split"):
+            m = "small"
+        if m == "split" and (k + 1 >= len(phrases) or lm):
+            m = "small"
+        if m in ("circle", "two") and len(ph["words"]) > 5:
+            m = "small"
+        kinds.append(m)
+    # --- фони: темний/світлий на кожному слові (і ще раз на «ударах» довгого слова)
+    flat, lt = [], bool(T.get("start_light"))
+    pulse = T.get("pulse")
+    for n, sc in enumerate(seq):
+        nb = seq[n + 1]["t0"] if n + 1 < len(seq) else total + 0.1
+        kind = kinds[sc["k"]]
+        if kind in ("split", "splitR"):
+            flat.append({**sc, "a": sc["t0"], "b": nb, "vis": sc["t1"], "light": False, "first": True, "kind": kind})
+            continue
+        for j, (a, b) in enumerate(_subs(sc, T, st, sc["t1"])):
+            if switch and (j == 0 or not pulse) and (T.get("flip") != "phrase" or (sc["i"] == 0 and j == 0)):
+                lt = not lt
+            last = b >= sc["t1"] - 1e-6
+            flat.append({**sc, "a": a, "b": nb if last else b, "vis": b, "light": lt and switch, "first": j == 0, "kind": kind})
+    if pulse:
+        ldim, lmid = X.mix(light, "#000000", pulse), X.mix(light, "#000000", pulse * 0.5)
+        ddim = X.mix(dark, "#000000", 0.25)
+    if switch and T.get("start_light") and seq and seq[0]["t0"] > intro and not T.get("opener"):
+        P.bg(intro, seq[0]["t0"], light)
+    if T.get("opener") == "star" and not P.bgfix and seq and seq[0]["t0"] - intro > 0.7:       # зірка росте й заливає кадр світлим
+        a, b = intro, min(seq[0]["t0"], intro + 1.1)
+        R, need = S_ * 0.08, math.hypot(W, H) * 1.7 / (S_ * 0.08) * 100
+        P.ev(1, a, b, f"{{\\an7\\pos({cx:.0f},{cy:.0f})\\bord0\\shad0\\1c{X.col(light)}\\fscx0\\fscy0\\t(0,{int((b - a) * 1000)},2.4,\\fscx{need:.0f}\\fscy{need:.0f})\\p1}}{star4(R)}{{\\p0}}")
+        P.bg(b, seq[0]["t0"], light)
+    ink = X.mix(dark, "#000000", T["ink"]) if T.get("ink") else dark   # темний текст на світлому — темніший за темний фон
+    first_of = {}
+    for f in flat:
+        first_of.setdefault(f["k"], f["a"])
+    for n, f in enumerate(flat):
+        a, b, vis, kind = f["a"], f["b"], f["vis"], f["kind"]
+        bgc, fg = (light, ink) if f["light"] else (dark, light)
+        rnd = random.Random(f"{seed}|{a:.2f}|{' '.join(f['texts'])}")
+        w = f["w"]
+        texts = [t.upper() for t in f["texts"]] if upper else f["texts"]
+        fg0 = w.get("color") or fg
+        kw = {}
+        if pulse and f["light"]:
+            P.bg(a, min(b, a + .16), light)
+            P.bg(min(b, a + .16), min(b, a + .25), lmid)
+            P.bg(min(b, a + .25), b, ldim)
+        elif f["light"]:
+            P.bg(a, b, light)
+        if pulse and not f["light"] and not w.get("color"):
+            kw["dim"] = ldim
+        big_one = w.get("big") is True or w.get("accent") or (kind == "big" and w.get("big") is not False and not w.get("back"))
+        if big_one and kind not in ("split", "splitR"):
+            word = texts[f["i"]]
+            word = word.upper() if T.get("big_upper", True) else word
+            word = word.strip(".,!?;:…") or word
+            dur = f["t1"] - f["t0"]
+            if T.get("syll") and len(word) >= 5 and dur > 0.6 and f["first"] and vis - a > 0.3:   # «REA-» → «REALLY»
+                m = a + min(dur * 0.42, vis - a - 0.1)
+                P.big(a, m, word[:math.ceil(len(word) / 2)] + "-", fg0, rnd, True, bgc, **kw)
+                P.big(m, vis, word, fg0, rnd, False, bgc, **kw)
+            else:
+                P.big(a, vis, word, fg0, rnd, f["first"], bgc, **kw)
+        elif kind == "two":                                 # два рядки сходинкою, слова різного розміру
+            two(P, f, texts, fg0, a, vis, rnd, n + 1 < len(flat) and flat[n + 1]["k"] != f["k"])
+        elif kind == "circle":                              # фраза в колі, що росте з кожним словом
+            r0, r1 = [S_ * (0.15 + 0.47 * ((f["i"] + d) / max(1, f["n"])) ** 1.15) for d in (0.0, 1.0)]
+            rr = math.hypot(W, H) * 0.2
+            r1 = max(r1, P.w_small(" ".join(texts[:f["i"] + 1]), S_ * T.get("small_k", .056) * P.k) / 2 + S_ * 0.05)
+            r0 = min(r0, r1 * .92)
+            t_ms = int(min(0.55, vis - a) * 1000)
+            if not P.bgfix:
+                P.ev(2, a, b if n + 1 < len(flat) and flat[n + 1]["k"] == f["k"] else vis,
+                     f"{{\\an7\\pos({cx:.0f},{cy:.0f})\\bord0\\shad0\\1c{X.col(fg)}\\fscx{r0 / rr * 100:.1f}\\fscy{r0 / rr * 100:.1f}"
+                     f"\\t(0,{t_ms},0.45,\\fscx{r1 / rr * 100:.1f}\\fscy{r1 / rr * 100:.1f})\\p1}}{X.ellipse_path(0, 0, rr, rr)}{{\\p0}}")
+                P.small(a, vis, texts[:f["i"] + 1], texts, bgc, None)
+            else:
+                P.small(a, vis, texts[:f["i"] + 1], texts, fg0, None)
+        elif kind == "strip":                               # горизонтальна смуга за рядком
+            size = S_ * T.get("small_k", 0.056) * P.k * 1.5
+            fm = X.metrics_for(T.get("strip_font", P.fs))
+            nl = len(X._wrap_balanced(texts, fm, size, W * .62)) if fm else 1
+            hh = size * (0.62 * nl + 0.75)
+            if not P.bgfix:
+                g = f"\\clip(0,{cy:.0f},{W},{cy:.0f})\\t(0,160,0.5,\\clip(0,{cy - hh:.0f},{W},{cy + hh:.0f}))" if f["i"] == 0 and f["first"] else ""
+                P.shape(2, a, b, fg, rect(0, cy - hh, W, cy + hh), tags=g)
+            P.small(a, vis, texts[:f["i"] + 1], texts, bgc if not P.bgfix else fg0, rnd, scale=1.5, max_w=W * .62, font=T.get("strip_font", P.fs))
+        elif kind == "ghost":                               # дрібне слово поверх величезного блідого
+            word = texts[f["i"]].strip(".,!?;:…").upper() or texts[f["i"]]
+            size, cap = P.big_size(word)
+            c = X.mix(bgc, fg, 0.20)
+            if not P.bgfix:
+                P.ev(3, a, vis, f"{{\\an5\\pos({cx:.0f},{cy:.0f})\\fn{P.fb}\\fs{size:.0f}\\fscx{P.sx}\\bord0\\shad0\\1c{X.col(c)}\\fad(60,0)}}{E._esc(word, False)}")
+            fam = T.get("script")
+            P.small(a, vis, [texts[f["i"]]], [texts[f["i"]]], fg0, None, scale=1.25 if fam else 1.0, **({"font": fam} if fam else {}))
+        elif kind in ("split", "splitR"):                   # пів кадру — одна фраза, пів — інша
+            k0 = f["k"] if kind == "split" else f["k"] - 1
+            a0 = first_of[k0]
+            nk = k0 + 2
+            endb = first_of.get(nk, total + 0.1)
+            vert = H > W
+            if f["i"] == 0 and f["first"] and kind == "split" and not P.bgfix:
+                mid = first_of.get(k0 + 1, endb)
+                P.bg(a0, mid, light)
+                P.bg(mid, endb, light)
+                pr = rect(0, H / 2, W, H) if vert else rect(W / 2, 0, W, H)
+                mv = f"\\move(0,{H / 2:.0f},0,0,0,190)" if vert else f"\\move({W / 2:.0f},0,0,0,0,190)"
+                P.ev(2, mid, endb, f"{{\\an7{mv}\\bord0\\shad0\\1c{X.col(dark)}\\p1}}{pr}{{\\p0}}")
+            stay = endb if f["i"] == f["n"] - 1 else f["t1"]
+            stay = min(stay, endb - 0.02) if kind == "splitR" or f["i"] == f["n"] - 1 else stay
+            if kind == "split":
+                pos = dict(x=W * .5, y=H * .27, an=5, max_w=W * .8) if vert else dict(x=W * .06, y=cy, an=4, max_w=W * .38)
+                P.small(a, stay, texts[:f["i"] + 1], texts, dark if not P.bgfix else light, None, scale=1.15, shadow=None if P.bgfix else X.mix(light, "#000000", .55), **pos)
+            else:
+                pos = dict(x=W * .5, y=H * .74, an=5, max_w=W * .8) if vert else dict(x=W * .94, y=cy - H * .06, an=6, max_w=W * .38)
+                fam = T.get("script")
+                P.small(a, stay, texts[:f["i"] + 1], texts, light, None, scale=1.35, **({"font": fam} if fam else {}), **pos)
+        else:
+            P.small(a, vis, texts[:f["i"] + 1], texts, fg0, rnd, **kw)
+        icon_tr(P, f, phrases, fg, a, vis)
+    wins, prev = [], intro
+    for f in flat:
+        if f["a"] > prev + .01:
+            wins.append((prev, f["a"], bool(T.get("start_light")) and switch and prev <= intro))
+        wins.append((f["a"], f["b"], f["light"]))
+        prev = f["b"]
+    if prev < total:
+        wins.append((prev, total + .1, False))
+    deco(P, wins)
+    info["bg_at"] = wins
+    info["fx"] = {k: T[k] for k in ("vignette", "spot", "grain", "ramp") if T.get(k)}
+
+
+def icon_tr(P, f, phrases, fg, a, b):
+    """Значок біля слова й переклад фрази — як у решті шаблонів."""
+    st, X, S_ = P.st, P.X, P.S
+    if f["w"].get("icon") and st.get("icons", True) and f.get("first", True):
+        e = X.icon_event(f["w"]["icon"], P.cx, P.cy + S_ * 0.14, S_ * 0.045, a, b, fg, layer=8)
+        if e:
+            P.L.append(e)
+    trt = X._tr_text(phrases[f["k"]], st)
+    if trt:
+        P.ev(8, a, b, f"{{\\an2\\pos({P.cx:.0f},{P.H * .82:.0f})\\fn{P.fs}\\fs{round(S_ * .034 * P.k)}\\i1\\q2\\bord0\\shad0\\1c{P.col(fg)}\\1a&H50&}}{E._esc(trt, False)}")
+
+
+def two(P, f, texts, fg, a, b, rnd, leaving):
+    """«baby, the / trust»: перше слово більше, друге дрібніше, далі новий рядок зі зсувом; наприкінці кадр «пролітає» крізь текст."""
+    S_, size = P.S, P.S * 0.115 * P.k
+    if P.H > P.W:
+        size *= 0.95
+    rows, row = [], []
+    for i, t in enumerate(texts):
+        row.append((i, t, 1.0 if len(row) % 2 == 0 else 0.62))
+        if len(row) == 2:
+            rows.append(row)
+            row = []
+    if row:
+        rows.append(row)
+    wid = lambda r: sum(P.w_small(t, size * k) for _, t, k in r) + P.w_small(" ", size) * (len(r) - 1) * .8
+    while max(wid(r) for r in rows) > P.W * 0.8:
+        size *= 0.92
+    lh = size * 0.98
+    y0 = P.cy - lh * (len(rows) - 1) / 2
+    left = P.cx - max(wid(r) for r in rows) * 0.62
+    zoom = ""
+    if leaving and f["i"] == f["n"] - 1 and b - a > 0.42 and P.st.get("anim", "auto") == "auto":
+        ms = int((b - a) * 1000)
+        zoom = f"\\t({ms - 260},{ms},2.6,\\fscx560\\fscy560)"
+    for ri, r in enumerate(rows):
+        x = left + (size * 0.62 if ri % 2 else 0) + rnd.random() * 0
+        for i, t, k in r:
+            wv = P.w_small(t, size * k)
+            if i <= f["i"]:
+                yb = y0 + ri * lh + size * 0.36
+                base = f"\\fn{P.fs}\\fs{size * k:.0f}\\bord0\\shad0\\1c{P.col(fg)}"
+                org = f"\\org({P.cx:.0f},{P.cy:.0f})"
+                aa = a
+                if P.T.get("tear") and i == f["i"] and f["first"] and rnd.random() < 0.6 and b - a > .25:
+                    aa = P.tear(a, b, t, x, yb, size * k, 1, base, rnd, an=1, top=yb - size * k * 1.0, bot=yb + size * k * .1)
+                if zoom:                                    # масштаб від центру кадру: кожне слово ще й роз'їжджається
+                    ms = int((b - aa) * 1000)
+                    X_, Y_ = P.cx + (x - P.cx) * 5.6, P.cy + (yb - P.cy) * 5.6
+                    m = b - .26
+                    P.ev(5, aa, m, f"{{\\an1\\pos({x:.0f},{yb:.0f}){base}}}{E._esc(t, False)}")
+                    for q in range(8):                      # рух із прискоренням — короткими відрізками
+                        u0, u1 = (q / 8) ** 2.4, ((q + 1) / 8) ** 2.4
+                        p = lambda u: (x + (X_ - x) * u, yb + (Y_ - yb) * u, 100 + 460 * u)
+                        (xa, ya, sa), (xb, yb2, sb) = p(u0), p(u1)
+                        P.ev(5, m + .26 * q / 8, m + .26 * (q + 1) / 8, f"{{\\an1\\move({xa:.0f},{ya:.0f},{xb:.0f},{yb2:.0f}){base}\\fscx{sa:.0f}\\fscy{sa:.0f}\\t(\\fscx{sb:.0f}\\fscy{sb:.0f})}}{E._esc(t, False)}")
+                else:
+                    P.ev(5, aa, b, f"{{\\an1\\pos({x:.0f},{yb:.0f}){base}}}{E._esc(t, False)}")
+            x += wv + P.w_small(" ", size) * .8
+
+
+def deco(P, wins):
+    """Маленька прикраса внизу й підпис каналу."""
+    T, st, S_, X = P.T, P.st, P.S, P.X
+    kind = T.get("deco")
+    y = P.H * (0.93 if P.H <= P.W else 0.9)
+    cap = str(st.get("logo_text") or "").strip() if T.get("caption", "deco") != "none" else ""
+    R = S_ * {"star": 0.018, "flower": 0.026, "dot": 0.008}.get(kind, 0.018)
+    for a, b, lt in wins:
+        fg = P.dark if lt else P.light
+        if kind == "star":                                  # на світлому — контур, на темному — суцільна
+            tags = f"\\1a&HFF&\\bord{max(1.2, S_ * .0022):.1f}\\3c{X.col(fg)}" if lt else ""
+            P.ev(8, a, b, f"{{\\an7\\pos({P.cx - R:.0f},{y - R:.0f})\\bord0\\shad0\\1c{X.col(fg)}{tags}\\p1}}{X._star5_path(R)}{{\\p0}}")
+        elif kind == "flower":
+            z, ms = (a * 40) % 360, int((b - a) * 1000)
+            P.ev(8, a, b, f"{{\\an7\\pos({P.cx - R:.0f},{y - R:.0f})\\org({P.cx:.0f},{y:.0f})\\shad0\\1c{X.col(X.mix(fg, P.light if lt else P.dark, .35))}"
+                          f"\\bord{max(1, S_ * .0018):.1f}\\3c{X.col(fg)}\\frz{-z:.1f}\\t(0,{ms},\\frz{-(z + ms * .04):.1f})\\p1}}{flower(R)}{{\\p0}}")
+        elif kind == "dot":
+            P.ev(8, a, b, f"{{\\an7\\pos({P.cx:.0f},{y:.0f})\\bord0\\shad0\\1c{X.col(fg)}\\p1}}{X.ellipse_path(0, 0, R, R)}{{\\p0}}")
+        if cap:
+            P.ev(8, a, b, f"{{\\an8\\pos({P.cx:.0f},{(y + R * 1.7) if kind else (P.H * .92):.0f})\\fn{P.fs}\\fs{max(10, round(S_ * .021))}\\bord0\\shad0"
+                          f"\\1c{X.col(fg)}\\1a&H50&}}{E._esc(cap, False)}")
