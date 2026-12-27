@@ -4,7 +4,7 @@ from core import *
 from library import *
 from production import *
 
-MODULE_VERSION = "85"
+MODULE_VERSION = "86"
 
 
 # ============================================================ черга роликів ==

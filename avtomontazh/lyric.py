@@ -9,7 +9,7 @@
   • маленька глянцева зірка-логотип, що обертається, внизу по центру.
 Усе рендериться одним проходом FFmpeg + libass (без покадрового Python).
 """
-MODULE_VERSION = "85"          # має збігатися з версією app.py
+MODULE_VERSION = "86"          # має збігатися з версією app.py
 import math
 import os
 import random
@@ -54,6 +54,8 @@ THEMES = {
     "rose_dusk":  {"name": "Рожевий захід", "dark": "#2a0000", "light": "#e88278"},
     "wine_cream": {"name": "Бордо і крем", "dark": "#340000", "light": "#fcd9a4"},
     "soft_mono":  {"name": "М'яке чорно-біле", "dark": "#0b0b0b", "light": "#f0f0f0"},
+    "note_red":   {"name": "Темно-червоне", "dark": "#4a0000", "light": "#f7efe2"},
+    "laptop":     {"name": "Ніч і екран", "dark": "#050507", "light": "#ffffff"},
     "wine_sand":  {"name": "Бордо і пісок", "dark": "#2e0002", "light": "#f7d9a2"},
 }
 
@@ -206,6 +208,14 @@ TEMPLATES = {
                   "look": {"theme": "typed", "intro": False, "drops": False, "grunge": False, "flicker": False,
                            "logo": False, "switch_bg": True, "max_words": 6, "sticker": False},
                   "small": "Avt Narrow", "big": "Avt Narrow", "mix": "softlight_phrases", "small_k": 0.082, "caption": "deco"},
+    "notes": {"name": "Нотки", "desc": "Ряд нот заповнюється світлом слово за словом, під ним дрібний рядок; темно-червоне світло дихає разом зі співом",
+              "look": {"theme": "note_red", "intro": False, "drops": False, "grunge": False, "flicker": False,
+                       "logo": False, "switch_bg": True, "max_words": 5, "sticker": False},
+              "small": "Avt Round", "big": "Avt Round", "mix": "notes_phrases", "small_k": 0.050, "vignette": 0.72, "caption": "deco"},
+    "laptop": {"name": "Екран ноутбука", "desc": "Темна кімната, на екрані ноутбука гортаються рядки пісні: той, що звучить, світиться, решта тьмяніє",
+               "look": {"theme": "laptop", "intro": False, "drops": False, "grunge": False, "flicker": False,
+                        "logo": False, "switch_bg": False, "max_words": 6, "sticker": False},
+               "small": "Avt Geo", "big": "Avt Geo", "mix": "laptop_phrases", "grain": 6, "vignette": 0.3, "caption": "none"},
     "trail": {"name": "Шлейф", "desc": "Слова в'їжджають збоку й лишають за собою прозорий слід; рядок стоїть драбинкою й повільно хилиться",
               "look": {"theme": "typed", "intro": False, "drops": False, "grunge": False, "flicker": False,
                        "logo": False, "switch_bg": True, "max_words": 5, "sticker": False},
@@ -1428,9 +1438,12 @@ TEMPLATE_MOODS = {
     "subs": ["мінімал"], "aqua": ["ніжне", "весело"], "stories": ["весело", "мінімал"], "typewriter": ["ретро", "сумне"], "glitch": ["енергійне", "нічне"], "polaroid": ["ніжне", "ретро"],
     "comic": ["весело", "енергійне"], "space": ["нічне", "сумне", "ніжне"], "swiss": ["мінімал", "енергійне"],
     "redroom": ["нічне", "енергійне"], "tape": ["ретро", "енергійне"], "violet": ["нічне", "ніжне"],
-    "letters": ["мінімал", "сумне"], "wine": ["ретро", "енергійне"], "trail": ["мінімал", "сумне"], "loud": ["енергійне", "мінімал"], "minimal": ["мінімал", "ніжне"], "softlight": ["сумне", "ніжне"],
+    "letters": ["мінімал", "сумне"], "wine": ["ретро", "енергійне"], "trail": ["мінімал", "сумне"], "loud": ["енергійне", "мінімал"], "notes": ["ніжне", "сумне"], "laptop": ["нічне", "сумне"], "minimal": ["мінімал", "ніжне"], "softlight": ["сумне", "ніжне"],
     "shards": ["енергійне", "мінімал"], "dusk": ["ніжне", "весело"], "ember": ["ретро", "енергійне"],
 }
+
+# найновіші шаблони (за роликами) — своя кнопка у фільтрі
+TEMPLATE_NEW = ("redroom", "tape", "violet", "letters", "wine", "trail", "shards", "dusk", "ember", "loud", "minimal", "softlight", "notes", "laptop")
 
 
 def polaroid_box(W, H):

@@ -8,7 +8,7 @@ from extras import *
 from rqueue import *
 from updates import updates_state, updates_action, work_left
 
-MODULE_VERSION = "85"
+MODULE_VERSION = "86"
 
 
 def _desk():
@@ -126,7 +126,7 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/lyric_config":
                 return self.send_json({"look": lyric_look(), "factory": LY.LYRIC_DEFAULTS,
                                        "themes": LY.THEMES, "formats": {k: v[2] for k, v in LY.LYRIC_FORMATS.items() if not k.startswith("_")},
-                                       "templates": {k: {"name": v["name"], "desc": v["desc"], "look": v["look"], "mood": LY.TEMPLATE_MOODS.get(k, [])}
+                                       "templates": {k: {"name": v["name"], "desc": v["desc"], "look": v["look"], "mood": (["нові"] if k in LY.TEMPLATE_NEW else []) + LY.TEMPLATE_MOODS.get(k, [])}
                                                      for k, v in LY.TEMPLATES.items()},
                                        "songs_dir": str(songs_dir()), "out_dir": str(OUT_DIR),
                                        "ui": load_settings().get("ui", {}), "warnings": FILE_WARNINGS + E.environment_check(),

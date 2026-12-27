@@ -7,7 +7,7 @@ import random
 
 import engine as E
 
-MODULE_VERSION = "85"
+MODULE_VERSION = "86"
 
 
 def cuts(phrases):
@@ -506,6 +506,206 @@ def softlight_phrases(L, info, phrases, total, W, H, st, T, dark, light, seed, i
     info["bg_at"] = wins
     info["fx"] = {k: T[k] for k in ("vignette", "spot", "grain", "ramp") if T.get(k)}
     deco(P, wins)
+
+
+def notes_phrases(L, info, phrases, total, W, H, st, T, dark, light, seed, intro):
+    """Ряд нот: по одній на слово (не більше шести). Нота, на якій зараз слово, заповнюється; фон дихає в такт словам."""
+    P = Pen(L, info, W, H, st, T, dark, light, seed)
+    X, S_, seq = P.X, P.S, cuts(phrases)
+    small_v = 1.25 if H > W * 1.3 else 1
+    first = seq[0]["t0"] if seq else total
+    op = first - intro > .8
+    wins = [(intro, first, op and not P.bgfix), (first, total + .1, False)] if first > intro + .01 else [(intro, total + .1, False)]
+    if op:                                                   # світла заставка з маленькою зіркою
+        P.bg(intro, first, P.light)
+        R, c = S_ * .03 * small_v, (P.light if P.bgfix else "#140000")
+        ms = int((first - intro) * 1000)
+        P.ev(5, intro, first, f"{{\\an7\\pos({P.cx - R:.0f},{P.cy - R:.0f})\\org({P.cx:.0f},{P.cy:.0f})\\bord0\\shad0\\1c{X.col(c)}\\fscx20\\fscy20\\frz-40"
+                              f"\\t(0,350,.5,\\fscx100\\fscy100\\frz0)\\t({max(350, ms - 260)},{ms},2,\\fscx0\\fscy0\\frz60)\\p1}}{X._star5_path(R)}{{\\p0}}")
+    # фон: на кожному слові спалахує й плавно темнішає — вісьмома сходинками, які на око зливаються
+    if not P.bgfix:
+        shades = [X.mix(P.dark, "#000000", .08 + .80 * q / 7) for q in range(8)]
+        for n, sc in enumerate(seq):
+            a, end = sc["t0"], seq[n + 1]["t0"] if n + 1 < len(seq) else total + .1
+            for q, c in enumerate(shades):
+                b = min(end, a + .085 * (1 + q * .22)) if q < 7 else end
+                if b > a:
+                    P.bg(a, b, c)
+                a = b
+                if a >= end - .001:
+                    break
+    ns = S_ * .105 * P.k * small_v
+    off = X.mix(P.light, "#5a0000", .35) if not P.bgfix else P.light
+    for k, ph in enumerate(phrases):
+        ws, t1 = ph["words"], ph["_end"]
+        n = max(1, min(6, len(ws)))
+        step, y = ns * 1.02, P.cy - ns * .62
+        while step * n > W * .86:
+            ns, step = ns * .93, step * .93
+        x0 = P.cx - step * (n - 1) / 2 - ns * .55
+        a0 = ph["start"]
+        for i in range(n):
+            j = i if len(ws) <= 6 else round(i * (len(ws) - 1) / 5)
+            t = ws[j]["_t"]
+            nx = ws[min(len(ws) - 1, j + 1)]["_t"] if j + 1 < len(ws) else t1
+            path, x = X._note_path(ns), x0 + i * step
+            hop = -ns * (.06 if i % 2 else -.02)
+            P.ev(5, a0, t1, f"{{\\an7\\pos({x:.0f},{y + hop:.0f})\\1a&HFF&\\bord{max(1.2, S_ * .0024):.1f}\\shad0\\3c{X.col(off)}\\fad(60,0)\\p1}}{path}{{\\p0}}")
+            dur = max(120, int(min(.7, (nx - t) * .85) * 1000))
+            # заповнення знизу вгору
+            P.ev(6, t, t1, f"{{\\an7\\pos({x:.0f},{y + hop:.0f})\\bord0\\shad0\\1c{X.col(ws[j].get('color') or P.light)}"
+                           f"\\clip(0,{y + hop + ns:.0f},{W},{H})\\t(0,{dur},.7,\\clip(0,{y + hop - ns * .1:.0f},{W},{H}))\\p1}}{path}{{\\p0}}")
+        for sc in [c for c in seq if c["k"] == k]:
+            tx = [t.upper() for t in sc["texts"]] if st.get("uppercase") else sc["texts"]
+            P.small(sc["t0"], sc["t1"], tx[:sc["i"] + 1], tx, sc["w"].get("color") or P.light, None, y=P.cy + ns * .85)
+            icon_tr(P, {**sc, "first": True}, phrases, P.light, sc["t0"], sc["t1"])
+        nx = phrases[k + 1]["start"] if k + 1 < len(phrases) else total
+        if nx - t1 > .9 and k + 1 < len(phrases):
+            dots(P, t1 + .12, nx - .05, P.light)
+    # ескізне колечко внизу, що повільно крутиться
+    y, R = H * (.92 if H <= W else .9), S_ * .026
+    rnd, pts = random.Random(seed), []
+    for turn in range(3):
+        rx, ry, ph0 = R * rnd.uniform(.86, 1.05), R * rnd.uniform(.55, .72), rnd.uniform(-.3, .3)
+        pts.append("m " + " l ".join(f"{R * 1.2 + rx * math.cos(u * math.pi / 14) * math.cos(ph0) - ry * math.sin(u * math.pi / 14) * math.sin(ph0):.1f} "
+                                     f"{R * 1.2 + rx * math.cos(u * math.pi / 14) * math.sin(ph0) + ry * math.sin(u * math.pi / 14) * math.cos(ph0):.1f}" for u in range(29)))
+    a = first if op else intro
+    if total - a > .1:
+        P.ev(4, a, total, f"{{\\an7\\pos({P.cx - R * 1.2:.0f},{y - R * 1.2:.0f})\\org({P.cx:.0f},{y:.0f})\\1a&HFF&\\bord{max(1, S_ * .0013):.1f}\\shad0\\3c{X.col(P.light)}\\3a&H50&"
+                          f"\\t(0,{int((total - a) * 1000)},\\frz{-(total - a) * 34:.0f})\\p1}}{' '.join(pts)}{{\\p0}}")
+    cap = str(st.get("logo_text") or "").strip()
+    if cap:
+        for a, b, l in wins:
+            P.ev(8, a, b, f"{{\\an8\\pos({P.cx:.0f},{y + R * 1.6:.0f})\\fn{P.fs}\\fs{max(10, round(S_ * .021))}\\bord0\\shad0\\1c{X.col('#140000' if l else P.light)}\\1a&H50&}}{E._esc(cap, False)}")
+    info["bg_at"] = wins
+    info["fx"] = {q: T[q] for q in ("vignette", "spot", "grain", "ramp") if T.get(q)}
+
+
+def _rr(x0, y0, x1, y1, r):
+    k = r * .45
+    return (f"m {x0 + r:.0f} {y0:.0f} l {x1 - r:.0f} {y0:.0f} b {x1 - k:.0f} {y0:.0f} {x1:.0f} {y0 + k:.0f} {x1:.0f} {y0 + r:.0f} "
+            f"l {x1:.0f} {y1 - r:.0f} b {x1:.0f} {y1 - k:.0f} {x1 - k:.0f} {y1:.0f} {x1 - r:.0f} {y1:.0f} "
+            f"l {x0 + r:.0f} {y1:.0f} b {x0 + k:.0f} {y1:.0f} {x0:.0f} {y1 - k:.0f} {x0:.0f} {y1 - r:.0f} "
+            f"l {x0:.0f} {y0 + r:.0f} b {x0:.0f} {y0 + k:.0f} {x0 + k:.0f} {y0:.0f} {x0 + r:.0f} {y0:.0f}")
+
+
+def laptop_phrases(L, info, phrases, total, W, H, st, T, dark, light, seed, intro):
+    """Ноутбук у темній кімнаті: екран і клавіатура — дві площини в перспективі, на екрані гортаються рядки."""
+    P = Pen(L, info, W, H, st, T, dark, light, seed)
+    X, S_ = P.X, P.S
+    vert = H > W * 1.05
+    cx, hinge = W / 2, H * (.665 if vert else .70)
+    sw = W * .82 if vert else min(W * .80, H * 1.08)
+    sh = min(sw * .98, H * .52) if vert else sw * .56
+    if H == W:
+        sh = H * .54
+    tilt, lean = -2.0, 8                                    # легкий поворот кадру, наче знято з рук
+    scr = f"\\org({cx:.0f},{hinge:.0f})\\frx{-lean}\\fry4\\frz{tilt}"
+    key = f"\\org({cx:.0f},{hinge:.0f})\\frx58\\fry3\\frz{tilt}"
+    x0, x1, y1 = cx - sw / 2, cx + sw / 2, hinge - S_ * .012
+    y0 = y1 - sh
+    bez = S_ * .02
+    T0, T1 = 0, total + .1
+
+    def fix(layer, path, color, tags="", plane=""):
+        P.ev(layer, T0, T1, f"{{\\an7\\pos(0,0)\\bord0\\shad0\\1c{X.col(color)}{tags}{plane}\\p1}}{path}{{\\p0}}")
+
+    if not P.bgfix:                                          # кімната: два далекі вогники
+        fix(0, X.ellipse_path(W * .10, H * .13, S_ * .16, S_ * .10), "#7a0d12", f"\\1a&H60&\\blur{S_ * .07:.0f}")
+        fix(0, X.ellipse_path(W * .93, H * .20, S_ * .10, S_ * .13), "#0f5a34", f"\\1a&H70&\\blur{S_ * .06:.0f}")
+    # клавіатура: корпус, підсвітка, клавіші
+    kw, kh = sw * 1.05, sh * (.95 if vert else 1.0)
+    kx0, ky0 = cx - kw / 2, hinge
+    for q in range(8):                                       # смугами: надто близький край libass відкидає разом з усією фігурою
+        fix(1, rect(kx0, ky0 + kh * q * .11, kx0 + kw, ky0 + kh * (q * .11 + .115)), "#0d0d11", "", key)
+    fix(1, rect(kx0 + kw * .05, ky0 + kh * .10, kx0 + kw * .95, ky0 + kh * .62), "#8fa3c8", f"\\1a&HA8&\\blur{S_ * .006:.1f}", key)
+    rows, keys, kyy = [("1234567890", 0), ("QWERTYUIOP", .0), ("ASDFGHJKL", .3), ("ZXCVBNM", .8)], [], ky0 + kh * .115
+    cell, rh = kw * .9 / 11.4, kh * .098
+    for ri, (chars, sh_) in enumerate(rows):
+        x = kx0 + kw * .05 + cell * .1
+        cells = [1 + sh_ if sh_ else .7] + [1] * len(chars)
+        rest = 11.2 - sum(cells)
+        cells.append(max(.7, rest))
+        for ci, cw in enumerate(cells):
+            keys.append(_rr(x, kyy, x + cell * cw - cell * .09, kyy + rh * .88, S_ * .006))
+            if 0 < ci <= len(chars):
+                P.ev(2, T0, T1, f"{{\\an5\\pos({x + cell * (cw - .09) / 2:.0f},{kyy + rh * .44:.0f})\\fnAvt Swiss\\fs{rh * .50:.0f}\\bord0\\shad0\\1c{X.col('#aebbd6')}\\1a&H58&{key}}}{chars[ci - 1]}")
+            x += cell * cw
+        kyy += rh
+    x = kx0 + kw * .05 + cell * .1
+    for cw in (1, 1, 1, 5.2, 1, 1, 1):
+        keys.append(_rr(x, kyy, x + cell * cw - cell * .09, kyy + rh * .88, S_ * .006))
+        x += cell * cw
+    fix(1, " ".join(keys), "#0a0a0d", "", key)
+    fix(1, _rr(cx - kw * .16, ky0 + kh * .70, cx + kw * .16, ky0 + kh * .95, S_ * .012), "#121217", "", key)
+    fix(2, rect(kx0 + kw * .04, ky0, kx0 + kw * .96, ky0 + kh * .05), "#c9d6f2", f"\\1a&HD0&\\blur{S_ * .012:.0f}", key)   # відсвіт екрана на корпусі
+    # екран
+    fix(1, _rr(x0 - bez, y0 - bez, x1 + bez, y1 + bez * .8, S_ * .03), "#16161b", "", scr)
+    fix(1, _rr(x0 - bez * .5, y0 - bez * .5, x1 + bez * .5, y1 + bez * .4, S_ * .022), "#030304", "", scr)
+    face = X.mix(P.dark, "#2a2d3a", .55) if not P.bgfix else "#14151b"
+    fix(2, _rr(x0, y0, x1, y1, S_ * .012), face, "", scr)
+    fix(2, X.ellipse_path(cx, (y0 + y1) / 2, sw * .26, sh * .20), X.mix(face, "#5a6076", .5), f"\\1a&H80&\\blur{S_ * .09:.0f}", scr)
+    # рядок гравця внизу екрана
+    py, pxa, pxb, hh = y1 - sh * .075, x0 + sw * .07, x1 - sw * .07, max(2, S_ * .005)
+    fix(3, rect(pxa, py, pxb, py + hh), "#ffffff", "\\1a&HB8&", scr)
+    P.ev(4, T0, T1, f"{{\\an7\\pos({pxa:.0f},{py:.0f})\\bord0\\shad0\\1c{X.col(P.light)}\\1a&H20&\\fscx0\\t(0,{int(total * 1000)},\\fscx100){scr}\\p1}}{rect(0, 0, pxb - pxa, hh)}{{\\p0}}")
+    # рядки пісні
+    size = S_ * (.066 if vert else .060) * P.k
+    pad, lh = sw * .07, 1.12
+    mid, room = (y0 + y1 - sh * .1) / 2, sh * .40
+    tx = [[(str(w["text"]).strip().upper() if st.get("uppercase") else str(w["text"]).strip()) for w in ph["words"]] for ph in phrases]
+    while size > 8 and any(P.w_small(w, size) > sw - pad * 2 for l in tx for w in l):
+        size *= .94
+    blocks, y = [], 0.0
+    for l in tx:
+        ln = X._wrap_balanced(l, P.ms, size, sw - pad * 2) if P.ms else [l]
+        h = len(ln) * size * lh
+        blocks.append((y + h / 2, h, ln))
+        y += h + size * .62
+    marks = [intro] + [ph["start"] for ph in phrases] + [total + .1]
+    for m in range(len(marks) - 1):                          # відрізок m: поточний рядок m−1 (0 — ще до пісні)
+        a, b, cur = marks[m], marks[m + 1], m - 1
+        if b - a < .02 or not blocks:
+            continue
+        off1 = blocks[max(0, cur)][0]
+        off0 = blocks[max(0, cur - 1)][0] if cur > 0 else off1
+        ms = min(380, int((b - a) * 800))
+        for j in range(max(0, cur - 4), min(len(blocks), cur + 7)):
+            yc, h, ln = blocks[j]
+            ya, yb = mid + yc - off0, mid + yc - off1
+            d0, d1 = (min(1.0, max(0.0, abs(q - mid) - size * .7) / room) for q in (ya, yb))
+            if d0 >= 1 and d1 >= 1:
+                continue
+            al = lambda d, on: int(255 * (1 - (1 - d) ** 1.2 * (1 if on else .36))) if d < 1 else 255
+            on = j == cur
+            was = j == cur - 1
+            aa, ab = al(d0, was), al(d1, on)
+            bl = S_ * .0065
+            body = []
+            if on:                                           # слова світлішають тоді, коли їх співають
+                n = 0
+                for part in ln:
+                    seg = []
+                    for wd in part:
+                        t = max(0, int((phrases[j]["words"][n]["_t"] - a) * 1000)) if n < len(phrases[j]["words"]) else 0
+                        cw = phrases[j]["words"][n].get("color") or P.light if n < len(phrases[j]["words"]) else P.light
+                        lo = X.mix(face, "#ffffff", .42)
+                        seg.append(f"{{\\1c{X.col(cw if t < 25 else lo)}" + (f"\\t({t},{t + 90},\\1c{X.col(cw)})" if t >= 25 else "") + f"}}{E._esc(wd, False)}")
+                        n += 1
+                    body.append(" ".join(seg))
+            else:
+                body = [E._esc(" ".join(p), False) for p in ln]
+            txt = "\\N".join(body)
+            mv = f"\\move({x0 + pad:.0f},{ya:.0f},{x0 + pad:.0f},{yb:.0f},0,{ms})" if abs(ya - yb) > .5 else f"\\pos({x0 + pad:.0f},{yb:.0f})"
+            P.ev(5, a, b, f"{{\\an4{mv}{scr}\\fn{P.fs}\\fs{size:.0f}\\q2\\bord0\\shad0\\1c{X.col(P.light)}\\alpha&H{aa:02X}&\\blur{d0 * bl:.1f}"
+                          f"\\t(0,{ms},\\alpha&H{ab:02X}&\\blur{d1 * bl:.1f})}}{txt}")
+        if cur >= 0:
+            icon_tr(P, {"w": {}, "k": cur, "i": 0}, phrases, P.light, a, min(b, phrases[cur]["_end"]))
+    cap = str(st.get("logo_text") or "").strip()
+    if cap:
+        P.ev(4, T0, T1, f"{{\\an5\\pos({cx:.0f},{y1 - sh * .04:.0f}){scr}\\fnAvt Swiss\\fs{max(9, S_ * .019):.0f}\\bord0\\shad0\\1c&HFFFFFF&\\1a&H70&}}{E._esc(cap, False)}")
+    info["bg_at"] = [(intro, total + .1, False)]
+    info["fx"] = {q: T[q] for q in ("vignette", "spot", "grain", "ramp") if T.get(q)}
 
 
 def flips(P, phrases, seq, total, intro, by="word", start=False, pattern=None):

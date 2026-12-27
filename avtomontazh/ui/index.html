@@ -4314,8 +4314,12 @@ function lookOptions(box, look, onChange, withReset) {
 SG.tplUrl = {}; SG.tplQueue = null;
 async function loadTplPreviews() {
   if (SG.tplQueue) return; SG.tplQueue = true;
-  for (const k of Object.keys(SG.templates || {})) {
-    if (SG.tplUrl[k]) continue;
+  // спершу ті картки, які зараз видно на екрані (і з вибраного фільтра), решта — потім
+  const tried = new Set(), seen = k => { const el = $(`#lkTpl .tpl[data-k="${k}"]`); if (!el || el.classList.contains('hidden')) return 2;
+    const r = el.getBoundingClientRect(); return r.width && r.bottom > 0 && r.top < innerHeight ? 0 : 1; };
+  for (;;) {
+    const left = Object.keys(SG.templates || {}).filter(k => !SG.tplUrl[k] && !tried.has(k)); if (!left.length) break;
+    const k = left.map((x, i) => [seen(x), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1])[0][2]; tried.add(k);
     try { const r = await api('/api/template_preview', {template: k}); if (r.url) { SG.tplUrl[k] = r.url; setTplVideo(k); } } catch (e) {}
   }
   SG.tplQueue = null;
@@ -6476,7 +6480,7 @@ renderTemplates = function () {
   _renderTemplates18();
   const box = $('#lkTpl'); if (!box || !SG.templates) return;
   if (!$('#lkMood')) {
-    const moods = [...new Set(Object.values(SG.templates).flatMap(t => t.mood || []))];
+    const moods = [...new Set(Object.values(SG.templates).flatMap(t => t.mood || []))].sort((a, b) => (b === 'нові') - (a === 'нові'));
     box.insertAdjacentHTML('beforebegin', `<div class="seg lkmood" id="lkMood" title="Показати шаблони під настрій пісні"><button data-m="" class="on">Усі</button>${moods.map(m => `<button data-m="${m}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div>`);
     $$('#lkMood button').forEach(b => b.onclick = () => { TMOOD = b.dataset.m; $$('#lkMood button').forEach(x => x.classList.toggle('on', x === b)); renderTemplates(); });
   }
@@ -7664,9 +7668,10 @@ function focusMode(on) {
 // --- Д74: «Що нового» після оновлення
 (function () {
   const NEWS = [
-    ['Новий шаблон «Гучно»', 'Кожне слово на весь екран важкими хвилястими літерами, глибока тінь по краях.'],
-    ['Новий шаблон «Мінімал»', 'Одне-два дрібні жирні слова по центру з м\'яким сяйвом довкола.'],
-    ['Новий шаблон «Розмите світло»', 'Фон повільно світлішає й гасне, слова наводяться на різкість.'],
+    ['Новий шаблон «Нотки»', 'Ряд нот заповнюється світлом слово за словом, червоне світло дихає разом зі співом.'],
+    ['Новий шаблон «Екран ноутбука»', 'Темна кімната, на екрані ноутбука гортаються рядки, той, що звучить, світиться.'],
+    ['Фільтр «Нові» у шаблонах', '14 нових шаблонів в одному місці. Вони вже є і в «Здивуй мене», і в «Підібрати шаблон», а їхні кольори — серед палітр.'],
+    ['Приклади шаблонів з\'являються швидше', 'Спершу ті, що на екрані; після оновлення програми вони більше не робляться наново без потреби.'],
   ];
   api('/api/lyric_config').then(c => {
     const v = String(c.version || ''), seen = LS.get('avt_seen_ver');
@@ -8447,12 +8452,12 @@ playVideo = function (src, title) {
 // ================================================================ «Здивуй мене» і досягнення
 // ---------------------------------------------------------------- «Здивуй мене»: оформлення під настрій пісні
 const MOODS = {
-  energetic: {name: 'Енергійна', emo: '⚡', tpl: ['glitch', 'redfilm', 'comic', 'oneword', 'neon', 'cutout', 'swiss'], parts: ['sparks', '', ''], frame: ['film', '', '', 'corners'], grad: ['#ff9a3c,#ff3c7d', '#ff4dd2,#4dffea', '', ''], beat: true},
-  dance:     {name: 'Танцювальна', emo: '💃', tpl: ['neon', 'oneword', 'stories', 'cutout', 'comic', 'chat'], parts: ['sparks', 'bokeh', ''], frame: ['', '', 'corners'], grad: ['#4de1ff,#7c5cff', '#ff4dd2,#4dffea', ''], beat: true},
-  romantic:  {name: 'Романтична', emo: '💗', tpl: ['pink', 'polaroid', 'aqua', 'hand', 'star'], parts: ['hearts', 'bokeh', ''], frame: ['', 'line'], grad: ['#ff9a3c,#ff3c7d', '', ''], beat: false},
-  sad:       {name: 'Сумна', emo: '🌧', tpl: ['star', 'sand', 'cinema', 'credits', 'hand', 'space', 'typewriter'], parts: ['snow', '', ''], frame: ['line', '', ''], grad: [''], beat: false},
-  calm:      {name: 'Спокійна', emo: '🌿', tpl: ['aqua', 'hand', 'typewriter', 'polaroid', 'subs', 'stories', 'swiss'], parts: ['bokeh', '', ''], frame: ['', '', 'line'], grad: [''], beat: false},
-  dreamy:    {name: 'Мрійлива', emo: '🌙', tpl: ['space', 'sand', 'disc', 'star', 'aqua', 'pink'], parts: ['snow', 'bokeh', ''], frame: [''], grad: ['#ffe29a,#d4a017', '#4de1ff,#7c5cff', ''], beat: false},
+  energetic: {name: 'Енергійна', emo: '⚡', tpl: ['redroom', 'tape', 'wine', 'shards', 'ember', 'loud', 'glitch', 'redfilm', 'comic', 'oneword', 'neon', 'cutout', 'swiss'], parts: ['sparks', '', ''], frame: ['film', '', '', 'corners'], grad: ['#ff9a3c,#ff3c7d', '#ff4dd2,#4dffea', '', ''], beat: true},
+  dance:     {name: 'Танцювальна', emo: '💃', tpl: ['tape', 'loud', 'shards', 'dusk', 'neon', 'oneword', 'stories', 'cutout', 'comic', 'chat'], parts: ['sparks', 'bokeh', ''], frame: ['', '', 'corners'], grad: ['#4de1ff,#7c5cff', '#ff4dd2,#4dffea', ''], beat: true},
+  romantic:  {name: 'Романтична', emo: '💗', tpl: ['dusk', 'violet', 'minimal', 'pink', 'polaroid', 'aqua', 'hand', 'star'], parts: ['hearts', 'bokeh', ''], frame: ['', 'line'], grad: ['#ff9a3c,#ff3c7d', '', ''], beat: false},
+  sad:       {name: 'Сумна', emo: '🌧', tpl: ['softlight', 'trail', 'letters', 'notes', 'laptop', 'star', 'sand', 'cinema', 'credits', 'hand', 'space', 'typewriter'], parts: ['snow', '', ''], frame: ['line', '', ''], grad: [''], beat: false},
+  calm:      {name: 'Спокійна', emo: '🌿', tpl: ['minimal', 'letters', 'softlight', 'notes', 'aqua', 'hand', 'typewriter', 'polaroid', 'subs', 'stories', 'swiss'], parts: ['bokeh', '', ''], frame: ['', '', 'line'], grad: [''], beat: false},
+  dreamy:    {name: 'Мрійлива', emo: '🌙', tpl: ['violet', 'laptop', 'dusk', 'notes', 'space', 'sand', 'disc', 'star', 'aqua', 'pink'], parts: ['snow', 'bokeh', ''], frame: [''], grad: ['#ffe29a,#d4a017', '#4de1ff,#7c5cff', ''], beat: false},
 };
 function surpriseLooks(mood, n, avoid) {
   const M = MOODS[mood] || MOODS.calm, T = SG.templates || {}, pick = a => a[Math.floor(Math.random() * a.length)];

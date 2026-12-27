@@ -2,7 +2,7 @@
 """Автомонтаж — Бібліотека пісень: папки, обкладинки, тексти, шаблони-приклади."""
 from core import *
 
-MODULE_VERSION = "85"
+MODULE_VERSION = "86"
 
 
 # ============================================================ бібліотека пісень з папки
@@ -321,6 +321,23 @@ def lyric_look():
 
 
 PREVIEW_LOCK = threading.Lock()
+_DRAW_SHA = None
+
+
+def _draw_sha():
+    """Відбиток коду малювання (без номера версії): приклади шаблонів переробляються, лише коли змінилось саме малювання."""
+    global _DRAW_SHA
+    if not _DRAW_SHA:
+        h = hashlib.sha1()
+        for n in ("lyric.py", "styles.py"):
+            try:
+                h.update(re.sub(r'MODULE_VERSION = "\d+"', "", (E.APP_DIR / n).read_text(encoding="utf-8")).encode())
+            except OSError:
+                h.update(APP_VERSION.encode())
+        _DRAW_SHA = h.hexdigest()
+    return _DRAW_SHA
+
+
 PREVIEW_DEMO = [("Ти мій світ", 0.5), ("і моя весна", 2.1), ("baby trust me now", 3.7), ("кохання назавжди", 5.6)]
 
 
@@ -331,7 +348,7 @@ def template_preview(req):
         return {"error": "Немає такого шаблону"}
     look = {**LY.LYRIC_DEFAULTS, **LY.TEMPLATES[t]["look"], "template": t,
             "logo_text": (lyric_look().get("logo_text") or "MusicL.F.")}
-    key = hashlib.sha1(json.dumps([look, LY.SEG_VER, APP_VERSION], sort_keys=True).encode()).hexdigest()[:10]
+    key = hashlib.sha1(json.dumps([look, LY.SEG_VER, _draw_sha()], sort_keys=True).encode()).hexdigest()[:10]
     out = E.DATA_DIR / "previews" / f"{t}_{key}.mp4"
     with PREVIEW_LOCK:
         if not out.exists():
@@ -350,4 +367,10 @@ def template_preview(req):
             LY.render_lyric(p, tmp, wd, encoder="x264", cache_dir=Path(wd) / "c")
             os.replace(tmp, out)
             shutil.rmtree(wd, ignore_errors=True)
+            for old in out.parent.glob(f"{t}_*.mp4"):      # приклади попередніх версій більше не потрібні
+                if old != out:
+                    try:
+                        old.unlink()
+                    except OSError:
+                        pass
     return {"url": f"/media/{register_file(out, 'preview')}"}
