@@ -1,8 +1,8 @@
 {
  "app": "avtomontazh",
- "version": "83",
+ "version": "84",
  "date": "2026-12-27",
- "commit": "8061dc4cca5cb4977d1e277894bdcb59c7ecc76b",
+ "commit": "5589a9510e89fa4dbc4d37c13189fdcfe9da8223",
  "libs": 1,
  "files": {
   "README.txt": {
@@ -10,31 +10,31 @@
    "size": 2014
   },
   "app.py": {
-   "sha256": "606aa883980698777bd07955f640defa27739af697d195fe64a7e1c70812246a",
+   "sha256": "8757e7dad7aa3be092c5b0be07d955d7a9e5b618aa3b68eb4d052b2fd690fdf2",
    "size": 7635
   },
   "build_app.py": {
-   "sha256": "2cefaf262406078acef1de387d5477796bbf247afddcb261d25f38cbad72be5e",
+   "sha256": "6b8ed3fe125a792cefe2a495d2658ab50e9b868b13e0b00e302f213f54b4311d",
    "size": 22998
   },
   "core.py": {
-   "sha256": "ec3b76290f3b8fe83b7d41aa0b48536d0e1901adb84c237105a9d024dfddba3a",
+   "sha256": "bd8bbb08620e60cf685678d53c6ab04aee97fd71827fa22866526b81e3454fe4",
    "size": 28252
   },
   "desktop.py": {
-   "sha256": "ffc83f909289e7ab6f293914e408eee2a0a556aa12a0b74ed2facb5e617370d5",
+   "sha256": "a25f225ed465c20ce60f56788e5dc1246d4b526cbb82a4d05f9047b56a1fe0d7",
    "size": 22664
   },
   "engine.py": {
-   "sha256": "1595409cb155a08dbaec733ee099adf27ee1d60a16d10dbc71ccf472076dab7f",
+   "sha256": "4dbfe15e52aa46d114014352e953f8c1291eda788069a6f264434c6a7de5863b",
    "size": 93134
   },
   "extras.py": {
-   "sha256": "a2b1fb2b8c4dbfa5bd288b67ba42b8cb5de0c877ba394028f904112ba772dff8",
+   "sha256": "28eb2491b03f25d9ea8ab02c3006f51f6e8a9114c0226b11206480b2d827fc0a",
    "size": 49937
   },
   "falign.py": {
-   "sha256": "375904a098feea39039c35d67c840f942b0374119c7c4aba202a38b592f7c1e9",
+   "sha256": "a45b325f21c6ea2f31e2b474874c149c59bd907dbb8b7515ed04b3bddcb66c34",
    "size": 4980
   },
   "fonts/AvtAccent-Italic.ttf": {
@@ -50,8 +50,8 @@
    "size": 56624
   },
   "fonts/AvtGeo-Bold.ttf": {
-   "sha256": "0f8ee44847b3d88bb955c13829bf2293ac366729f2bd5d5b3a8af65b94395ac8",
-   "size": 119364
+   "sha256": "be2bea3c0920a6fd9507a403a2906ca329c5cb1a3cbd9d37a3908c79c087f455",
+   "size": 113264
   },
   "fonts/AvtLyricSerif-Black.otf": {
    "sha256": "04535d1d7fee3a8f0adbe93acfce513f4d8dde02481cd05d31b627f2a0716863",
@@ -66,7 +66,7 @@
    "size": 53556
   },
   "fonts/AvtScript-Regular.ttf": {
-   "sha256": "5f2b6bc8752e50717503cec918489b20eb03c66b406fda238772fe292a93c4a2",
+   "sha256": "f4324034efaa79bf7ecd94dcae34c8888ac97089fb4da6bad09305e5da637726",
    "size": 78396
   },
   "fonts/AvtSwiss-Black.otf": {
@@ -78,8 +78,8 @@
    "size": 87608
   },
   "fonts/AvtTall-Black.ttf": {
-   "sha256": "97098b631c1dbd3ab103dc3e38f00018d16d8ab98aa86a22768ca4b13de3130b",
-   "size": 71932
+   "sha256": "c4a7195a9313f0221f2270eafb0c25275deedd45c2337664509cacb57dece7e3",
+   "size": 65352
   },
   "fonts/OFL.txt": {
    "sha256": "21f52de0840594b1f8030bc728990c49c069f42ecf2dc878a02c4e21b43fa362",
@@ -122,48 +122,48 @@
    "size": 155033
   },
   "library.py": {
-   "sha256": "9345e8d3add00535af4f746aa49bdeb231e42556f37b64467ad171f908d03b1c",
+   "sha256": "9aa247e4f0d92f006acb5d2166a44977f7578816d604631a6213f1994e0e6779",
    "size": 16484
   },
   "lyric.py": {
-   "sha256": "39eddc182b3ca143cc585dc5af250f72ed94f0a467430878bf645d7efd052836",
-   "size": 208193
+   "sha256": "68e9dce7d941c6c26e98149ffd213e1482394d04378afa8c8a790c6c64919b8e",
+   "size": 210629
   },
   "production.py": {
-   "sha256": "d6bae19a163b0945b2014a5aa2fe900ec72e35df1194b13a179e474ef4f3b914",
+   "sha256": "f0b24e83aeeadce064ffbe577a1ad4e47595c2b75661b0707e8a2f068dd53bd7",
    "size": 110271
   },
   "qr.py": {
-   "sha256": "207ebbfcfab9fb3575f6dd2167ec26561de689c0b37613b713785dc311b811c7",
+   "sha256": "348859bf0ef1af749a8e930ec23e29eec4ff3703bc5b55afa2cd00928ff29cd0",
    "size": 7995
   },
   "remote.py": {
-   "sha256": "8675fe6f88ea081091d2c2b0dc3f5c97ef748f39786794b8a76a0cc63e396edf",
+   "sha256": "23dda5c5d9de1fd0682e2507056b7d664f387a64c19ba941ac8b55c12a0318c4",
    "size": 13431
   },
   "rqueue.py": {
-   "sha256": "c9605d733e94c8378631ef878f690039b290b1bd9f962518d551805740bf8b36",
+   "sha256": "4c599821870654aebef63f27a913a324632b44a73f88ddb14c83881569655161",
    "size": 16728
   },
   "server.py": {
-   "sha256": "31178f33984af085a8fe2c98c447f4ffb41cf1009da70e73e70fa9875122b0d1",
+   "sha256": "844c8c808d9be0d9ab505851ad845e2d69ddf3133fcdfc40997fb28ba42afb02",
    "size": 50613
   },
   "setup_tasks.py": {
-   "sha256": "95d5ea378f292ee5fc07945820aa5456d508cba2cb10f2581b16e9e48251815a",
+   "sha256": "9524150de914776678369a4fcc7207c16fa83f1f9723e5ae2ad618b604fdd0a1",
    "size": 11463
   },
   "styles.py": {
-   "sha256": "0e25f1147e510992d8185e29cd01e2d42db711290f4531cde406039269069b66",
-   "size": 34631
+   "sha256": "71e20953cbfbc6c4b8997e49c5baf161cec8efe0977ed4b1fdfedd517f34ed7e",
+   "size": 35281
   },
   "ui/icon.png": {
    "sha256": "73127b2b41920e37d5b3df84297863290f1127f7f74712bb7cdd551d6fb6597d",
    "size": 134084
   },
   "ui/index.html": {
-   "sha256": "1f5fdcdd88de6a4956d8a6a701e2997c290794b77520e2e21393f53299475c61",
-   "size": 1006760
+   "sha256": "b128cf9bd3f429cb2d9a154ca543a567cb1e4ea35aaf8c49a13b46651c5565c3",
+   "size": 1007006
   },
   "ui/live/LICENSE.txt": {
    "sha256": "aee17c27c1f3adcd54e9898faa6584bf18205299a89a0cec20d95d7a3c3b68af",
@@ -186,11 +186,11 @@
    "size": 13876
   },
   "updates.py": {
-   "sha256": "d24a949aabf16bda5d509fe80cade1c978c3a6b51345568186f4962cc128e80d",
+   "sha256": "e560fda619aa3745877a4804cd4cfc611138225b195a925f3d1e059b2979d7f8",
    "size": 19656
   },
   "worker.py": {
-   "sha256": "ff37e65fac3bef701688eaca28b3310ead081c0b391d36b1bc02151e7f664965",
+   "sha256": "9a63775c3539576a45ff3c0a4b5f8b0633670ea74c9a81a5c92c62b7f04d1155",
    "size": 20062
   }
  },
@@ -203,6 +203,28 @@
   "version": "75"
  },
  "history": [
+  {
+   "version": "84",
+   "date": "2026-12-27",
+   "news": [
+    [
+     "Новий шаблон «Подряпини»",
+     "Чорне й біле, величезні слова, вздовж яких ворушаться гострі скалки."
+    ],
+    [
+     "Новий шаблон «Рожевий захід»",
+     "Щоразу інший кадр: коло, смуга, поділений екран, рукописне слово на тлі великого."
+    ],
+    [
+     "Новий шаблон «Бордо і крем»",
+     "Слово спалахує кремовим світлом і пригасає, як вуглинка, у такт пісні."
+    ],
+    [
+     "Звичні українські літери",
+     "У великому вузькому шрифті «д», «л», «т», «г» мали болгарську форму. Тепер вони такі, як звикли читати."
+    ]
+   ]
+  },
   {
    "version": "83",
    "date": "2026-12-27",
