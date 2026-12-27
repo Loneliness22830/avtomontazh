@@ -2446,6 +2446,10 @@ html.asleep *,html.asleep *::before,html.asleep *::after{animation:none!importan
 [data-theme=dark]:not([data-skin]) :is(#secSettings,#sgDetails) .sec2{background:#161f45!important}[data-theme=dark]:not([data-skin]) #lkTpl .tpl{background:#1c2650!important}
 [data-theme=light] :is(#secSettings,#sgDetails) .sec2{background:#edf2fc!important}[data-theme=light] #lkTpl .tpl{background:#fff!important}
 #sgDetails .sec2{contain:layout paint style;overflow-clip-margin:34px}
+/* готові ролики: картка має форму твоїх роликів, інші формати видно цілком на темному тлі */
+#rGrid.rgrid3 .rc .rimg img{aspect-ratio:var(--rar,9/16);object-fit:contain;background:#0b0e14}
+#rGrid.rgrid3.rwide{grid-template-columns:repeat(auto-fill,minmax(212px,1fr))}#rGrid.rgrid3.rwide .rc{contain-intrinsic-size:auto 212px auto 225px}
+.hrecent img{aspect-ratio:var(--rar,9/16);object-fit:contain;background:#0b0e14}
 
 </style>
 </head>
@@ -7746,10 +7750,9 @@ function focusMode(on) {
 // --- Д74: «Що нового» після оновлення
 (function () {
   const NEWS = [
-    ['Швидший вибір вигляду', 'Шаблон, кольори і перемикачі застосовуються без затримки, а вже бачені приклади показуються миттєво.'],
-    ['Легший редактор', 'Під час відтворення програма більше не переглядає всю сторінку на кожному кадрі. Шкала часу малюється економніше.'],
-    ['Плавні списки й головна', 'Пошук пісні не гальмує набір, список гортається рівно, а сніжинки не навантажують комп\'ютер.'],
-    ['Менше сміття', 'Програма прибирає за собою тимчасові файли, які раніше накопичувались на диску.'],
+    ['Пісня відкривається швидше', 'Файл розкодовується один раз на все: хвилю, приспів і збільшений вигляд. Наступного разу все береться готовим.'],
+    ['Приклад вигляду за мить', 'Кадр з твоїм текстом малюється вдвічі швидше, а дрібні зміни ще швидше.'],
+    ['Готові ролики видно цілком', 'Картка має форму твоїх роликів, тому слова в широких відео більше не обрізаються.'],
   ];
   api('/api/lyric_config').then(c => {
     const v = String(c.version || ''), seen = LS.get('avt_seen_ver');
@@ -10476,6 +10479,14 @@ tlTimeAt = function (clientX) {
   const _rt = renderTemplates; renderTemplates = function (...a) { const r = _rt(...a); draw(); return r; };
   let t = 0; new MutationObserver(() => { clearTimeout(t); t = setTimeout(draw, 40); }).observe(box, {childList: true});      // «Мої шаблони» дочитуються пізніше
   draw();
+})();
+
+// ================================================================ «Готові ролики»: картка під формат роликів, кадр видно цілком
+(function () {
+  const g = $('#rGrid'); if (!g) return; const R = {vertical: [9, 16], portrait: [4, 5], square: [1, 1], classic: [4, 3], wide: [16, 9]};
+  const _ro = renderOutputs; renderOutputs = function (...a) { const r = _ro(...a); try {
+    const n = {}; (typeof OUTS !== 'undefined' && OUTS || []).forEach(o => { const f = R[o.format] ? o.format : 'vertical'; n[f] = (n[f] || 0) + 1; });
+    const top = Object.entries(n).sort((x, y) => y[1] - x[1])[0]; const [w, h] = R[top ? top[0] : 'vertical']; document.documentElement.style.setProperty('--rar', w + '/' + h); g.classList.toggle('rwide', w >= h); } catch (e) {} return r; };
 })();
 
 // ================================================================ старт

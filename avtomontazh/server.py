@@ -8,7 +8,7 @@ from extras import *
 from rqueue import *
 from updates import updates_state, updates_action, work_left
 
-MODULE_VERSION = "108"
+MODULE_VERSION = "109"
 
 
 def _desk():
@@ -515,17 +515,9 @@ class Handler(BaseHTTPRequestHandler):
                 n = max(50, min(2000, int(r.get("n") or 800)))
                 key = (so["path"], round(a0, 2), round(b0, 2), n)
                 if key not in PEAK_CACHE:
-                    import numpy as np
-                    x = E.load_pcm(so["path"], 8000, 1, a0, max(0.1, b0 - a0))[0]
-                    if x.size:
-                        k = max(1, x.size // n)
-                        pk = np.abs(x[: k * (x.size // k)].reshape(-1, k)).max(axis=1)
-                        pk = (pk / (float(pk.max()) or 1.0)).round(3).tolist()
-                    else:
-                        pk = []
                     if len(PEAK_CACHE) > 40:
                         PEAK_CACHE.clear()
-                    PEAK_CACHE[key] = pk
+                    PEAK_CACHE[key] = E.range_peaks(so["path"], a0, b0, n)
                 return self.send_json({"a": a0, "b": b0, "peaks": PEAK_CACHE[key]})
             if u.path == "/api/project/prev":                # Н100: порівняти з попередньою версією
                 return self.send_json(prev_video(self.read_json().get("pid")))

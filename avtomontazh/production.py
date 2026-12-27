@@ -4,7 +4,7 @@ from core import *
 from core import _save_settings
 from library import *
 
-MODULE_VERSION = "108"
+MODULE_VERSION = "109"
 
 
 def run_lyric(req):
@@ -230,7 +230,7 @@ def _lyric_preview(req):
     p["song_duration"] = 12.0
     if p["song"]:
         p["song_start"] = 0
-    LY.render_lyric_frame({**p, "song": ""}, phrases[k]["start"] + 1.6, out, wd)
+    LY.render_lyric_frame({**p, "song": "", "small": True}, phrases[k]["start"] + 1.6, out, wd)
     for f in Path(wd).iterdir():                          # лишаємо тільки кадр: шрифти й заготовки поруч — зайві мегабайти
         if f != out:
             shutil.rmtree(f, ignore_errors=True) if f.is_dir() else f.unlink(missing_ok=True)

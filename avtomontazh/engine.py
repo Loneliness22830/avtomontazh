@@ -3,7 +3,7 @@
 Рушій автомонтажу (без вікна): розпізнавання пісні, фрази, стилі й анімації тексту,
 монтаж кількох відео з переходами, прев'ю-проксі та фінальний експорт через FFmpeg.
 """
-MODULE_VERSION = "108"          # має збігатися з версією app.py
+MODULE_VERSION = "109"          # має збігатися з версією app.py
 import difflib
 import hashlib
 import json
@@ -158,6 +158,11 @@ def waveform_peaks(path, buckets=1500):
     peaks = np.abs(usable).max(axis=1)
     peaks = peaks / (peaks.max() or 1)
     res = [round(float(x), 4) for x in peaks]
+    try:                                                  # файл уже розкодовано: одразу рахуємо й решту, що знадобиться для цієї пісні
+        _fine_env(path, data)
+        _song_features(path, data)
+    except Exception:
+        pass
     if keep:
         try:
             keep.parent.mkdir(parents=True, exist_ok=True)
@@ -165,6 +170,41 @@ def waveform_peaks(path, buckets=1500):
         except OSError:
             pass
     return res, data.size / 8000
+
+
+FINE = 200                                               # відліків хвилі за секунду — для збільшеного вигляду шматка
+
+
+def _fine_env(path, data=None):
+    """Дрібна хвиля всієї пісні (байт на 5 мс), збережена на диску: збільшений шматок малюється без розкодовування файлу."""
+    import numpy as np
+    st_ = Path(path).stat()
+    f = CACHE_DIR / "peaks" / (hashlib.sha1(f"fine|{path}|{st_.st_size}|{st_.st_mtime}".encode("utf-8")).hexdigest()[:16] + ".npy")
+    if f.exists():
+        try:
+            return np.load(f)
+        except Exception:
+            pass
+    x = load_pcm(path, 8000, 1)[0] if data is None else data
+    k = 8000 // FINE
+    pk = np.clip(np.abs(x[: k * (x.size // k)].reshape(-1, k)).max(axis=1) * 255, 0, 255).astype(np.uint8)
+    try:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        np.save(f, pk)
+    except OSError:
+        pass
+    return pk
+
+
+def range_peaks(path, a, b, n):
+    """Хвиля шматка a–b приблизно з n стовпчиків, 0..1."""
+    import numpy as np
+    x = _fine_env(path)[int(a * FINE):max(int(a * FINE) + 1, int(b * FINE))].astype(np.float32)
+    if not x.size:
+        return []
+    k = max(1, x.size // n)
+    pk = x[: k * (x.size // k)].reshape(-1, k).max(axis=1)
+    return (pk / (float(pk.max()) or 1.0)).round(3).tolist()
 
 
 def separate_vocals(song, start, duration, out_wav, log=print):
@@ -1652,13 +1692,21 @@ def thumbnail(video, out_jpg, width=360):
          "-frames:v", "1", "-vf", f"scale={width}:-2", "-q:v", "4", str(out_jpg)])
 
 
-def _song_features(song):
+def _song_features(song, data=None):
     """Гучність і «гармонія» (12 нот) кожні 0,5 с — для пошуку приспіву."""
     import numpy as np
     key = ("feat", str(song), Path(song).stat().st_mtime)
     if key in _dur_cache:
         return _dur_cache[key]
-    data = load_pcm(song, 8000, 1)[0]
+    import hashlib
+    disk = CACHE_DIR / "peaks" / ("feat_" + hashlib.sha1(repr(key).encode()).hexdigest()[:16] + ".npz")
+    try:                                                  # пораховане минулого разу: пісню не треба декодувати знову
+        with np.load(disk) as z:
+            _dur_cache[key] = (z["rms"].astype(np.float64), z["chroma"].astype(np.float64))
+        return _dur_cache[key]
+    except Exception:
+        pass
+    data = load_pcm(song, 8000, 1)[0] if data is None else data
     hop = 4000
     n = data.size // hop
     if n < 4:
@@ -1675,6 +1723,11 @@ def _song_features(song):
         chroma[:, k] = spec[:, ok][:, pc == k].sum(axis=1)
     chroma /= np.linalg.norm(chroma, axis=1, keepdims=True) + 1e-9
     _dur_cache[key] = (rms, chroma)
+    try:
+        disk.parent.mkdir(parents=True, exist_ok=True)
+        np.savez(disk, rms=rms, chroma=chroma)
+    except OSError:
+        pass
     return rms, chroma
 
 
@@ -1691,16 +1744,14 @@ def segment_scores(song, length):
     sim = chroma @ chroma.T                               # схожість кожної пів-секунди з кожною
     m = loud.size
     rep = np.zeros(m)
-    for i in range(0, m, 2):                              # кожну 1 с — швидко навіть для довгих пісень
-        best = 0.0
-        for j in range(0, m, 2):
-            if abs(i - j) < win:                          # шукаємо повтор в іншому місці пісні
-                continue
-            d = float(np.mean(np.diagonal(sim[i:i + win, j:j + win])))
-            best = max(best, d)
-        rep[i] = best
-        if i + 1 < m:
-            rep[i + 1] = best
+    # повтор — це ділянка вздовж діагоналі «зараз ↔ через d»: середнє по вікну береться різницею накопичених сум
+    for d in range(win + win % 2, m, 2):
+        c = np.concatenate([[0.0], np.cumsum(np.diagonal(sim, d))])
+        v = ((c[win:] - c[:-win]) / win)[:m - d:2]        # початки через 1 с — швидко навіть для довгих пісень
+        i = np.arange(v.size) * 2
+        rep[i] = np.maximum(rep[i], v)
+        rep[i + d] = np.maximum(rep[i + d], v)
+    rep[1::2] = rep[0:m - 1:2][:rep[1::2].size]
     norm = lambda x: (x - x.min()) / (x.max() - x.min() + 1e-9)
     return 0.55 * norm(loud) + 0.45 * norm(rep), win
 

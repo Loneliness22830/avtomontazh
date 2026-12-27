@@ -9,10 +9,11 @@
   • маленька глянцева зірка-логотип, що обертається, внизу по центру.
 Усе рендериться одним проходом FFmpeg + libass (без покадрового Python).
 """
-MODULE_VERSION = "108"          # має збігатися з версією app.py
+MODULE_VERSION = "109"          # має збігатися з версією app.py
 import math
 import os
 import random
+import shutil
 import struct
 import time
 from pathlib import Path
@@ -2815,6 +2816,33 @@ def _ass_time(t):
 _STATIC_BAD = ("\\move", "\\t(", "\\fad", "\\fade", "\\k", "\\K", "\\clip", "\\iclip")
 
 
+_KEEP = {}                                               # готові заготовки кадру (віньєтка, нерухома графіка): ім'я -> файл
+_KEEP_DIR = [None]
+
+
+def _kept(wd, name):
+    """Така сама заготовка вже малювалась — беремо її, а не запускаємо FFmpeg ще раз."""
+    f = _KEEP.get(name)
+    if f and Path(f).exists():
+        _KEEP[name] = _KEEP.pop(name)
+        shutil.copyfile(f, Path(wd) / name)
+        return True
+    return False
+
+
+def _keep(wd, name):
+    try:
+        if not _KEEP_DIR[0] or not Path(_KEEP_DIR[0]).is_dir():
+            import tempfile
+            _KEEP_DIR[0] = tempfile.mkdtemp(prefix="avt_st_")
+        shutil.copyfile(Path(wd) / name, Path(_KEEP_DIR[0]) / name)
+        _KEEP[name] = str(Path(_KEEP_DIR[0]) / name)
+        while len(_KEEP) > 40:
+            Path(_KEEP.pop(next(iter(_KEEP)))).unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
 def _vignette_png(wd, W, H, below, fx):
     """Віньєтка (й нерухома графіка під нею) однією прозорою картинкою. Прозорість рахується точно і з дрібним
     «розсипом» перед округленням: інакше плавний перехід розпадався на видимі кільця."""
@@ -2823,7 +2851,7 @@ def _vignette_png(wd, W, H, below, fx):
     import numpy as np
     k = hashlib.sha1(f"{W}x{H}|{fx.get('vignette')}|{fx.get('spot')}|{fx.get('ramp')}|{below or ''}".encode()).hexdigest()[:14]
     png = Path(wd) / f"vig_{k}.png"
-    if png.exists():
+    if png.exists() or _kept(wd, png.name):
         return png.name
     x0, y0 = (W * 0.45, H * 0.42) if fx.get("spot") else (W / 2, H / 2)
     yy, xx = np.ogrid[0:H, 0:W]
@@ -2850,7 +2878,10 @@ def _vignette_png(wd, W, H, below, fx):
     out[..., 3] = np.clip(a * 255 + rnd, 0, 255)
     r = subprocess.run([E.FFMPEG, "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{W}x{H}", "-i", "-", "-frames:v", "1", str(png)],
                        input=out.tobytes(), capture_output=True, creationflags=E.NO_WINDOW)
-    return png.name if r.returncode == 0 and png.exists() else None
+    if r.returncode or not png.exists():
+        return None
+    _keep(wd, png.name)
+    return png.name
 
 
 def _bake_png(wd, W, H, head, lines, fonts, vig, prefix):
@@ -2858,7 +2889,7 @@ def _bake_png(wd, W, H, head, lines, fonts, vig, prefix):
     import hashlib
     h = hashlib.sha1("\n".join([f"{W}x{H}", vig, *head, *lines]).encode("utf-8")).hexdigest()[:14]
     png = Path(wd) / f"{prefix}_{h}.png"
-    if png.exists():
+    if png.exists() or _kept(wd, png.name):
         return png.name
     name = f"{prefix}.ass"
     (Path(wd) / name).write_text("\n".join(head + lines) + "\n", encoding="utf-8")
@@ -2870,7 +2901,10 @@ def _bake_png(wd, W, H, head, lines, fonts, vig, prefix):
                f"color=c=white:s={W}x{H}", "-filter_complex", fc, "-map", "[o]", "-frames:v", "1", png.name], cwd=str(wd))
     except Exception:
         return None
-    return png.name if png.exists() else None
+    if not png.exists():
+        return None
+    _keep(wd, png.name)
+    return png.name
 
 
 def bake_static(info, wd, W, H, total, fonts):
@@ -3296,6 +3330,8 @@ def render_lyric(project, out_path, workdir, encoder="x264", on_progress=None, g
 def render_lyric_frame(project, t, out_png, workdir):
     st = {**LYRIC_DEFAULTS, **(project.get("lyric") or {}), "_full": bool(project.get("full"))}
     W, H, _ = LYRIC_FORMATS.get(project.get("format", "vertical"), LYRIC_FORMATS["vertical"])
+    if project.get("small") and st.get("template") not in ("laptop", "comic"):      # для маленької картинки на сторінці досить половини
+        W, H = W // 4 * 2, H // 4 * 2
     start, total = E.song_span(project) if project.get("song") else (0.0, float(project["song_duration"]))
     if project.get("song") and (st.get("sticker", True) or st.get("wave_bar")):
         st["_levels"] = music_levels(project, start, total)
