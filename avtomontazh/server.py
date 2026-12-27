@@ -8,7 +8,7 @@ from extras import *
 from rqueue import *
 from updates import updates_state, updates_action, work_left
 
-MODULE_VERSION = "91"
+MODULE_VERSION = "92"
 
 
 def _desk():
@@ -697,6 +697,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": True, "item": item_payload(pid)})
             if u.path == "/api/snap":                       # «Підігнати до голосу»
                 return self.send_json(snap_to_voice(self.read_json()))
+            if u.path == "/api/idle":                       # вікно згорнуте — двигун теж віддає пам'ять
+                self.read_json()
+                trim_memory()
+                return self.send_json({"ok": True})
             if u.path == "/api/setting_example":
                 return self.send_json(setting_example(self.read_json()))
             if u.path == "/api/sound_example":

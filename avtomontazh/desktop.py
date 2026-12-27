@@ -13,7 +13,7 @@ from server import *
 from updates import update_watch
 from core import _old_logs
 
-MODULE_VERSION = "91"
+MODULE_VERSION = "92"
 
 
 # ============================================================== window ==
@@ -355,6 +355,8 @@ def main():
     first = _first_copy()
     # програма вже запущена: та сама версія — відкриваємо її вікно; стара — закриваємо її
     try:
+        if first and HOST["on"]:                          # ми єдина копія — питати нікого не треба: це економить 1–3 с запуску
+            raise OSError("only copy")
         port = int(port_file.read_text())
         info = _ping(port, 1 if first else 4)            # інша копія є — даємо їй кілька секунд відповісти
         if info is None and not first:
