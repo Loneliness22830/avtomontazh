@@ -1,8 +1,8 @@
 {
  "app": "avtomontazh",
- "version": "98",
+ "version": "99",
  "date": "2026-12-27",
- "commit": "97c2addb9b3fa171e9b97f9bbed3c5ce3b887cfb",
+ "commit": "631a0aae7021acca42be81ea78b798d652434879",
  "libs": 1,
  "files": {
   "README.txt": {
@@ -10,31 +10,31 @@
    "size": 2014
   },
   "app.py": {
-   "sha256": "d9dcec2d6e45e3248bf91dcc56eff19865d334e51e6aadabd65f557243a9eeaf",
+   "sha256": "503c9b8a8ff8c4468ff679c0848260084794e78370d68c33a2d4eb802859dab2",
    "size": 7635
   },
   "build_app.py": {
-   "sha256": "22b4120ae08e56445ef4bf209bf6d43c741539d4d3bd62af254205767b960ffb",
+   "sha256": "165d524b28a1ec497111afedd10f629dbe8cf0e6625c27377de9b67b30642f29",
    "size": 22998
   },
   "core.py": {
-   "sha256": "43885dad68f1afb1eef43a2bac8ea264428dbddd4ad4b4bbee70721a6e7b1610",
+   "sha256": "156977eb3086e6f4d87aaa7f52241b76594f41e7cf96899df19c4a24030893b3",
    "size": 28900
   },
   "desktop.py": {
-   "sha256": "81e894f8c36a39d783b700326fa2c8345cba7b11a6e29ae405122f32a8b6e6bc",
+   "sha256": "d6b885d66d01a352c52980239d473f069451ec9123d91845a9b152eb9237ea1b",
    "size": 22885
   },
   "engine.py": {
-   "sha256": "0f285c0d3de0705f7603fcf583c1019d4665ef7e88eb142a222a59200d2eecda",
-   "size": 122769
+   "sha256": "bd91d783f47aabd15c276d5637a67f209b7337e2f46cb6f1a359a2d0f5cbec10",
+   "size": 125818
   },
   "extras.py": {
-   "sha256": "b8a9f3d604c68dc898dc30c9e52164f5add8808bb80b5e7ddb0d3a306fab8722",
+   "sha256": "fe3df0c013d2291a828a93342e3d3cfa697594d9920abb9e0da417df7be50034",
    "size": 73927
   },
   "falign.py": {
-   "sha256": "38953628727961585515585387b11d3042d24ef6fe42d87e94c35d47f26a82d7",
+   "sha256": "71202b29101575c25fa1d4afdc291f8383f3356c6aa950bf979a47fdee9c5314",
    "size": 4980
   },
   "fonts/AvtAccent-Italic.ttf": {
@@ -122,39 +122,39 @@
    "size": 155033
   },
   "library.py": {
-   "sha256": "0611d2dcfa82213a227ba738053bf762e13ba683a4c58c0d4085a9eda7c4c03c",
+   "sha256": "1566d97e481e66adc9a956d83510bf955a449a48466911ab42bedcdb75daa987",
    "size": 17427
   },
   "lyric.py": {
-   "sha256": "b565f5ec5706f0dd4a69500668b06d1b7abc131ef7298aad07635b84497fc008",
+   "sha256": "093253a102557f884e2f7c0051c59c5ad272984867cc83122ee823aa7390e09b",
    "size": 218625
   },
   "production.py": {
-   "sha256": "316b851c0c50e95f91288a1276d6c28bb0cdf35cf7658ade1b790afa158c4e98",
+   "sha256": "84c345f01eb279680f5df2efeee57f3164b0abdcc970203a73da0187ebbd5a50",
    "size": 114216
   },
   "qr.py": {
-   "sha256": "0d159cc3b758005fffc027c0355d378dd5c9ac7a7b147f619119c5874fd55bbd",
+   "sha256": "63447c1352312935fbdac9293b7c4220baffac2475b0155f1dd451004b466486",
    "size": 7995
   },
   "remote.py": {
-   "sha256": "98a557621f0a2447016342be745f84cea000f2a973567be011bdad3585650b83",
+   "sha256": "59380f933dc3d356251aaae1c3d875c1991dfe18f3e90a120c03db8745ca11ac",
    "size": 13431
   },
   "rqueue.py": {
-   "sha256": "af83593471d666ee71fedb2e853bbb00b1b276e8431d77cc2b558de60d165e25",
+   "sha256": "17059de0751e7eef93c7a0d455093dee502091ffe884e4dae58e4b37fa655583",
    "size": 16656
   },
   "server.py": {
-   "sha256": "429dfc5e95d750b7fedd31371734c73166d35d84dcf43d6474bdc6484c9fa7a9",
+   "sha256": "1894199c2c7fab9a18fbce2e6329d98e698299f9d78941e161f88b6fdbd0e3ec",
    "size": 52533
   },
   "setup_tasks.py": {
-   "sha256": "8f2e38743e1bf746baca278107d6ff95c9f88b3dff149e1942e253e712443da7",
+   "sha256": "a46d904728ba3ebf22986974b98a77d6e96ccb2d0b19c6e019ba31901a1256f7",
    "size": 11463
   },
   "styles.py": {
-   "sha256": "e8ac043f6bf8fa7251d73c34d9c6653d8dd2d7baf50e5ca2ad1f0c573eb091ac",
+   "sha256": "281497a2f6593a461e9e777d43116b7c689ae24ea42967aff2e418ee4f533f94",
    "size": 55700
   },
   "ui/icon.png": {
@@ -162,8 +162,8 @@
    "size": 134084
   },
   "ui/index.html": {
-   "sha256": "dfe85bcf9d1e78d9fefbbaa87a25a4bd84d0aeec64f11430c5fb9808c4e1ead2",
-   "size": 1065413
+   "sha256": "6ef2d37d96d3b34ee3ec5a56018f599ad650958c0f2732e60248412317bbe86b",
+   "size": 1065234
   },
   "ui/live/LICENSE.txt": {
    "sha256": "aee17c27c1f3adcd54e9898faa6584bf18205299a89a0cec20d95d7a3c3b68af",
@@ -190,11 +190,11 @@
    "size": 62695
   },
   "updates.py": {
-   "sha256": "c737b70f1ff2c55991a59a53d7afc14634d52d7114c06a62c8311adb77325008",
+   "sha256": "cbaac9a8c8f146ea4d514626977a295371e0914338af02302500d5d427de18a6",
    "size": 19656
   },
   "worker.py": {
-   "sha256": "82146a8acbb91d953def4e44591c779c5766ab3347d0b3cdaaf35a3b47406b09",
+   "sha256": "bfc1544e18f3a66c6471cc4cea47b2769be998ec238fa7333e6fbe737f1bbbc2",
    "size": 21018
   }
  },
@@ -207,6 +207,16 @@
   "version": "93"
  },
  "history": [
+  {
+   "version": "99",
+   "date": "2026-12-27",
+   "news": [
+    [
+     "Початок рядка — точно на голос",
+     "Рядок стає на мить, коли голос вступає після паузи, навіть якщо розпізнавання помилилось."
+    ]
+   ]
+  },
   {
    "version": "98",
    "date": "2026-12-27",
