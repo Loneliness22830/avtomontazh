@@ -2,7 +2,7 @@
 """Автомонтаж — Бібліотека пісень: папки, обкладинки, тексти, шаблони-приклади."""
 from core import *
 
-MODULE_VERSION = "110"
+MODULE_VERSION = "111"
 
 
 # ============================================================ бібліотека пісень з папки
@@ -221,7 +221,9 @@ def scan_library():
         if " - " in name:
             artist, title = [x.strip() for x in name.split(" - ", 1)]
         data = song_data(sid)
-        LIB[sid] = {"id": sid, "path": str(f), "name": f.name, "duration": info["duration"]}
+        if data.get("swap") and f"{artist} - {title}".lower() == str(data["swap"]).lower():
+            artist, title = title, artist                 # файл названо «Пісня - Виконавець»: це з'ясувалось, коли знайшовся текст
+        LIB[sid] = {"id": sid, "path": str(f), "name": f.name, "duration": info["duration"], "title": title, "artist": artist}
         FILES[sid] = {"id": sid, "path": str(f), "kind": "song", "name": f.name, "duration": info["duration"]}
         # звуки з ігор, сповіщення, семпли — це не пісні: ховаємо все, що коротше 10 с (якщо з ним ще нічого не робили)
         if info.get("probed") and 0 < info["duration"] < SHORT_S and not (data.get("lyrics") or "").strip() and not data.get("fav") \
@@ -260,6 +262,12 @@ def register_cover(sid):
     return cid
 
 
+def lyrics_wanted(d):
+    """Чи шукати текст самому: тексту немає, людина його не прибирала, і нещодавній пошук не був марним."""
+    return bool(load_settings().get("lyrics_auto", True)) and not (d.get("lyrics") or "").strip() and not d.get("lyrics_off") \
+        and time.time() - float(d.get("lyrics_none") or 0) > 5 * 86400
+
+
 def song_details(sid):
     s = LIB.get(sid)
     if not s:
@@ -278,7 +286,8 @@ def song_details(sid):
     for v in made_videos(sid):
         vids.append({**v, "video": f"/media/{register_file(v['path'], 'result')}",
                      "thumb": f"/media/{register_file(v['thumb'], 'thumb')}" if v.get("thumb") and Path(v["thumb"]).exists() else ""})
-    return {"id": sid, "lyrics_full": d.get("lyrics_full", ""), "lyrics": d.get("lyrics", ""), "range": d.get("range"), "peaks": [round(x, 3) for x in peaks],
+    return {"id": sid, "lyrics_full": d.get("lyrics_full", ""), "lyrics": d.get("lyrics", ""), "lyrics_src": d.get("lyrics_src") or None,
+            "lyrics_want": lyrics_wanted(d), "range": d.get("range"), "peaks": [round(x, 3) for x in peaks],
             "duration": s["duration"], "audio": f"/media/{sid}", "videos": vids}
 
 

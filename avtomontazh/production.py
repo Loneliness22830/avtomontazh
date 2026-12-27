@@ -4,7 +4,7 @@ from core import *
 from core import _save_settings
 from library import *
 
-MODULE_VERSION = "110"
+MODULE_VERSION = "111"
 
 
 def run_lyric(req):
@@ -19,6 +19,13 @@ def run_lyric(req):
         if b - a < 2:
             raise ValueError("Шматок пісні закороткий — вибери хоча б 2 секунди")
         lyrics = (req.get("lyrics") or "").strip()
+        if not lyrics and lyrics_wanted(song_data(sid)):  # «одним кліком» чи з телефона: пісню не відкривали, тексту ще немає
+            try:
+                import extras
+                set_job(stage="prepare", progress=0.0, message="Шукаю текст пісні…")
+                lyrics = (extras.lyrics_auto(sid).get("lyrics") or "").strip()
+            except Exception as e:
+                log(f"Текст пісні не знайдено: {e}")
         if full:                                          # вибраний для коротких роликів шматок і його текст не чіпаємо
             save_song_data(sid, lyrics_full=lyrics)
         else:

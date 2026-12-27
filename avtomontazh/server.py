@@ -8,7 +8,7 @@ from extras import *
 from rqueue import *
 from updates import updates_state, updates_action, work_left
 
-MODULE_VERSION = "110"
+MODULE_VERSION = "111"
 
 
 def _desk():
@@ -255,6 +255,16 @@ class Handler(BaseHTTPRequestHandler):
                 if r.get("empty"):
                     trash_purge(True)
                 return self.send_json({"items": trash_list(), "days": TRASH_DAYS})
+            if u.path == "/api/lyrics_auto":                # текст з інтернету сам, щойно відкрили пісню
+                r = self.read_json()
+                try:
+                    return self.send_json(lyrics_auto(r["song"], bool(r.get("force"))))
+                except ValueError as e:
+                    return self.send_json({"found": False, "error": str(e)})
+            if u.path == "/api/lines_in":                   # які рядки звучать у вибраному шматку
+                r = self.read_json()
+                so = LIB.get(r.get("song")) or {}
+                return self.send_json(E.lines_in(r.get("lyrics") or "", r["range"][0], r["range"][1] - r["range"][0], so.get("duration") or 0))
             if u.path == "/api/lyrics_search":
                 return self.send_json(lyrics_search(self.read_json()["song"]))
             if u.path == "/api/resume":
@@ -465,6 +475,9 @@ class Handler(BaseHTTPRequestHandler):
                 sid = u.path.split("/")[3]
                 req = self.read_json()
                 keep = {k: req[k] for k in ("lyrics", "range") if k in req}
+                if "lyrics" in keep:                       # прибрав текст сам — більше не підставляємо; виправив чи вставив — це вже твій текст
+                    keep["lyrics_off"] = not keep["lyrics"].strip()
+                    keep["lyrics_src"] = req.get("lyrics_src") or None
                 return self.send_json({"ok": True, "data": save_song_data(sid, **keep)})
             if u.path == "/api/lyric_look":
                 req = self.read_json()
@@ -604,7 +617,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": True, "presets": sorted(pres), "look": lyric_look(), "looks": pres})
             if u.path == "/api/prefs":                      # налаштування програми (назви файлів, папки…)
                 r = self.read_json()
-                for k in ("name_pattern", "upload_dir_on", "cache_limit_gb", "lead_in", "folder_pattern", "ui_theme", "make_cover", "show_short"):
+                for k in ("name_pattern", "upload_dir_on", "cache_limit_gb", "lead_in", "folder_pattern", "ui_theme", "make_cover", "show_short", "lyrics_auto"):
                     if k in r:
                         set_setting(k, r[k])
                 if "vq" in r:
@@ -626,7 +639,7 @@ class Handler(BaseHTTPRequestHandler):
                                        "stats": st.get("stats") or {}, "cache_limit_gb": st.get("cache_limit_gb") or 8,
                                        "lead_in": st.get("lead_in", 1.0), "folder_pattern": st.get("folder_pattern") or "",
                                        "ui_theme": st.get("ui_theme") or "dark", "tpl_stats": template_stats(),
-                                       "make_cover": st.get("make_cover", True) is not False, "loud": st.get("loud", "-14"),
+                                       "make_cover": st.get("make_cover", True) is not False, "lyrics_auto": st.get("lyrics_auto", True) is not False, "loud": st.get("loud", "-14"),
                                        "learn": learn_state()})
             if u.path == "/api/queue/add":
                 return self.send_json(queue_add(self.read_json()))

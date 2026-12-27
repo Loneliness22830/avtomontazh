@@ -3,7 +3,7 @@
 Рушій автомонтажу (без вікна): розпізнавання пісні, фрази, стилі й анімації тексту,
 монтаж кількох відео з переходами, прев'ю-проксі та фінальний експорт через FFmpeg.
 """
-MODULE_VERSION = "110"          # має збігатися з версією app.py
+MODULE_VERSION = "111"          # має збігатися з версією app.py
 import difflib
 import hashlib
 import json
@@ -387,6 +387,44 @@ def _alike(a, b, _c={}):
     return _c[k]
 
 
+def _line_ends(L, total=None):
+    """Коли доспівано кожен рядок: [(час, слів)] → [кінець]. Наступний рядок починається пізніше, якщо між ними пауза."""
+    pace = sorted((L[i + 1][0] - L[i][0]) / max(1, L[i][1]) for i in range(len(L) - 1))
+    pace = max(0.2, min(1.5, pace[len(pace) // 2])) if pace else 0.4
+    return [min(L[i + 1][0] if i + 1 < len(L) else (total or 1e9), L[i][0] + max(1.2, 0.4 + 1.05 * pace * L[i][1])) for i in range(len(L))]
+
+
+def _word_times(toks, times):
+    """Приблизний час кожного слова: рядок відомий з LRC, слова всередині — рівномірно."""
+    n = {}
+    for t in toks:
+        n[t["line"]] = n.get(t["line"], 0) + 1
+    order = sorted((times[li], li) for li in n if li in times)
+    ends = dict(zip((li for _, li in order), _line_ends([(t, n[li]) for t, li in order])))
+    out, k, last = [], 0, None
+    for t in toks:
+        li = t["line"]
+        k = k + 1 if li == last else 0
+        last = li
+        out.append(times[li] + (ends[li] - times[li]) * k / n[li] if li in ends else None)
+    return out
+
+
+def lines_in(text, start, duration, total=0.0):
+    """Для сторінки пісні: кожен рядок тексту з часом і тим, чи звучить він у шматку — in, part (частково) або out."""
+    times, raw = lrc_times(text), (text or "").splitlines()
+    rows = [{"i": i, "t": times.get(i), "text": clean_lyrics_text(ln)} for i, ln in enumerate(raw)]
+    rows = [r for r in rows if r["text"]]
+    L = sorted((r["t"], len(r["text"].split()), r["i"]) for r in rows if r["t"] is not None)
+    if len(L) < 3:
+        return {"timed": False, "rows": rows}
+    ends, a, b = dict(zip((x[2] for x in L), _line_ends([(x[0], x[1]) for x in L], total))), float(start), float(start) + float(duration)
+    for r in rows:
+        t, e = r["t"], ends.get(r["i"])
+        r["st"] = "out" if t is None or t > b - 0.3 or e < a + 0.4 else "in" if t >= a - 0.15 and e <= b + 0.35 else "part"
+    return {"timed": True, "rows": rows}
+
+
 def crop_lyrics(text, recognized, song_start=0.0, duration=0.0):
     """Залишає з тексту цілої пісні лише те, що співають у вибраному шматку. Кількість рядків не змінюється
     (решта стає порожньою), тому номери рядків, час LRC і переклад лишаються на місці.
@@ -441,7 +479,10 @@ def crop_lyrics(text, recognized, song_start=0.0, duration=0.0):
         j1 += 1
         fwd -= 1
     if len(times) >= 3 and duration:                      # рядок є в шматку за часом бази, хоч розпізнавання його не почуло
-        while j1 < m and ok[j1] and times.get(toks[j1]["line"], 1e9) < song_start + duration - 1.0:
+        at = _word_times(toks, times)
+        # кінець шматка посеред рядка: беремо лише слова, які встигають прозвучати, а не весь рядок
+        while j1 < m and ok[j1] and at[j1] is not None and at[j1] < song_start + duration - 0.15 \
+                and (toks[j1]["line"] == toks[j1 - 1]["line"] or times.get(toks[j1]["line"], 1e9) < song_start + duration - 1.0):
             j1 += 1
         while j0 > 0 and ok[j0 - 1] and times.get(toks[j0 - 1]["line"], -1e9) >= song_start - 0.1:
             j0 -= 1
@@ -450,11 +491,9 @@ def crop_lyrics(text, recognized, song_start=0.0, duration=0.0):
             k += 1
         if k < j1 and times.get(toks[j0]["line"], 1e9) < song_start - 0.1 and times.get(toks[k]["line"], 1e9) - song_start < 1.0:
             j0 = k
-        t0, t1 = times.get(toks[j0]["line"]), times.get(toks[j1 - 1]["line"])
+        t0 = times.get(toks[j0]["line"])
         while t0 is not None and t0 >= song_start - 0.1 and j0 > 0 and toks[j0 - 1]["line"] == toks[j0]["line"]:
             j0 -= 1                                      # рядок починається вже в шматку — беремо його цілим
-        while t1 is not None and t1 < song_start + duration - 1.0 and j1 < m and toks[j1]["line"] == toks[j1 - 1]["line"]:
-            j1 += 1
     keep = {}
     for t in toks[j0:j1]:
         keep[t["line"]] = keep.get(t["line"], 0) + 1

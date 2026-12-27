@@ -2450,6 +2450,13 @@ html.asleep *,html.asleep *::before,html.asleep *::after{animation:none!importan
 #rGrid.rgrid3 .rc .rimg img{aspect-ratio:var(--rar,9/16);object-fit:contain;background:#0b0e14}
 #rGrid.rgrid3.rwide{grid-template-columns:repeat(auto-fill,minmax(212px,1fr))}#rGrid.rgrid3.rwide .rc{contain-intrinsic-size:auto 212px auto 225px}
 .hrecent img{aspect-ratio:var(--rar,9/16);object-fit:contain;background:#0b0e14}
+/* текст пісні: рядки шматка */
+.lysrc,.lyhead{display:flex;align-items:center;gap:10px;font-size:13.5px;line-height:1.45;color:var(--tx2);margin:0 0 10px}.lysrc b,.lyhead b{color:var(--tx)}.lysrc .sp,.lyhead .sp{flex:1}.lysrc .b2,.lyhead .b2{flex:none}.lysrc:empty{display:none}
+.lyshow #dLyrics,.lyshow .tclean{display:none!important}
+.lyview{max-height:min(46vh,420px);overflow:auto;padding:8px;margin-bottom:12px;border-radius:12px;border:1px solid var(--ln);background:color-mix(in srgb,#000 22%,transparent)}[data-theme=light] .lyview{background:#fff}
+.lyl{display:flex;align-items:baseline;gap:14px;width:100%;padding:6px 12px;border:0;border-left:3px solid transparent;background:transparent;color:var(--tx2);font:inherit;font-size:14.5px;line-height:1.45;text-align:left;cursor:pointer;opacity:.62}
+.lyl:hover{opacity:1;background:var(--hover)}.lyl time{flex:none;width:36px;font-size:12px;font-variant-numeric:tabular-nums;color:var(--tx2)}.lyl span{flex:1}.lyl em{display:none;font-style:normal;font-size:12px;color:var(--tx2)}
+.lyl.in{opacity:1;color:var(--tx);font-weight:600;border-left-color:var(--ac);background:color-mix(in srgb,var(--ac) 15%,transparent)}.lyl.part em{display:inline}
 
 </style>
 </head>
@@ -4497,7 +4504,7 @@ function schedPreview() { clearTimeout(SG.prevT); SG.prevT = setTimeout(lookPrev
 async function lookPreview() {
   if (!$('#secSongs').classList.contains('on') || !SG.sel) return;
   const my = ++SG.prevReq; $('#lkSpin').classList.remove('hidden');
-  try { const r = await api('/api/lyric_preview', {song: SG.sel, lyrics: $('#dLyrics').value, look: SG.look, format: SG.look.format || 'vertical', style: S.wm, live: true});
+  try { const r = await api('/api/lyric_preview', {song: SG.sel, lyrics: window.chunkText ? chunkText() : $('#dLyrics').value, look: SG.look, format: SG.look.format || 'vertical', style: S.wm, live: true});
     if (my === SG.prevReq && r.url) $('#lkImg').src = r.url; } catch (e) {}
   if (my === SG.prevReq) $('#lkSpin').classList.add('hidden');
 }
@@ -5406,8 +5413,8 @@ async function snapLines(chorus) {
     r.items.forEach((it, k) => { const x = document.createElement('div'); x.innerHTML = `<b>${esc(it.title)}</b><span>${esc(it.artist)}${it.duration ? ' · ' + fmt0(it.duration) : ''}${it.synced ? ' · є час рядків' : ''}</span>${it.note ? `<span>${esc(it.note)}</span>` : ''}`; x.onclick = () => pick(k); list.appendChild(x); });
     pick(0);
     const [no, yes] = d.querySelectorAll('.rowf button'); no.onclick = () => d.remove(); d.onclick = e => { if (e.target === d) d.remove(); };
-    yes.onclick = async () => { $('#dLyrics').value = r.items[cur].synced || r.items[cur].lyrics; $('#dLyrics').dispatchEvent(new Event('input')); d.remove();
-      if (await snapLines(true)) toast('Текст вставлено. Шматок вирівняно по рядках: ' + fmt0(SG.range[0]) + '–' + fmt0(SG.range[1]), 6000); else toast('Текст вставлено — перевір і натисни «Зберегти»'); };
+    yes.onclick = async () => { $('#dLyrics').value = r.items[cur].synced || r.items[cur].lyrics; $('#dLyrics').dispatchEvent(new Event('input')); d.remove(); await saveLyrics(true);
+      if (await snapLines(true)) toast('Текст вставлено. Шматок вирівняно по рядках: ' + fmt0(SG.range[0]) + '–' + fmt0(SG.range[1]), 6000); else toast('Текст вставлено'); };
     document.body.appendChild(d);
   };
 })();
@@ -7171,10 +7178,10 @@ function icon(name, cls = '') { return `<svg class="ic ${cls}" viewBox="0 0 24 2
   const info = () => {
     if (d.classList.contains('hidden') || !SG.range) return;
     const [a, b] = SG.range, tpl = SG.look && SG.templates ? (SG.templates[SG.look.template || 'star'] || {}).name : '';
-    const lines = ($('#dLyrics').value || '').split('\n').filter(x => x.trim()).length;
+    const li = window.LYIN, lines = li ? li.n : ($('#dLyrics').value || '').split('\n').filter(x => x.trim()).length;
     const q = typeof VQ !== 'undefined' && VQ.opts ? `${VQ.opts.q[VQ.cur.q].name} · ${VQ.cur.res === '1080' ? '1080p' : VQ.cur.res === '1440' ? '2K' : '4K'}${VQ.cur.fps === 60 ? ' · 60 к/с' : ''}` : '';
     setHTML($('#mbInfo'), `<b>${fmt0(a)}–${fmt0(b)}</b> · ${Math.round(b - a)} с` + (tpl ? ` · ${esc(tpl)}` : '') + (q ? ` · ${q}` : '') +
-      (lines ? ` · ${lines} ${lines % 10 === 1 && lines % 100 !== 11 ? 'рядок' : lines % 10 >= 2 && lines % 10 <= 4 && (lines % 100 < 10 || lines % 100 >= 20) ? 'рядки' : 'рядків'} тексту` : ' · <span style="color:var(--org)">без тексту</span>'));
+      (lines ? ` · ${lines} ${lines % 10 === 1 && lines % 100 !== 11 ? 'рядок' : lines % 10 >= 2 && lines % 10 <= 4 && (lines % 100 < 10 || lines % 100 >= 20) ? 'рядки' : 'рядків'} ${li ? 'у ролику' : 'тексту'}` : ' · <span style="color:var(--org)">без тексту</span>'));
   };
   setInterval(() => { if (!document.hidden) info(); }, 700); $('#dLyrics').addEventListener('input', info);
 })();
@@ -7305,7 +7312,7 @@ function icon(name, cls = '') { return `<svg class="ic ${cls}" viewBox="0 0 24 2
     status();
   }
   function status() {
-    const lines = ($('#dLyrics').value || '').split('\n').filter(x => x.trim()).length;
+    const lines = window.LYIN ? LYIN.n : ($('#dLyrics').value || '').split('\n').filter(x => x.trim()).length;
     const st = {range: SG.range ? `${Math.round(SG.range[1] - SG.range[0])} с` : '', text: lines ? `${lines} р.` : 'порожньо',
       look: SG.look && SG.templates ? ((SG.templates[SG.look.template || 'star'] || {}).name || '') : '',
       file: typeof VQ !== 'undefined' && VQ.opts ? VQ.opts.q[VQ.cur.q].name : ''};
@@ -7750,7 +7757,10 @@ function focusMode(on) {
 // --- Д74: «Що нового» після оновлення
 (function () {
   const NEWS = [
-    ['Пісні готові наперед', 'Поки програма нічим не зайнята, вона по одній готує пісні з твоєї папки. Перше відкриття пісні тепер теж миттєве.'],
+    ['Текст пісні з\'являється сам', 'Відкрий пісню без тексту: програма знайде його в інтернеті за назвою й виконавцем. Вимкнути можна в «Налаштування» → «Розпізнавання»'],
+    ['Видно, що піде в ролик', 'У кроці «Текст» підсвічені рядки, які звучать у вибраному шматку. Решта пісні лишається блідою'],
+    ['Лише слова зі шматка', 'Слова з-за меж вибраного шматка більше не потрапляють у кінець ролика'],
+    ['Рівні межі', 'Якщо перший чи останній рядок обривається, його вирівнює кнопка «Вирівняти по рядках»'],
   ];
   api('/api/lyric_config').then(c => {
     const v = String(c.version || ''), seen = LS.get('avt_seen_ver');
@@ -7804,7 +7814,7 @@ function focusMode(on) {
     setText(box.querySelector('span'), (n >= 0 ? `Рядок ${n + 1}: ` : '') + l.text);
   }, 250);
   const LIM = 38;
-  const warn = () => { const rows = ta.value.split('\n'), bad = rows.map((r, i) => [i + 1, r.replace(/\[[^\]]*\]/g, '').replace(/\s*\/\/.*$/, '').trim()]).filter(([, r]) => r.length > LIM);
+  const warn = () => { const rows = ta.value.split('\n'), bad = rows.map((r, i) => [i + 1, r.replace(/\[[^\]]*\]/g, '').replace(/\s*\/\/.*$/, '').trim()]).filter(([i, r]) => r.length > LIM && !(window.LYIN && LYIN.st[i - 1] === 'out'));
     const el = $('#dLong'); el.classList.toggle('hidden', !bad.length);
     setHTML(el, bad.slice(0, 3).map(([n, r]) => `<div>Рядок ${n} задовгий (${r.length} симв.) — у ролику може розбитися на два. Можна поділити Enter-ом.</div>`).join('') + (bad.length > 3 ? `<div>…і ще ${bad.length - 3}</div>` : '')); };
   ta.addEventListener('input', warn); setInterval(() => { if (!$('#sgD').classList.contains('hidden')) warn(); }, 1500);
@@ -10322,7 +10332,7 @@ tlTimeAt = function (clientX) {
       {t: 'Готові ролики', base: '#stOpenOut', rows: [['#stUpload', 'Копія в папку «На завантаження»', 'Усі нові ролики ще й в одному місці, щоб зручно викладати'], ['#stCover', 'Обкладинка для публікації', 'Окрема картинка поруч із роликом']]},
       {t: 'Назви', rows: [['#stPattern', 'Назва файлу'], ['#stFolderPat', 'Назва папки'], ['~Можна: {song}']]}]},
     {k: 'asr', ic: 'mic', n: 'Розпізнавання', d: 'Як програма слухає пісню і ставить слова на свій час.', cards: [
-      {t: 'Навчання', base: '#stLearn'}, {t: 'Перевірка точності', base: '#stRefs'}]},
+      {t: 'Текст пісні', rows: [['#stLyrAuto', 'Шукати текст самому', 'Коли відкриваєш пісню без тексту, програма шукає його на lrclib.net. Туди йдуть лише назва й виконавець']]}, {t: 'Навчання', base: '#stLearn'}, {t: 'Перевірка точності', base: '#stRefs'}]},
     {k: 'sets', ic: 'star', n: 'Набори оформлення', d: 'Збережені вигляди роликів: шрифт, кольори, рухи.', cards: [
       {t: 'Мої набори', base: '#psList'}, {t: 'Поділитися наборами', base: '#stPresetExp'}, {t: 'Почати з чистого', cls: 'warn3', rows: [['#stLookReset', 'Заводське оформлення', 'Скидає вигляд нових роликів. Збережені набори й готові ролики лишаються']]}]},
     {k: 'look', ic: 'sliders', n: 'Вигляд програми', d: 'Кольори, розміри й анімації самої програми. На ролики не впливає.', cards: [
@@ -10487,6 +10497,71 @@ tlTimeAt = function (clientX) {
   const _ro = renderOutputs; renderOutputs = function (...a) { const r = _ro(...a); try {
     const n = {}; (typeof OUTS !== 'undefined' && OUTS || []).forEach(o => { const f = R[o.format] ? o.format : 'vertical'; n[f] = (n[f] || 0) + 1; });
     const top = Object.entries(n).sort((x, y) => y[1] - x[1])[0]; const [w, h] = R[top ? top[0] : 'vertical']; document.documentElement.style.setProperty('--rar', w + '/' + h); g.classList.toggle('rwide', w >= h); } catch (e) {} return r; };
+})();
+
+// ================================================================ текст пісні: з'являється сам, а у ролик іде лише те, що звучить у шматку
+(function () {
+  const ta = $('#dLyrics'), box = ta && ta.closest('.sec2'); if (!box) return;
+  const src = document.createElement('div'); src.className = 'lysrc hidden'; const head = document.createElement('div'); head.className = 'lyhead hidden'; const view = document.createElement('div'); view.className = 'lyview hidden';
+  box.querySelector('.sh').after(src, head, view);
+  let edit = false, my = 0, t = 0, busy = null, last = '';
+  const words = n => plural(n, 'рядок', 'рядки', 'рядків');
+  window.LYIN = null;
+  window.chunkText = () => (LYIN && LYIN.text) || ta.value;
+  // --- звідки текст
+  function source(state, x) {
+    const S0 = {find: `<i class="spin"></i><span>Шукаю текст цієї пісні…</span>`,
+      none: `<span>${x && x.maybe ? 'Точного збігу немає, але є схожі тексти.' : 'Текст цієї пісні не знайшовся. Встав його сам або спробуй пошук.'}</span><span class="sp"></span>${x && x.maybe ? '<button class="b2 small accent" data-a="web">Подивитись схожі</button>' : ''}`,
+      err: `<span>${esc((x && x.error) || 'Не вдалось пошукати текст.')}</span><span class="sp"></span><button class="b2 small" data-a="again">Спробувати ще</button>`,
+      ok: x ? (x.file ? '<span>Текст узято з файлу поруч із піснею</span>' : `<span>Текст з інтернету: <b>${esc(x.artist || '')} — ${esc(x.title || '')}</b>${x.timed ? '' : ', без часу рядків'}</span><span class="sp"></span><button class="b2 small ghost" data-a="web">Не та пісня?</button>`) : ''};
+    const h = state ? S0[state] : ''; src.classList.toggle('hidden', !h); setHTML(src, h || ''); src.dataset.s = state || '';
+    src.querySelectorAll('[data-a]').forEach(b => b.onclick = () => b.dataset.a === 'web' ? $('#dWeb').click() : look(true)); }
+  // --- пошук, щойно відкрито пісню без тексту
+  async function look(force) {
+    const id = SG.sel; if (!id || busy === id) return; busy = id; source('find'); let r;
+    try { r = await api('/api/lyrics_auto', {song: id, force: !!force}); } catch (e) { r = {error: e.message}; } if (busy === id) busy = null;
+    if (SG.sel !== id || !SG.d) return; if (r.error) { source('err', r); return; }
+    if (!r.found) { source('none', r); return; }
+    const s = SG.lib.find(x => x.id === id); if (s) s.has_lyrics = true; if (ta.value.trim()) { source(null); return; }
+    ta.value = r.lyrics; SG.lyrSaved = r.lyrics; SG.d.lyrics = r.lyrics; SG.d.lyrics_src = r.src; edit = false; source('ok', r.src);
+    if (!SG.d.range && SG.range) try { const D = SG.d.duration, L = Math.min(SG.range[1] - SG.range[0], D), b = await api('/api/best_start', {song: id, length: L, lyrics: r.lyrics});      // шматок ще не вибрано вручну — ставимо на приспів, рівно по рядках
+      if (SG.sel === id && !SG.d.range) { SG.range = [b.start, Math.min(D, b.end || b.start + L)]; drawSongWave(); rangeUi(); } } catch (e) {}
+    if (r.swap && s) { [s.title, s.artist] = [s.artist, s.title]; $('#dTitle').textContent = s.title; $('#dSub').textContent = [s.artist, s.file, fmt0(s.duration)].filter(Boolean).join(' · '); }
+    renderSongs(); lyrUi(); refresh(0); schedPreview();
+  }
+  // --- які рядки звучать у шматку
+  async function calc() {
+    const tok = ++my, v = ta.value; if (!SG.sel || !SG.range || !v.trim()) { window.LYIN = null; last = ''; paint(null); return; }
+    let r; try { r = await api('/api/lines_in', {song: SG.sel, range: SG.range, lyrics: v}); } catch (e) { return; } if (tok !== my) return;
+    if (!r.timed) { window.LYIN = null; paint(r); return; }
+    const inn = r.rows.filter(x => x.st !== 'out'), st = {}; r.rows.forEach(x => { st[x.i] = x.st; });
+    const text = inn.map(x => x.text).join('\n'), ch = !LYIN || LYIN.text !== text; window.LYIN = {n: inn.length, total: r.rows.length, st, text}; paint(r); if (ch) schedPreview();
+  }
+  const refresh = (ms = 120) => { clearTimeout(t); t = setTimeout(calc, ms); };
+  function paint(r) {
+    const timed = !!(r && r.timed), show = timed && !edit; box.classList.toggle('lyshow', show); view.classList.toggle('hidden', !show); head.classList.toggle('hidden', !r);
+    if (!r) return; const part = timed && r.rows.some(x => x.st === 'part');
+    setHTML(head, timed ? `<span>У ролик ${LYIN.n % 10 === 1 && LYIN.n % 100 !== 11 ? 'піде' : 'підуть'} <b>${LYIN.n} ${words(LYIN.n)}</b> з ${LYIN.total}: ті, що звучать у шматку ${fmt0(SG.range[0])}–${fmt0(SG.range[1])}</span><span class="sp"></span>${part ? '<button class="b2 small" data-a="snap" title="Щоб перший і останній рядок не обривались">Вирівняти по рядках</button>' : ''}<button class="b2 small" data-a="edit">${edit ? 'Готово' : 'Редагувати'}</button>`
+      : '<span>У ролик потраплять лише слова, які програма почує у вибраному шматку. Решта тексту просто підкаже їй, що там співають.</span>');
+    head.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => { if (b.dataset.a === 'snap') { if (!await snapLines(false)) toast('Не вдалось вирівняти: час рядків від іншої версії пісні'); return; }
+      edit = !edit; if (!edit && lyrDirty()) await saveLyrics(true); calc(); if (edit) { ta.focus(); const f = ta.value.split('\n').findIndex((_, i) => LYIN && LYIN.st[i] && LYIN.st[i] !== 'out'); if (f > 0) ta.scrollTop = f * (ta.scrollHeight / Math.max(1, ta.value.split('\n').length)) - 60; } });
+    if (!show) return;
+    const key = SG.sel + '|' + r.rows.map(x => x.t + x.text).join('\n'); if (key !== last) { last = key; view.innerHTML = r.rows.map(x => `<button class="lyl" data-i="${x.i}" data-t="${x.t ?? ''}"><time>${x.t == null ? '' : fmt0(x.t)}</time><span>${esc(x.text)}</span><em>частково</em></button>`).join(''); }
+    const by = {}; r.rows.forEach(x => { by[x.i] = x.st; }); let first = null; view.querySelectorAll('.lyl').forEach(e => { const s = by[e.dataset.i]; e.classList.toggle('in', s !== 'out'); e.classList.toggle('part', s === 'part'); if (!first && s !== 'out') first = e; });
+    if (first) view.scrollTop = Math.max(0, first.offsetTop - view.offsetTop - 44); else view.scrollTop = 0;
+  }
+  view.onclick = e => { const b = e.target.closest('.lyl'); if (b && b.dataset.t !== '') spPlay(+b.dataset.t); };
+  // --- коли що оновлювати
+  const _os = openSong; openSong = async function (...a) { const r0 = SG.sel; if (a[0] !== r0) { edit = false; window.LYIN = null; paint(null); source(null); } const r = await _os(...a);
+    if (SG.sel === a[0] && SG.d) { if (SG.d.lyrics_want && !ta.value.trim()) look(); else source(SG.d.lyrics_src && ta.value.trim() ? 'ok' : null, SG.d.lyrics_src); refresh(0); } return r; };
+  const _ru = rangeUi; rangeUi = function (...a) { const r = _ru(...a); refresh(); return r; };
+  const _sr = setRange; setRange = function (a, b) { const r = _sr(a, b); if (SG.d) SG.d.range = SG.range; return r; };
+  const _lu = lyrUi; lyrUi = function (...a) { const r = _lu(...a); refresh(200); return r; };
+  ta.addEventListener('input', () => { if (src.dataset.s === 'ok') { source(null); if (SG.d) SG.d.lyrics_src = null; } refresh(350); });
+  new ResizeObserver(() => { if (!view.classList.contains('hidden') && view.offsetHeight && !view._seen) { view._seen = true; calc(); } }).observe(view);
+  // --- налаштування
+  const cards = $('#secSettings .cards2.set'); if (cards) { cards.insertAdjacentHTML('beforeend', '<div class="sec2"><div class="opt"><span></span><label class="tg"><input type="checkbox" id="stLyrAuto" checked><i></i></label></div></div>');
+    const c = $('#stLyrAuto'); c.onchange = () => api('/api/prefs', {lyrics_auto: c.checked}); api('/api/prefs', {}).then(p => { c.checked = p.lyrics_auto !== false; }).catch(() => {}); }
 })();
 
 // ================================================================ старт

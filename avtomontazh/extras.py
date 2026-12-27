@@ -7,7 +7,7 @@ from library import _draw_sha
 from production import *
 from core import _save_settings
 
-MODULE_VERSION = "110"
+MODULE_VERSION = "111"
 
 
 # ============================================================ кошик ==
@@ -166,7 +166,10 @@ def scale_lrc(text, k):
     return re.sub(r"\[(\d{1,3}):(\d{2}(?:[.:]\d{1,3})?)\]", one, text)
 
 
-def lyrics_search(sid):
+LRCLIB = os.environ.get("AVT_LRCLIB") or "https://lrclib.net/api/search?"
+
+
+def lyrics_search(sid, timeout=12):
     """Шукає текст пісні на lrclib.net (безкоштовна відкрита база текстів, без реєстрації).
     Назва файлу буває «виконавець - пісня» і навпаки, тому пробуємо обидва порядки, а потім усю назву разом."""
     import urllib.parse
@@ -178,15 +181,21 @@ def lyrics_search(sid):
     whole = " ".join(parts) or stem
     tries = [{"track_name": parts[1], "artist_name": parts[0]}, {"track_name": parts[0], "artist_name": parts[1]}] if len(parts) > 1 else [{"track_name": whole}]
     tries.append({"q": whole})
+    title, artist = _ls_clean(s.get("title") or ""), _ls_clean(s.get("artist") or "")      # назва й виконавець із самого файлу — найточніше
+    if title and artist:
+        tries = [t for t in ({"track_name": title, "artist_name": artist}, *tries) if t != {"track_name": title, "artist_name": artist}]
+        tries.insert(0, {"track_name": title, "artist_name": artist})
     data, seen, err, answered = [], set(), None, False
     for q in tries:
         try:
-            with urlopen(Request("https://lrclib.net/api/search?" + urllib.parse.urlencode(q),
-                                 headers={"User-Agent": f"Avtomontazh/{APP_VERSION} (desktop lyric video app)"}), timeout=12) as r:
+            with urlopen(Request(LRCLIB + urllib.parse.urlencode(q),
+                                 headers={"User-Agent": f"Avtomontazh/{APP_VERSION} (desktop lyric video app)"}), timeout=timeout) as r:
                 got = json.loads(r.read().decode("utf-8"))
             answered = True
         except Exception as e:
             err = e
+            if not answered:                              # інтернету немає — ще дві спроби лише змусять чекати
+                break
             continue
         for d in got or []:
             if d.get("id") not in seen:
@@ -197,6 +206,7 @@ def lyrics_search(sid):
     if not answered:
         raise ValueError(f"Не вдалось з'єднатись із базою текстів (lrclib.net): {err}. Перевір інтернет.")
     D, tempo, want = float(s.get("duration") or 0), bool(_LS_TEMPO.search(stem)), set(_ls_norm(stem))
+    want2 = set(_ls_norm(f"{artist} {title}")) if title and artist else want
     out = []
     for d in data:
         plain = (d.get("plainLyrics") or "").strip()
@@ -216,12 +226,52 @@ def lyrics_search(sid):
             else:
                 synced, note = "", "інша тривалість, тому лише текст"
         have = set(_ls_norm(f"{d.get('artistName') or ''} {d.get('trackName') or ''}"))
-        name = len(want & have) / max(1, len(want | have))
+        name = max(len(w & have) / max(1, len(w | have)) for w in (want, want2))
         out.append((-round(name, 1), off > 2.5, not synced, off,
                     {"artist": d.get("artistName") or "", "title": d.get("trackName") or "", "album": d.get("albumName") or "",
-                     "duration": dd, "lyrics": plain, "synced": synced, "note": note}))
+                     "duration": dd, "lyrics": plain, "synced": synced, "note": note, "same": round(name, 2)}))
     out.sort(key=lambda x: x[:4])
     return {"query": " — ".join(parts) or stem, "items": [x[4] for x in out[:8]]}
+
+
+def lyrics_auto(sid, force=False):
+    """Текст для пісні, у якої його ще немає: знаходиться за назвою й виконавцем і зберігається сам.
+    Беремо лише певний збіг назви — чужий текст гірший за порожній. Інакше кажемо, що є схожі варіанти."""
+    d = song_data(sid)
+    if not force and not lyrics_wanted(d):
+        return {"found": False}
+    s = LIB.get(sid)
+    if not s:
+        return {"found": False}
+    near = ""                                             # файл .lrc чи .txt поруч із піснею — найнадійніше
+    for ext in (".lrc", ".txt"):
+        f = Path(s["path"]).with_suffix(ext)
+        if f.is_file():
+            t = f.read_text(encoding="utf-8-sig", errors="replace")
+            near = "\n".join(ln.rstrip() for ln in t.splitlines() if not re.match(r"^\s*\[(ar|ti|al|by|offset|length|re|ve|id|la):", ln, re.I)).strip()
+            if near:
+                break
+    if near:
+        save_song_data(sid, lyrics=near, lyrics_src={"file": True})
+        return {"found": True, "lyrics": near, "src": {"file": True}}
+    r = lyrics_search(sid, timeout=7)
+    items = r["items"]
+    it = next((x for x in items if x["same"] >= 0.6), None)
+    if not it:
+        save_song_data(sid, lyrics_none=time.time())
+        return {"found": False, "maybe": len(items), "query": r["query"]}
+    text = it["synced"] or it["lyrics"]
+    src = {"artist": it["artist"], "title": it["title"], "timed": bool(it["synced"])}
+    kw = {}
+    a, t = set(_ls_norm(it["artist"])), set(_ls_norm(it["title"]))
+    ma, mt = set(_ls_norm(s.get("artist") or "")), set(_ls_norm(s.get("title") or ""))
+    if a and t and ma and mt and a != t and a == mt and t <= ma | t and len(t & ma) >= len(ma) * 0.6:
+        kw["swap"] = f"{s['artist']} - {s['title']}"
+    if song_data(sid).get("lyrics", "").strip():          # поки шукали, людина вставила свій
+        return {"found": False}
+    save_song_data(sid, lyrics=text, lyrics_src=src, lyrics_none=0, **kw)
+    log(f"Текст знайдено: {it['artist']} — {it['title']}" + (" (є час рядків)" if it["synced"] else ""))
+    return {"found": True, "lyrics": text, "src": src, "swap": bool(kw)}
 
 
 # ============================================================ розпізнати один рядок ==
