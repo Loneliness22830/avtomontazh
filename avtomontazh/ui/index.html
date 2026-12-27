@@ -2390,8 +2390,13 @@ html.asleep *,html.asleep *::before,html.asleep *::after{animation:none!importan
 /* v105 плавність: картки шаблонів — картинки; те, що за екраном, не малюється; список гортається окремим шаром */
 .tpl .tv{background:var(--el)}.tpl .tvi,.tpl .tvv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .tpl .tvi:not([src]){visibility:hidden}.tpl .tvv{opacity:0}.tpl .tvv.on{opacity:1}
-.tpl{content-visibility:auto;contain-intrinsic-size:auto 118px auto 262px;transition:none!important}.tpl:hover{transform:none}
+.tpl{transition:none!important}.tpl:hover{transform:none}
 #sgDetails{will-change:transform}
+/* панелі, що гортаються, — рівним непрозорим кольором: напівпрозорий градієнт коштував половину всього малювання */
+[data-skin=surreal] :is(#secSettings,#sgDetails) .sec2{background:#3b4147!important}[data-skin=surreal] #lkTpl .tpl{background:#30363b!important}
+/* налаштування не будуються заново при кожному відкритті: готова розкладка чекає сховано */
+.main>#secSettings.warm:not(.on){display:flex!important;position:absolute;inset:60px 0 0;visibility:hidden;pointer-events:none;content-visibility:hidden;animation:none!important}
+.main>#secSettings.warm.pre:not(.on){content-visibility:visible}
 
 </style>
 </head>
@@ -7725,9 +7730,8 @@ function focusMode(on) {
 // --- Д74: «Що нового» після оновлення
 (function () {
   const NEWS = [
-    ['Шаблони гортаються плавно', 'На картках тепер легкі картинки. Живий приклад грає лише під мишкою, а не в десятках карток одразу.'],
-    ['Спокійна сторінка не вантажить комп\'ютер', 'Прибрано невидиме мерехтіння, через яке вкладка «Вигляд» перемальовувалась безперервно.'],
-    ['Плавність у цифрах', 'У налаштуваннях, у картці «Оперативна пам\'ять», видно, скільки кадрів за секунду дає гортання.'],
+    ['Налаштування відкриваються швидше', 'Сторінка готується наперед, у вільну мить, і пам\'ятає, де ти зупинився.'],
+    ['Легше малювання', 'Панелі в налаштуваннях і на вкладці «Вигляд» рівного кольору: відеокарті майже вдвічі менше роботи під час гортання.'],
   ];
   api('/api/lyric_config').then(c => {
     const v = String(c.version || ''), seen = LS.get('avt_seen_ver');
@@ -8040,7 +8044,7 @@ function focusMode(on) {
   const ind = document.createElement('i'); ind.className = 'navind'; nav.appendChild(ind);
   const move = () => { const on = nav.querySelector('.navi.on'); if (!on || !on.offsetParent) { ind.style.opacity = 0; return; }
     ind.style.opacity = 1; ind.style.transform = `translateY(${on.offsetTop + 9}px)`; ind.style.height = (on.offsetHeight - 18) + 'px'; };
-  new MutationObserver(move).observe(nav, {subtree: true, attributes: true, attributeFilter: ['class']}); window.addEventListener('resize', move); setTimeout(move, 300);
+  let mvT = 0; new MutationObserver(() => { if (!mvT) mvT = requestAnimationFrame(() => { mvT = 0; move(); }); }).observe(nav, {subtree: true, attributes: true, attributeFilter: ['class']}); window.addEventListener('resize', move); setTimeout(move, 300);
   // Д77: кольорові лічильники — нові ролики (зелений), черга (синій), помилки в черзі (червоний)
   const ready = $$('.navi').find(x => x.dataset.sec === 'secReady');
   if (ready) ready.insertAdjacentHTML('beforeend', '<b class="nbadge new hidden" id="navNew2"></b>');
@@ -10329,6 +10333,12 @@ tlTimeAt = function (clientX) {
   const line = () => { let n = 0, ms = 0; for (const k in R) { n += R[k].n; ms += R[k].ms; } let el = $('#smRow'); const m = $('#memCard'); if (!m || n < 60) return;
     if (!el) { el = document.createElement('div'); el.className = 'hint2'; el.id = 'smRow'; el.style.marginTop = '10px'; m.appendChild(el); } setText(el, `Плавність гортання: ${Math.round(n / ms * 1000)} кадрів за секунду`); };
   setInterval(send, 5000);
+})();
+// --- налаштування: розкладка будується наперед, у вільну мить, і далі лише показується
+(function () {
+  const s = $('#secSettings'); if (!s) return;
+  const warm = () => { if (document.hidden || s.classList.contains('warm')) return; s.classList.add('warm', 'pre'); requestAnimationFrame(() => requestAnimationFrame(() => s.classList.remove('pre'))); };
+  setTimeout(() => (window.requestIdleCallback || setTimeout)(warm, {timeout: 4000}), 3500);
 })();
 
 // ================================================================ старт
