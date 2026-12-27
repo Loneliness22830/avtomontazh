@@ -7,7 +7,7 @@ import random
 
 import engine as E
 
-MODULE_VERSION = "83"
+MODULE_VERSION = "84"
 
 
 def cuts(phrases):
@@ -281,6 +281,10 @@ def mix_phrases(L, info, phrases, total, W, H, st, T, dark, light, seed, intro):
         P.ev(1, a, b, f"{{\\an7\\pos({cx:.0f},{cy:.0f})\\bord0\\shad0\\1c{X.col(light)}\\fscx0\\fscy0\\t(0,{int((b - a) * 1000)},2.4,\\fscx{need:.0f}\\fscy{need:.0f})\\p1}}{star4(R)}{{\\p0}}")
         P.bg(b, seq[0]["t0"], light)
     ink = X.mix(dark, "#000000", T["ink"]) if T.get("ink") else dark   # темний текст на світлому — темніший за темний фон
+    if T.get("opener") == "dot" and seq and seq[0]["t0"] - intro > 0.7:        # крапка перед першим словом
+        a, b, R = intro + .15, seq[0]["t0"], S_ * .012
+        P.ev(5, a, b, f"{{\\an7\\pos({cx:.0f},{cy:.0f})\\bord0\\shad0\\1c{X.col(light)}\\fscx0\\fscy0\\t(0,300,.5,\\fscx100\\fscy100)"
+                      f"\\t({int((b - a) * 1000) - 160},{int((b - a) * 1000)},\\fscx260\\fscy260)\\p1}}{X.ellipse_path(0, 0, R, R)}{{\\p0}}")
     first_of = {}
     for f in flat:
         first_of.setdefault(f["k"], f["a"])
@@ -298,6 +302,8 @@ def mix_phrases(L, info, phrases, total, W, H, st, T, dark, light, seed, intro):
             P.bg(min(b, a + .25), b, ldim)
         elif f["light"]:
             P.bg(a, b, light)
+        elif pulse and T.get("breathe"):                  # темний фон теж пригасає після спалаху
+            P.bg(min(b, a + .22), b, ddim)
         if pulse and not f["light"] and not w.get("color"):
             kw["dim"] = ldim
         big_one = w.get("big") is True or w.get("accent") or (kind == "big" and w.get("big") is not False and not w.get("back"))
@@ -343,7 +349,7 @@ def mix_phrases(L, info, phrases, total, W, H, st, T, dark, light, seed, intro):
             if not P.bgfix:
                 P.ev(3, a, vis, f"{{\\an5\\pos({cx:.0f},{cy:.0f})\\fn{P.fb}\\fs{size:.0f}\\fscx{P.sx}\\bord0\\shad0\\1c{X.col(c)}\\fad(60,0)}}{E._esc(word, False)}")
             fam = T.get("script")
-            P.small(a, vis, [texts[f["i"]]], [texts[f["i"]]], fg0, None, scale=1.25 if fam else 1.0, **({"font": fam} if fam else {}))
+            P.small(a, vis, [texts[f["i"]]], [texts[f["i"]]], fg0, None, scale=1.9 if fam else 1.0, **({"font": fam} if fam else {}))
         elif kind in ("split", "splitR"):                   # пів кадру — одна фраза, пів — інша
             k0 = f["k"] if kind == "split" else f["k"] - 1
             a0 = first_of[k0]
@@ -365,7 +371,7 @@ def mix_phrases(L, info, phrases, total, W, H, st, T, dark, light, seed, intro):
             else:
                 pos = dict(x=W * .5, y=H * .74, an=5, max_w=W * .8) if vert else dict(x=W * .94, y=cy - H * .06, an=6, max_w=W * .38)
                 fam = T.get("script")
-                P.small(a, stay, texts[:f["i"] + 1], texts, light, None, scale=1.35, **({"font": fam} if fam else {}), **pos)
+                P.small(a, stay, texts[:f["i"] + 1], texts, light, None, scale=1.7 if fam else 1.2, **({"font": fam} if fam else {}), **pos)
         else:
             P.small(a, vis, texts[:f["i"] + 1], texts, fg0, rnd, **kw)
         icon_tr(P, f, phrases, fg, a, vis)

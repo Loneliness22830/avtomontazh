@@ -9,7 +9,7 @@
   • маленька глянцева зірка-логотип, що обертається, внизу по центру.
 Усе рендериться одним проходом FFmpeg + libass (без покадрового Python).
 """
-MODULE_VERSION = "83"          # має збігатися з версією app.py
+MODULE_VERSION = "84"          # має збігатися з версією app.py
 import math
 import os
 import random
@@ -51,6 +51,8 @@ THEMES = {
     "cream_ink":  {"name": "Крем і чорнило", "dark": "#04004e", "light": "#f3dfc4"},
     "violet":     {"name": "Фіолетова ніч", "dark": "#02021c", "light": "#6a4bb0"},
     "typed":      {"name": "Чорне на білому", "dark": "#000000", "light": "#fdfdfd"},
+    "rose_dusk":  {"name": "Рожевий захід", "dark": "#2a0000", "light": "#e88278"},
+    "wine_cream": {"name": "Бордо і крем", "dark": "#340000", "light": "#fcd9a4"},
     "wine_sand":  {"name": "Бордо і пісок", "dark": "#2e0002", "light": "#f7d9a2"},
 }
 
@@ -174,6 +176,22 @@ TEMPLATES = {
                       "logo": False, "switch_bg": True, "max_words": 4, "sticker": False},
              "small": "Avt Round", "big": "Avt Tall", "big_sx": 90, "mix": "mix_phrases", "cycle": ["big", "small"],
              "wonky": 1.0, "pulse": 0.22, "rehit": 0.42, "small_k": 0.078, "deco": "star", "caption": "none"},
+    "shards": {"name": "Подряпини", "desc": "Чорне й біле: величезні слова, вздовж яких ворушаться гострі скалки, між ними — дрібні жирні рядки",
+               "look": {"theme": "typed", "intro": False, "drops": False, "grunge": False, "flicker": False,
+                        "logo": False, "switch_bg": True, "max_words": 4, "sticker": False},
+               "small": "Avt Swiss Black", "big": "Avt Tall", "big_sx": 100, "mix": "mix_phrases", "cycle": ["big", "small"],
+               "shards": True, "wonky": 0.35, "small_k": 0.078, "opener": "dot", "caption": "deco"},
+    "dusk": {"name": "Рожевий захід", "desc": "Рожеве світло з кута, щоразу інший кадр: коло, смуга, поділений екран, рукописне слово на тлі великого",
+             "look": {"theme": "rose_dusk", "intro": False, "drops": False, "grunge": False, "flicker": False,
+                      "logo": False, "switch_bg": True, "max_words": 4, "sticker": False},
+             "small": "Avt Round", "big": "Avt Tall", "big_sx": 90, "script": "Avt Script", "strip_font": "Avt Lyric Serif",
+             "mix": "mix_phrases", "cycle": ["big", "circle", "big", "split", "splitR", "strip", "big", "ghost"],
+             "ramp": [-25, 0.55], "small_k": 0.078, "deco": "star", "caption": "none"},
+    "ember": {"name": "Бордо і крем", "desc": "Слово спалахує кремовим світлом і пригасає до піщаного — як вуглинка, у такт пісні",
+              "look": {"theme": "wine_cream", "intro": False, "drops": False, "grunge": False, "flicker": False,
+                       "logo": False, "switch_bg": True, "max_words": 4, "sticker": False},
+              "small": "Avt Round", "big": "Avt Tall", "big_sx": 88, "mix": "mix_phrases", "cycle": ["small", "big"],
+              "wonky": 0.55, "pulse": 0.27, "rehit": 0.36, "breathe": True, "small_k": 0.086, "deco": "star", "caption": "none"},
     "trail": {"name": "Шлейф", "desc": "Слова в'їжджають збоку й лишають за собою прозорий слід; рядок стоїть драбинкою й повільно хилиться",
               "look": {"theme": "typed", "intro": False, "drops": False, "grunge": False, "flicker": False,
                        "logo": False, "switch_bg": True, "max_words": 5, "sticker": False},
@@ -1397,6 +1415,7 @@ TEMPLATE_MOODS = {
     "comic": ["весело", "енергійне"], "space": ["нічне", "сумне", "ніжне"], "swiss": ["мінімал", "енергійне"],
     "redroom": ["нічне", "енергійне"], "tape": ["ретро", "енергійне"], "violet": ["нічне", "ніжне"],
     "letters": ["мінімал", "сумне"], "wine": ["ретро", "енергійне"], "trail": ["мінімал", "сумне"],
+    "shards": ["енергійне", "мінімал"], "dusk": ["ніжне", "весело"], "ember": ["ретро", "енергійне"],
 }
 
 
