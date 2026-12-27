@@ -1,8 +1,8 @@
 {
  "app": "avtomontazh",
- "version": "109",
+ "version": "110",
  "date": "2026-12-27",
- "commit": "56a7165832d07e7c1b705e098426addfc8147986",
+ "commit": "7269398f6b15cdc488bde1fb487d86c689b23e2f",
  "libs": 1,
  "files": {
   "README.txt": {
@@ -10,31 +10,31 @@
    "size": 2014
   },
   "app.py": {
-   "sha256": "4d9697d3d0c3404115f0578ef46efa516e40d1c49eb9277a40bd943b336ba46a",
+   "sha256": "7a56a0cea238fbb78fc540a4d58d884307ddec8cb3ae7b8820a9160ba5554276",
    "size": 7636
   },
   "build_app.py": {
-   "sha256": "57998071645ea052cd868564a19b011b0576f8e0ff24c137ae9fc88c57011e61",
+   "sha256": "e4ae6d06fc42733405ce5b983c7aa7bf54ebc2625ca38c6946694c36f6576c51",
    "size": 22999
   },
   "core.py": {
-   "sha256": "ca8ad0cdc9302c6c14e01e8eec7569d2a7f70a0cf66bb282f973a5ed5877a251",
+   "sha256": "3437e8d0d9852529815bb4b31aa8c94a1d448194cc43dcebcc3d6b2e73ba06d9",
    "size": 28904
   },
   "desktop.py": {
-   "sha256": "d8da9b26c87d47e55a4019087c03e5baae24697e15e4dfe89948727c814a8711",
-   "size": 22806
+   "sha256": "9f96d0f718891a82023479369677c460b81ab84e696f871f34a2c450bfd1f984",
+   "size": 22824
   },
   "engine.py": {
-   "sha256": "b8b2e57042b159027001b06b144d0cc2b35f5b10e4c7ddb782a9fb5ccaa72fb1",
-   "size": 135630
+   "sha256": "f3c6a7c4f14e6c97d122ddef40cd81c58ea3fee233be3316e32ffabf2e21fa3f",
+   "size": 136236
   },
   "extras.py": {
-   "sha256": "30f0f0f20baba45e9a0c746d4100d770d9cf1cb78c26982a370172b490665b02",
-   "size": 76007
+   "sha256": "fdbdc389d8b54a860fc6804726e924063361bc485139b4b5bd2124bac4820ff0",
+   "size": 76789
   },
   "falign.py": {
-   "sha256": "40dd184d823d3a1270c6e65c5eaf117c4aee788b088aa0409f539d4130817895",
+   "sha256": "f405a8efd773b6cd33189cc47ad2e43e0437bf860f6ee694b81bc939cd44b5d4",
    "size": 4981
   },
   "fonts/AvtAccent-Italic.ttf": {
@@ -122,39 +122,39 @@
    "size": 155033
   },
   "library.py": {
-   "sha256": "4bad91dc7c930ed0e0f52d6afd6d485fcaa0a2f36d3e26c15eb0782d251dc379",
+   "sha256": "52bd4050cf31d5fe22bcc25ebc3e68241b70ea7bd62d0165f1dd23f26eea6a44",
    "size": 17428
   },
   "lyric.py": {
-   "sha256": "14307ff06074bdf60b838eb5030f4bcbab1f78c1b531eeff6d5a0b7475bcf0f9",
+   "sha256": "008f2d715bbe0b3ef6c98c5abfd248543db8eed3d3cdd6b5bbf9c243da4a0e15",
    "size": 219967
   },
   "production.py": {
-   "sha256": "70ced242d057a0f8ade525c76f58bebf876c394c4fa598933472e6ce91072670",
+   "sha256": "49081fbd55b868be3bb8902b38c6d2a744500b7c2755ccc4a5f6267e4709c1cf",
    "size": 116273
   },
   "qr.py": {
-   "sha256": "1706986bcc69b8f0718e4fb7b9cda0b078cb4178ffcc23ea629d6d0b50c6c53a",
+   "sha256": "74fba97afbd35284618f73786a708d9aec20dee7668b782ebad00ab65af15c26",
    "size": 7996
   },
   "remote.py": {
-   "sha256": "2597a772860246acaaa4089a78abf2a97bf94bbf349f8384555c5688c5da516b",
+   "sha256": "17560ee191f98a13ff1df377f3bd6b27b4018f1ec9d43eaa555e63d245d84967",
    "size": 13432
   },
   "rqueue.py": {
-   "sha256": "a42069a4ce1e9ea3355ad3251e302de180ba41abf9362da868e9d20226d920cb",
+   "sha256": "3770a86309ea0072756acb15dab3db6b9bb57c5aa0ccec018fed37f5bacf5a09",
    "size": 16657
   },
   "server.py": {
-   "sha256": "c4d50b69fa54b3f2a77c4cc1b8bb3414d7c80dec278956e3487126028831bef1",
+   "sha256": "350ac34cbbe84edd4582f694eb8e91b3fda4f6a7bb5e687f6a7ca4bdc61db18b",
    "size": 52529
   },
   "setup_tasks.py": {
-   "sha256": "b33012512691fc1815e2b817418a374a0f05f8c18d4d717415ee041c8048e3ed",
+   "sha256": "73a5c902736bb1a47a1ad0f98be21954c7aef2aa4dffb11c3aa9367f72fc2914",
    "size": 11464
   },
   "styles.py": {
-   "sha256": "8feece09b9cb7fe2aa95b2baee7476e2033f4b670dcd98d9b28f90b6a70f9e9b",
+   "sha256": "52d5ee4096bdd647aeac2f09d756b4f686e279213ebeb28bfe13c4d9a3868c19",
    "size": 55701
   },
   "ui/icon.png": {
@@ -162,8 +162,8 @@
    "size": 134084
   },
   "ui/index.html": {
-   "sha256": "ff26204e60232015fc0d3bf76b98a76710be5d14e732167fcd2d7660355b0e1b",
-   "size": 1092861
+   "sha256": "f38b1b91b5823fc83b54e32a6a14ad7e4eb014dfb3b49fd5aaeb50c302c0c030",
+   "size": 1092895
   },
   "ui/live/LICENSE.txt": {
    "sha256": "aee17c27c1f3adcd54e9898faa6584bf18205299a89a0cec20d95d7a3c3b68af",
@@ -190,23 +190,33 @@
    "size": 62695
   },
   "updates.py": {
-   "sha256": "188ed20ca15fa2d0800b400cb042a894fac75412296c4f5017e79ac27c94ceb2",
+   "sha256": "058aeb5f793e5d3d962099149aa373f3afc9132199ed0768c53d3cb7bd8d54d0",
    "size": 19657
   },
   "worker.py": {
-   "sha256": "5c1f9ef0cf312260e058a6f278c2717ac9e9aa616cf7028ebd710ec0c5e40ef5",
+   "sha256": "6234ffad983d51bcaf7db6a2f3c8e1d2ee2a7d1637d13fe2c44e131684311a63",
    "size": 23191
   }
  },
  "remove": [],
  "setup": {
-  "commit": "56a7165832d07e7c1b705e098426addfc8147986",
+  "commit": "7269398f6b15cdc488bde1fb487d86c689b23e2f",
   "path": "installer/AvtomontazhSetup.exe",
-  "sha256": "b5e6fe3fc241ddb61fb847add65ef87a2b5dc346592e5ee3d76788e8240e2569",
-  "size": 14928384,
-  "version": "109"
+  "sha256": "a97ec46aab73c7995430a26c787a4bbf6fffb8e9f37b68aa23a624d989b7cf8c",
+  "size": 14928896,
+  "version": "110"
  },
  "history": [
+  {
+   "version": "110",
+   "date": "2026-12-27",
+   "news": [
+    [
+     "Пісні готові наперед",
+     "Поки програма нічим не зайнята, вона по одній готує пісні з твоєї папки. Перше відкриття пісні тепер теж миттєве."
+    ]
+   ]
+  },
   {
    "version": "109",
    "date": "2026-12-27",
@@ -710,28 +720,6 @@
     [
      "Без випадкових кліків",
      "Поки пісня відкривається, «Створити відео» чекає — раніше можна було встигнути запустити ролик зі старим текстом."
-    ]
-   ]
-  },
-  {
-   "version": "80",
-   "date": "2026-12-27",
-   "news": [
-    [
-     "Новий стиль «Сюрреалізм»",
-     "Графітовий метал, рожеве золото зі світінням, краплі під панелями, годинники, що стікають. Вмикається в «Налаштування → Вигляд програми» або кнопкою теми внизу меню."
-    ],
-    [
-     "«Slowed + reverb» за секунду",
-     "Раніше ця версія наново перекодовувала все відео — близько пів хвилини. Тепер кадри беруться як є: миттєво й без втрати якості."
-    ],
-    [
-     "Пісня відкривається одразу",
-     "Хвиля пісні рахується один раз і зберігається — без очікування 2–3 с при кожному кліку."
-    ],
-    [
-     "Дрібні виправлення",
-     "Вертикальне відео без чорних смуг, вікно монтажу більше не просвічується, лічильник готових роликів оновлюється сам."
     ]
    ]
   }
