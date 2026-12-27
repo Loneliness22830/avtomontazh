@@ -9,7 +9,7 @@
   • маленька глянцева зірка-логотип, що обертається, внизу по центру.
 Усе рендериться одним проходом FFmpeg + libass (без покадрового Python).
 """
-MODULE_VERSION = "86"          # має збігатися з версією app.py
+MODULE_VERSION = "87"          # має збігатися з версією app.py
 import math
 import os
 import random
@@ -2240,7 +2240,22 @@ def write_lyric_ass(phrases, total, W, H, st, path, wm=None, seed=7, native=Fals
     if st.get("light_leak"):
         light_leaks(L, W, H, total, seed)
     if st.get("frame") in ("line", "corners", "film"):
-        frame_layer(L, st["frame"], W, H, total, light)
+        lw = sorted(info["boxes"].get(light) or []) if st["frame"] != "film" else []
+        F = []
+        frame_layer(F, st["frame"], W, H, total, light)
+        if not lw:
+            L += F
+        else:                                              # на світлому фоні рамка темна — інакше її не видно
+            t0, cuts_ = 0.0, []
+            for a_, b_ in lw:
+                cuts_ += [(t0, a_, light), (max(t0, a_), b_, dark)]
+                t0 = max(t0, b_)
+            cuts_.append((t0, total + 0.1, light))
+            for a_, b_, c_ in cuts_:
+                if b_ - a_ > 0.02:
+                    for line in F:
+                        q = line.split(",", 3)
+                        L.append(",".join([q[0].split(":", 1)[0] + ": 30", E.ass_time(a_), E.ass_time(b_), q[3]]).replace("\\1c" + col(light), "\\1c" + col(c_)))
     gt = [c.strip() for c in str(st.get("grad_text") or "").split(",") if c.strip().startswith("#") and len(c.strip()) == 7]
     if len(gt) == 2:
         # Н79: колір тексту плавно переходить зліва направо (за положенням слова в кадрі)
@@ -2647,7 +2662,7 @@ def _bg_graph(info, g, cur, a0, a1):
                 ch += (f",crop={W}:{H}:x='(iw-{W})/2+min((iw-{W})/2,{W * 0.055:.0f})*{sx}*{p}'"
                        f":y='(ih-{H})/2+min((ih-{H})/2,{H * 0.055:.0f})*{sy}*{p}'")
         if fresh and trans == "zoom" and a0 < t0 + 0.7:
-            z = f"(1+0.14*exp(-(t-{t0:.3f})*7))"
+            z = f"(1+if(gte(t,{t0:.3f}),0.14*exp(-(t-{t0:.3f})*7),0))"   # до появи фону t ще менше за t0 — масштаб не має «вибухнути»
             ch += f",scale=w='trunc({W}*{z}/2)*2':h='trunc({H}*{z}/2)*2':eval=frame:flags=bilinear,crop={W}:{H}"
         ch += f",{tone}"
         if fresh and fd and a0 < t0 + fd:
@@ -2737,7 +2752,7 @@ class ProcGroup:
 
 
 SEG = 2.0                 # відео складається зі шматків по 2 с; при оновленні перемальовуються лише змінені
-SEG_VER = "seg7"          # змінюється, якщо змінюється сам спосіб малювання — тоді старі шматки не підійдуть
+SEG_VER = "seg8"          # змінюється, якщо змінюється сам спосіб малювання — тоді старі шматки не підійдуть
 
 
 def _ass_time(t):
@@ -2865,10 +2880,9 @@ def bake_static(info, wd, W, H, total, fonts):
         if f:
             info["static_above"], info["static_above_from"] = f, round(fin, 3)
             if fin > 0:                                     # поява на початку — як і раніше, подіями
-                for x in above:
-                    if x[0]:
-                        f0 = x[2].split(",", 3)
-                        keep.append(",".join([f0[0], f0[1], E.ass_time(fin), f0[3]]))
+                for x in above:                             # усі, і ті, що видно з першого кадру (рамка), — інакше спершу їх не було
+                    f0 = x[2].split(",", 3)
+                    keep.append(",".join([f0[0], f0[1], E.ass_time(fin), f0[3]]))
         else:
             keep += [x[2] for x in above]
     else:

@@ -4,7 +4,7 @@ from core import *
 from core import _save_settings
 from library import *
 
-MODULE_VERSION = "86"
+MODULE_VERSION = "87"
 
 
 def run_lyric(req):

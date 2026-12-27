@@ -2263,6 +2263,20 @@ input[type=date],input[type=time]{border:0;border-radius:var(--pill);background:
 [data-theme=light] .overlay .pcard{background:#fff!important}
 #sgD.sgload .dwrap{opacity:.55;transition:opacity .15s .12s}
 
+/* приклади «до / після» */
+.exb{width:26px;height:26px;padding:0;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--tx2);display:inline-grid;place-items:center;cursor:pointer;flex:none;opacity:.75;transition:background .15s,color .15s,opacity .15s}
+.exb .ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8}
+.opt:hover .exb{opacity:1}.exb:hover,.exb.on{opacity:1;color:var(--ac);background:color-mix(in srgb,var(--ac) 16%,transparent)}
+.exc{position:fixed;z-index:400;width:372px;max-width:calc(100vw - 24px);padding:14px 16px 16px;border-radius:16px;background:var(--popc,#151b33);color:var(--tx);border:1px solid var(--ln);box-shadow:0 18px 60px rgba(0,0,0,.55)}
+.exc.wideex{width:520px}.exh{display:flex;align-items:center;justify-content:space-between;gap:10px}.exh b{font-size:15px}
+.exc p{margin:2px 0 10px;color:var(--tx2);font-size:13px;line-height:1.45}
+.exch{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.exch button{padding:5px 10px;border-radius:9px;border:1px solid var(--ln);background:transparent;color:var(--tx);font:inherit;font-size:12.5px;cursor:pointer}
+.exch button.on{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 18%,transparent)}
+.exg{display:grid;grid-template-columns:1fr 1fr;gap:12px}.exf{position:relative;aspect-ratio:var(--ar,9/16);border-radius:10px;overflow:hidden;background:#000}
+.exf video{width:100%;height:100%;object-fit:cover;display:block}.exf .spin{position:absolute;left:50%;top:50%;margin:-9px 0 0 -9px;display:none}
+.exv.wait .spin{display:block}.exv.wait video{opacity:.25}.exv span{display:block;text-align:center;margin-top:6px;font-size:12.5px;color:var(--tx2)}.exv span b{color:var(--tx)}
+.exn{margin-top:10px;font-size:12.5px;line-height:1.45;color:var(--tx2)}.exbt{display:flex;justify-content:center;margin-top:12px}.exbt .b2{min-width:150px;justify-content:center;text-align:center}
+
 
 /* ================================================================ v80 СТИЛЬ «СЮРРЕАЛІЗМ»
    Графітовий метал, рожеве золото зі світінням, краї панелей, що стікають краплями, вузькі написи.
@@ -7668,10 +7682,9 @@ function focusMode(on) {
 // --- Д74: «Що нового» після оновлення
 (function () {
   const NEWS = [
-    ['Новий шаблон «Нотки»', 'Ряд нот заповнюється світлом слово за словом, червоне світло дихає разом зі співом.'],
-    ['Новий шаблон «Екран ноутбука»', 'Темна кімната, на екрані ноутбука гортаються рядки, той, що звучить, світиться.'],
-    ['Фільтр «Нові» у шаблонах', '14 нових шаблонів в одному місці. Вони вже є і в «Здивуй мене», і в «Підібрати шаблон», а їхні кольори — серед палітр.'],
-    ['Приклади шаблонів з\'являються швидше', 'Спершу ті, що на екрані; після оновлення програми вони більше не робляться наново без потреби.'],
+    ['«До» і «Після» біля кожного налаштування', 'Натисни на око біля налаштування: два кадри з твоєї пісні покажуть, що зміниться. Там же можна одразу ввімкнути.'],
+    ['Перехід фото «З поштовхом» працює', 'Раніше з ним відео могло не створитись. Виправлено.'],
+    ['Рамка видна від першої секунди', 'У «Зірці» вона з\'являлась із запізненням, а на світлому фоні губилась. Тепер на світлому вона темна.'],
   ];
   api('/api/lyric_config').then(c => {
     const v = String(c.version || ''), seen = LS.get('avt_seen_ver');
@@ -9913,6 +9926,134 @@ const LIVE = (function () {
   let ht = 0; wrap.addEventListener('mousemove', () => { wrap.classList.add('hov'); clearTimeout(ht); ht = setTimeout(() => wrap.classList.remove('hov'), 2200); });
   wrap.addEventListener('mouseleave', () => wrap.classList.remove('hov'));
 })();
+
+// ================================================================ приклади «до / після» біля кожного налаштування
+const EX = (function () {
+  const F = [[false, 'Вимкнено'], [true, 'Увімкнено']], EYE = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  // назва рядка → [ключ, «до», варіанти «після», пояснення]
+  const D = {
+    'Розмір тексту': ['size', 1, [[.7, '70%'], [1.3, '130%'], [1.5, '150%']], 'Наскільки великі літери в кадрі.'],
+    'Слів у фразі (максимум)': ['max_words', 7, [[1, '1 слово'], [2, '2 слова'], [3, '3 слова'], [4, '4 слова'], [5, '5 слів']], 'Довгий рядок ділиться на коротші шматки, що змінюють один одного.'],
+    'ВЕЛИКІ ЛІТЕРИ': ['uppercase', false, [[true, 'Великі']], 'Увесь текст — великими літерами.'],
+    'Як з\'являються слова': ['anim', 'none', null, 'Рух, з яким кожне слово входить у кадр.'],
+    'Відлуння великих слів': ['echo', false, [[true, 'З відлунням']], 'За великим словом тягнуться бліді копії.'],
+    'Шрифт великого тексту': ['font_big', '', 'fonts', 'Шрифт для великих слів.'],
+    'Шрифт дрібного тексту': ['font_small', '', 'fonts', 'Шрифт для дрібних рядків.'],
+    'Великі слова': ['big_by', 'template', [['emphasis', 'Ті, що тягнуть довше']], 'Величезними стають слова, які співають найдовше.'],
+    'Висота тексту': ['y_off', 0, [[-.22, 'Вище'], [.22, 'Нижче']], 'Де стоїть текст у кадрі.'],
+    'Значки з тексту': ['icons', false, [[true, 'Зі значками']], 'Емодзі з тексту пісні стає намальованим значком біля слова.'],
+    'Обведення і тінь тексту': ['outline', 0, [[.3, '30%'], [.6, '60%'], [1, '100%']], 'Контур і тінь: текст читається на будь-якому фоні.'],
+    'Текст пульсує в такт': ['beat_text', false, [[true, 'Пульсує']], 'Слова трохи збільшуються на кожному ударі пісні.'],
+    'Градієнт тексту': ['grad_text', '', null, 'Колір плавно переходить від одного слова до іншого.'],
+    'Смуга під текстом': ['text_band', false, [[true, 'Зі смугою']], 'Темна напівпрозора смуга, щоб текст не губився на фото.'],
+    'Фон змінюється на кожній фразі': ['switch_bg', false, [[true, 'Змінюється']], 'Темний і світлий фон міняються разом зі словами.'],
+    'Перехід між фонами': ['trans', 'cut', null, 'Що стається в мить, коли фон міняється.'],
+    'Фон — мої фото й відео': ['bg_media', '', [['1', 'Фото на фоні']], 'Замість кольору за текстом стоять твої фото чи відео.'],
+    'Фон': ['bg_anim', '', [['gradient', 'Живий градієнт']], 'Кольори теми повільно переливаються.'],
+    'Фон: перехід': ['bg_trans', 'cut', null, 'Як одне фото змінює інше.'],
+    'Фон змінюється': ['bg_every', 'bar', null, 'Як часто міняються твої фото й відео.'],
+    'Фон: затемнення': ['bg_dim', 0, [[.3, '30%'], [.45, '45%'], [.7, '70%']], 'Темніше фото — чіткіший текст.'],
+    'Обробка кольору фону': ['grade', '', null, 'Колірний настрій фото й відео.'],
+    'Рамка кадру': ['frame', '', null, 'Тонке оздоблення по краях кадру.'],
+    'Розмита обкладинка як фон': ['bg_cover', false, [[true, 'Обкладинка']], 'Обкладинка пісні, розмита на весь кадр.'],
+    'Кольори з обкладинки пісні': ['cover_colors', false, [[true, 'З обкладинки']], 'Програма бере два головні кольори обкладинки.'],
+    'Потертий друк на літерах': ['grunge', false, [[true, 'Потертий']], 'Дрібні подряпини й цятки, як на старому друку.'],
+    'Краплі на екрані': ['drops', false, [[true, 'З краплями']], 'Краплі, наче на мокрому склі.'],
+    'Мерехтіння старої плівки': ['flicker', false, [[true, 'Мерехтить']], 'Яскравість ледь тремтить, як у старому кіно.'],
+    'На ударах пісні': ['beat_fx', '', [['pulse', 'Спалах у такт']], 'Кадр трохи яскравішає на кожному ударі.'],
+    'Хвиля звуку внизу кадру': ['wave_bar', false, [[true, 'З хвилею']], 'Смужки стрибають під справжню музику.'],
+    'Ефект «VHS»': ['vhs', false, [[true, 'VHS']], 'Зсув кольорів і рядки, як на касеті.'],
+    'Частинки поверх кадру': ['particles', '', null, 'Дрібні частинки повільно літають над текстом.'],
+    'Світлові відблиски': ['light_leak', false, [[true, 'З відблисками']], 'Теплі плями світла час від часу проходять кадром.'],
+    'Стікер звуку в програшах': ['sticker', false, [[true, 'Зі стікером']], 'Поки ніхто не співає, у кадрі грає маленький еквалайзер.'],
+    'Стікер у програшах': ['sticker_style', 'eq', null, 'Який саме стікер видно в паузах без співу.'],
+    'Смужка прогресу пісні внизу': ['progress', false, [[true, 'Зі смужкою']], 'Тонка лінія показує, скільки ролика минуло.'],
+    'Заставка — зірка розкривається': ['intro', false, [[true, 'Із заставкою']], 'Ролик починається з зірки, що відкриває кадр.'],
+    'Зірка-логотип унизу': ['logo', false, [[true, 'Із зіркою']], 'Маленька зірка внизу кадру весь ролик.'],
+    'Швидкість обертання зірки': ['logo_speed', 0, [[3, 'Повільно'], [6, 'Швидше'], [10, 'Найшвидше']], 'Як швидко крутиться зірка внизу.'],
+    'Напис під зіркою': ['logo_text', '', 'nick', 'Твій нік маленькими літерами внизу кадру.'],
+    'Фінальна заставка': ['endcard', false, [[true, 'Із фіналом']], 'Наприкінці — назва пісні, виконавець і твій нік.'],
+    'Логотип-картинка': ['logo_img', '', [['*', 'З логотипом']], 'Твоя картинка напівпрозоро в кутку кадру.'],
+    'Логотип: місце': ['logo_pos', 'br', null, 'У якому кутку стоїть логотип.'], 'Логотип: розмір': ['logo_size', .1, [[.2, '20%'], [.35, '35%']], 'Наскільки великий логотип.'],
+    'Логотип: прозорість': ['logo_op', 1, [[.6, '60%'], [.3, '30%']], 'Менше число — непомітніший логотип.'],
+    'Розкладка': ['layout_mode', '', null, 'Чергування дрібних рядків і великих слів.'],
+    'Текст по колу над платівкою': ['disc_ring', false, [[true, 'По колу']], 'Рядок вигинається дугою над платівкою.'],
+    'Показувати наступний рядок': ['next_line', false, [[true, 'З підказкою']], 'Під поточним рядком блідо видно наступний.'],
+  };
+  const label = r => ((r.querySelector('.bgh > span') || r.querySelector('span') || r).textContent || '').replace(/\s+/g, ' ').trim();
+  const find = r => { const t = label(r); if (D[t]) return [t, D[t]]; const k = Object.keys(D).sort((a, b) => b.length - a.length).find(k => k.length > 5 && t.startsWith(k)); return k ? [k, D[k]] : null; };
+  const inEd = r => !!r.closest('#eOpts');
+  const LK = r => inEd(r) ? (S.lyricEdit || {}) : (SG.look || {});
+  function options(r, d) {
+    if (d[2] === 'fonts') { const cur = r.querySelector('select').value, L = ['Avt Tall', 'Avt Cond', 'Avt Round', 'Avt Geo', 'Avt Script', 'Avt Lyric Serif', 'Avt Narrow'].filter(f => (SG.fonts || []).includes(f));
+      if (cur && !L.includes(cur)) L.unshift(cur); return L.map(f => [f, typeof fontName === 'function' ? fontName(f) : f]); }
+    if (d[2] === 'nick') return [[(LK(r).logo_text || '').trim() || '@мій_канал', 'З написом']];
+    if (d[0] === 'logo_img') return [[LK(r).logo_img || '*', 'З логотипом']];
+    if (d[2]) return d[2];
+    return [...r.querySelectorAll('select option')].map(o => [o.value, o.textContent]).filter(([v]) => v !== d[1] && !(d[0] === 'anim' && v === 'auto'));
+  }
+  // --- вікно
+  let P = null, tok = 0;
+  function close() { if (!P) return; tok++; P.el.remove(); P.btn.classList.remove('on'); P = null; }
+  async function clip(val, probe) {
+    const {d, r} = P, ed = inEd(r), L = LK(r), b = {key: d[0], off: d[1], val, probe, look: L, format: ed ? S.cur && S.cur.format || S.format : L.format || 'vertical', style: ed ? S.style : S.wm};
+    if (ed) { b.pid = S.cur.pid; b.phrases = cleanPhrases(); } else { b.song = SG.sel; b.range = SG.range; b.lyrics = $('#dLyrics') ? $('#dLyrics').value : ''; }
+    return api('/api/setting_example', b);
+  }
+  const box = (n) => P.el.querySelector(`.exv[data-n="${n}"]`);
+  function put(n, r) { const b = box(n), v = b.querySelector('video'); v.src = r.url; b.classList.remove('wait'); v.oncanplay = () => { v.oncanplay = null; sync(); }; }
+  function sync() { if (!P) return; const [a, b] = P.el.querySelectorAll('video'); if (a.readyState < 3 || b.readyState < 3) { if (a.readyState >= 3) a.play().catch(() => {}); return; }
+    a.currentTime = b.currentTime = 0; a.play().catch(() => {}); b.play().catch(() => {}); }
+  async function pick(i) {
+    const my = ++tok, o = P.opts[i]; P.i = i; P.el.querySelectorAll('.exch button').forEach((x, k) => x.classList.toggle('on', k === i));
+    P.el.querySelector('.exv[data-n=b] b').textContent = o[1]; box('b').classList.add('wait'); btnUi();
+    try {
+      if (!P.a) { box('a').classList.add('wait'); const r = await clip(P.d[1], o[0]); if (my !== tok) return; P.a = true; put('a', r); }
+      const r = await clip(o[0], o[0]); if (my !== tok || !P) return; put('b', r);
+      P.el.querySelector('.exn').textContent = r.note || ''; P.el.querySelector('.exn').classList.toggle('hidden', !r.note); place();
+    } catch (e) { if (my !== tok || !P) return; P.el.querySelector('.exn').textContent = 'Не вдалось показати приклад: ' + e.message; P.el.querySelector('.exn').classList.remove('hidden');
+      P.el.querySelectorAll('.exv').forEach(x => x.classList.remove('wait')); }
+  }
+  // поставити цей варіант просто з вікна — тим самим перемикачем, що й у рядку
+  const ctl = r => r.querySelector('input[type=checkbox],select,input[type=range]');
+  function same(o) { const c = ctl(P.r), k = P.d[0]; if (!c) return null; const cur = LK(P.r)[k]; return c.type === 'range' ? Math.abs((+cur || 0) - o[0]) < .001 : c.type === 'checkbox' ? c.checked === o[0] : c.value === String(o[0]); }
+  function btnUi() { const b = P.el.querySelector('[data-set]'), o = P.opts[P.i], s = /^(bg_media|logo_img|logo_text)$/.test(P.d[0]) ? null : same(o);
+    b.classList.toggle('hidden', s === null); if (s === null) return; b.textContent = s ? (ctl(P.r).type === 'checkbox' ? 'Вимкнути' : 'Повернути як було') : (ctl(P.r).type === 'checkbox' ? 'Увімкнути' : 'Поставити'); b.classList.toggle('accent', !s); }
+  function setIt() { const o = P.opts[P.i], c = ctl(P.r), s = same(o), k = P.d[0], v = s ? (SG.factory && k in SG.factory && c.type !== 'checkbox' ? SG.factory[k] : P.d[1]) : o[0], ln = label(P.r), ed = inEd(P.r);
+    if (c.type === 'checkbox') c.checked = v; else if (c.type === 'range') c.value = k === 'max_words' || k === 'logo_speed' ? v : Math.round(v * 100); else c.value = v;
+    c.dispatchEvent(new Event('input', {bubbles: true})); c.dispatchEvent(new Event('change', {bubbles: true}));
+    // рядки перемальовуються після зміни — знаходимо той самий рядок знову
+    setTimeout(() => { if (!P) return; const r = [...document.querySelectorAll(`#${ed ? 'eOpts' : 'lkOpts'} .opt`)].find(x => label(x) === ln); if (r) { P.r = r; P.btn = r.querySelector('.exb') || P.btn; P.btn.classList.add('on'); } btnUi(); }, 350); }
+  function place() { if (!P) return; const b = P.btn.getBoundingClientRect(), e = P.el, w = e.offsetWidth, h = e.offsetHeight, q = P.r.getBoundingClientRect(); let x = q.left - w - 10, y = b.top - 60;   // збоку від рядка, щоб його перемикач лишався на виду
+    if (x < 12) x = q.right + w + 22 < innerWidth ? q.right + 10 : b.right + 14; if (x + w > innerWidth - 12) x = Math.max(12, innerWidth - w - 12);
+    y = Math.max(12, Math.min(y, innerHeight - h - 12)); e.style.left = x + 'px'; e.style.top = y + 'px'; }
+  function open(r, btn) {
+    if (P && P.btn === btn) { close(); return; } close();
+    if (!inEd(r) && !SG.sel) { toast('Спершу вибери пісню'); return; }
+    const [t, d] = find(r), opts = options(r, d); if (!opts.length) return;
+    const el = document.createElement('div'); el.className = 'exc noic'; el.innerHTML = `<div class="exh"><b>${esc(t)}</b><button class="b2 small ghost" data-x title="Закрити (Esc)" aria-label="Закрити">✕</button></div><p>${esc(d[3])}</p>
+      <div class="exch${opts.length < 2 ? ' hidden' : ''}">${opts.map(o => `<button>${esc(o[1])}</button>`).join('')}</div>
+      <div class="exg"><div class="exv wait" data-n="a"><div class="exf"><video muted loop playsinline></video><i class="spin"></i></div><span>До</span></div><div class="exv wait" data-n="b"><div class="exf"><video muted loop playsinline></video><i class="spin"></i></div><span>Після · <b></b></span></div></div>
+      <div class="exn hidden"></div><div class="exbt"><button class="b2" data-set></button></div>`;
+    document.body.appendChild(el); P = {el, r, d, opts, btn, i: 0}; btn.classList.add('on');
+    const fm = inEd(r) ? S.cur && S.cur.format : (SG.look || {}).format, ar = {classic: '4/3', wide: '16/9', square: '1/1', portrait: '4/5'}[fm] || '9/16'; el.style.setProperty('--ar', ar); el.classList.toggle('wideex', /4\/3|16\/9|1\/1/.test(ar));
+    el.querySelector('[data-x]').onclick = close; el.querySelector('[data-set]').onclick = setIt;
+    el.querySelectorAll('.exch button').forEach((x, i) => x.onclick = () => pick(i));
+    const c = ctl(r), cur = c && c.tagName === 'SELECT' ? opts.findIndex(o => String(o[0]) === c.value) : -1;
+    place(); pick(Math.max(0, cur));
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && P) { e.stopPropagation(); close(); } }, true);
+  document.addEventListener('pointerdown', e => { if (P && !P.el.contains(e.target) && !e.target.closest('.exb')) close(); }, true);
+  window.addEventListener('resize', close);
+  document.addEventListener('scroll', e => { if (P && !P.el.contains(e.target)) { if (P.btn.isConnected && P.btn.getBoundingClientRect().bottom > 0 && P.btn.getBoundingClientRect().top < innerHeight) place(); else close(); } }, {capture: true, passive: true});
+  function deco(box) { for (const r of box.querySelectorAll('.opt')) { if (r.querySelector('.exb')) continue; const f = find(r); if (!f || r.closest('.exc')) continue;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'exb'; b.title = 'Подивитись: до і після'; b.setAttribute('aria-label', 'Приклад: ' + f[0]); b.innerHTML = EYE;
+    b.onclick = e => { e.stopPropagation(); open(r, b); }; const s = r.querySelector('span'); s.insertAdjacentElement('afterend', b); } }
+  const _lo = lookOptions; lookOptions = function (box, ...a) { _lo(box, ...a); deco(box); };
+  $$('#lkOpts,#eOpts').forEach(deco);
+  return {close, open, deco, D, find};
+})();
+if ($('#lkOpts') && SG.look) renderLook();
 
 // ================================================================ старт
 (async () => {

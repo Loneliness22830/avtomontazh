@@ -3,10 +3,11 @@
 прев'ю, прозоре відео, самоперевірка, оновлення з архіву, резервні копії."""
 from core import *
 from library import *
+from library import _draw_sha
 from production import *
 from core import _save_settings
 
-MODULE_VERSION = "86"
+MODULE_VERSION = "87"
 
 
 # ============================================================ кошик ==
@@ -349,6 +350,207 @@ def models_info():
         return WORKER.call({"cmd": "models"}, lambda ev: None).get("models", {})
     except Exception as e:
         return {"error": str(e)}
+
+
+# ============================================================ приклади «до / після» ==
+_EX_LOCK = threading.Lock()
+# що треба, щоб налаштування було видно: свій текст, пауза без слів, фото на фоні, кінцівка тощо
+_EX_NEED = {"icons": "icons", "sticker": "gap", "sticker_style": "gap", "intro": "intro", "endcard": "end",
+            "grade": "photo", "bg_dim": "photo", "kenburns": "photo", "bg_media": "photo", "bg_every": "photos", "bg_trans": "photos",
+            "bg_cover": "cover", "cover_colors": "cover", "disc_ring": "cover", "text_auto": "photo", "text_band": "photo",
+            "logo_img": "logo", "logo_pos": "logo", "logo_op": "logo", "logo_size": "logo", "big_by": "long", "max_words": "long"}
+_EX_TPL = {"disc_ring": "disc", "next_line": "credits", "story_box": "stories"}     # діють лише у своєму шаблоні
+
+
+def demo_photo(n=0):
+    """Власний малюнок для прикладів (коли свого фото ще немає): захід сонця в горах або нічне місто."""
+    import numpy as np
+    out = E.DATA_DIR / "previews" / f"demo_{n}.jpg"
+    if out.exists():
+        return str(out)
+    W, H = 720, 1280
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    v = (yy / H)[..., None]
+    top, mid, low = ([38, 30, 84], [214, 92, 110], [255, 196, 120]) if n == 0 else ([6, 10, 34], [22, 34, 88], [70, 52, 120])
+    top, mid, low = (np.array(c, np.float32) for c in (top, mid, low))
+    img = np.where(v < .5, top + (mid - top) * v * 2, mid + (low - mid) * (v - .5) * 2)
+    d = np.hypot(xx - W * (.62 if n == 0 else .28), yy - H * (.52 if n == 0 else .2))[..., None]
+    img = img + (np.array([255, 236, 190], np.float32) - img) * np.clip((92 - d) / 6, 0, 1) + 70 * np.exp(-d / 170)
+    rnd = np.random.default_rng(4 + n)
+    if n == 0:                                             # гори шарами
+        for k, (y0, c) in enumerate(((.60, [150, 70, 104]), (.70, [96, 44, 88]), (.82, [44, 24, 58]))):
+            x = xx[0] / W * 6.28
+            r = sum(np.sin(x * f + p) * a for f, p, a in zip((1.3 + k, 3.1, 7.7), rnd.uniform(0, 6, 3), (.05, .022, .008)))
+            img = np.where((yy > (y0 + r)[None, :] * H)[..., None], np.array(c, np.float32), img)
+    else:                                                  # місто з вікнами
+        x = 0
+        while x < W:
+            w, h = int(rnd.integers(50, 120)), int(rnd.integers(260, 640))
+            img[H - h:, x:x + w] = [13, 14, 30]
+            for wy in range(H - h + 20, H - 20, 30):
+                for wx in range(x + 9, min(W, x + w) - 14, 20):
+                    if rnd.random() < .38:
+                        img[wy:wy + 13, wx:wx + 9] = [255, 214, 130] if rnd.random() < .8 else [150, 190, 255]
+            x += w + 3
+    img = np.clip(img + rnd.normal(0, 2.2, img.shape), 0, 255).astype(np.uint8)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_name(out.stem + ".part.jpg")
+    subprocess.run([E.FFMPEG, "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-i", "-", "-q:v", "3", str(tmp)],
+                   input=img.tobytes(), check=True, creationflags=E.NO_WINDOW)
+    os.replace(tmp, out)
+    return str(out)
+
+
+def _ex_phrases(req, need, dur):
+    """Рядки для прикладу: у редакторі — справжні фрази ролика, інакше — перші рядки тексту пісні (час приблизний)."""
+    if need == "icons":
+        lines = [[("люблю", None), ("тебе", "heart")], [("горить", None), ("вогонь", "flame")], [("наша", None), ("зірка", "star")]]
+        lines = [[{"text": t, **({"icon": i} if i else {})} for t, i in ln] for ln in lines]
+    else:
+        src = req.get("phrases") or []
+        if src:
+            lines = [[{k: w[k] for k in ("text", "big", "accent", "color", "back") if w.get(k) is not None} for w in ph.get("words") or [] if str(w.get("text") or "").strip()]
+                     for ph in src]
+        else:
+            lines = [[{"text": w} for w in ln.split()] for ln in E.clean_lyrics_text(req.get("lyrics") or "").splitlines()]
+        lines = [ln[:8] for ln in lines if ln][:4] or [[{"text": w} for w in ln.split()] for ln in ("місто не спить", "ми летимо крізь ніч", "і світло навколо нас")]
+    if need == "long":
+        flat = [w for ln in lines for w in ln]
+        while len(flat) < 7:
+            flat = flat + flat
+        lines = [flat[:7], flat[7:14]] if len(flat) >= 14 else [flat[:7]]
+    out, t = [], 2.7 if need == "intro" else .35
+    stop = dur - (2.5 if need == "end" else .2)
+    for ln in lines:
+        a, ws = t, []
+        for k, w in enumerate(ln):
+            step = .26 + .035 * min(9, len(w["text"])) + (.5 if need == "long" and k % 3 == 2 else 0)
+            if t + step > stop and ws:
+                break
+            ws.append({**w, "s": round(t, 2), "e": round(t + step - .03, 2)})
+            t += step
+        out.append({"start": round(a, 2), "end": round(t + .1, 2), "words": ws})
+        t += 2.6 if need == "gap" and len(out) == 1 else .25
+        if t > stop - .5:
+            break
+    return out
+
+
+def setting_example(req):
+    """Короткий ролик без звуку: як виглядає кадр із певним значенням одного налаштування.
+    Якщо в поточному шаблоні воно нічого не міняє — показує шаблон, де міняє, і каже про це."""
+    key, off, val = str(req.get("key") or ""), req.get("off"), req.get("val")
+    if key not in LY.LYRIC_DEFAULTS:
+        raise ValueError("Немає прикладу для цього налаштування")
+    need = _EX_NEED.get(key, "")
+    dur = 5.0 if need in ("intro", "end", "gap", "photos") else 4.0
+    look = {**lyric_look(), **(req.get("look") or {})}
+    if key != "intro":
+        look["intro"] = False
+    if key != "endcard":
+        look["endcard"] = False
+    p = E.new_project()
+    song, a, cover, name = "", 0.0, "", "Виконавець - Назва.mp3"
+    if req.get("pid") in PROJECTS:
+        q = PROJECTS[req["pid"]]
+        song, a, cover, name = q.get("song") or "", float(q.get("song_start") or 0), q.get("cover") or "", q.get("song_name") or name
+        ph = req.get("phrases") or []
+        a += max(0.0, float(ph[0]["start"]) - .35) if ph else 0.0
+    elif LIB.get(req.get("song")):
+        s = LIB.get(req["song"])
+        cov = COVERS / f"{req['song']}.jpg"
+        song, a, cover, name = s["path"], float((req.get("range") or [0])[0]), str(cov) if cov.exists() else "", s["name"]
+    if song and not Path(song).is_file():
+        song = ""
+    if song:
+        full = E.media_duration(song)
+        a = max(0.0, min(a, full - dur))
+        if full < dur + .1:
+            song = ""
+    notes = []
+    if need in ("photo", "photos"):
+        own = [f for f in LY.bg_files(look) if not f.lower().endswith(tuple(LY.VIDEO_EXT))]
+        if need == "photos" and len(own) < 2:
+            own = [demo_photo(0), demo_photo(1)]
+        elif not own:
+            own = [demo_photo(0)]
+            if key != "bg_media":
+                notes.append("Фото для прикладу — наш малюнок. З твоїми фото буде так само.")
+        look["bg_list"], look["bg_media"] = own[:4], own[0]
+        if need == "photos" and key != "bg_every":
+            look["bg_every"] = "beat2"
+        look["bg_cover"] = False
+    elif key in ("switch_bg", "trans", "bg_anim", "bg_cover"):
+        look["bg_list"], look["bg_media"] = [], ""
+        if key == "trans":
+            look["switch_bg"] = True
+        if key != "bg_cover":
+            look["bg_cover"] = False
+        if key in ("switch_bg", "trans"):
+            look["bg_anim"] = ""
+    if need == "cover" and not (cover and Path(cover).is_file()):
+        cover = demo_photo(0)
+        notes.append("У пісні ще немає обкладинки, тому в прикладі — наш малюнок.")
+    if need == "logo" and key != "logo_img" and not (look.get("logo_img") and Path(look["logo_img"]).is_file()):
+        look["logo_img"] = str(E.APP_DIR / "icon.ico")
+    if key == "sticker_style":
+        look["sticker"] = True
+    if key in ("logo_speed", "logo_text"):
+        look["logo"] = True
+    phrases = _ex_phrases(req, need, dur)
+
+    def build(lk, v):
+        lk = {**lk, key: v}
+        if key == "bg_media" and not v:
+            lk["bg_list"], lk["bg_media"] = [], ""
+        elif key == "bg_media":
+            lk["bg_media"] = lk["bg_list"][0]
+        pr = dict(p)
+        ph2 = E.resplit([{**x, "words": [dict(w) for w in x["words"]]} for x in phrases], int(lk.get("max_words") or 4)) if key == "max_words" or need != "long" else phrases
+        pr.update(kind="lyric", song=song, song_name=name, song_start=a, song_duration=dur, clips=[], format=req.get("format") or "vertical",
+                  draft=True, loudnorm=False, cover=cover, lyric=lk, style={**default_style(), **(req.get("style") or {})}, phrases=ph2)
+        return pr
+
+    wd0 = Path(tempfile.gettempdir()) / f"avt_ex_{os.getpid()}"
+
+    def sign(lk, v):
+        d = LY.scene(build(lk, v), wd0, str)
+        return json.dumps(d, sort_keys=True, default=str)
+
+    with _EX_LOCK:
+        t = look.get("template") or "star"
+        other = req.get("probe") if req.get("probe") is not None else (val if val != off else None)
+        if other is not None:
+            tried = [t] + [x for x in (_EX_TPL.get(key), "star", "swiss", "disc") if x and x != t]
+            for x in tried:
+                lk = {**look, "template": x}
+                if x != t:
+                    lk.update({k: v for k, v in LY.TEMPLATES[x]["look"].items() if k not in (key, "intro")})
+                    lk.update(font_big="", font_small="", layout_mode="", bg_anim="" if key != "bg_anim" else lk.get("bg_anim"))
+                if sign(lk, off) != sign(lk, other):
+                    if x != t:
+                        notes.insert(0, f"У шаблоні «{LY.TEMPLATES[t]['name']}» це нічого не змінює. Приклад — у шаблоні «{LY.TEMPLATES[x]['name']}».")
+                    look = lk
+                    break
+        pr = build(look, val)
+        h = hashlib.sha1(json.dumps([pr["lyric"], pr["phrases"], pr["style"], song, round(a, 2), dur, cover, pr["format"], _draw_sha()],
+                                    sort_keys=True, default=str).encode()).hexdigest()[:16]
+        d = E.DATA_DIR / "previews" / "ex"
+        out = d / f"{h}.mp4"
+        if not out.exists():
+            d.mkdir(parents=True, exist_ok=True)
+            wd = tempfile.mkdtemp(prefix="avt_exv_")
+            tmp = out.with_name(out.stem + ".part.mp4")
+            LY.render_lyric(pr, tmp, wd, cache_dir=Path(wd) / "segs")
+            os.replace(tmp, out)
+            shutil.rmtree(wd, ignore_errors=True)
+            old = sorted(d.glob("*.mp4"), key=lambda f: f.stat().st_mtime)
+            for f in old[:-160]:                           # тримаємо останні 160 — це ~50 МБ
+                try:
+                    f.unlink()
+                except OSError:
+                    pass
+    return {"url": f"/media/{register_file(out, 'preview')}", "note": " ".join(notes)}
 
 
 # ============================================================ прев'ю 5 с зі звуком ==
