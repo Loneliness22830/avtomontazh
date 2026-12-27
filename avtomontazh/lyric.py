@@ -9,7 +9,7 @@
   • маленька глянцева зірка-логотип, що обертається, внизу по центру.
 Усе рендериться одним проходом FFmpeg + libass (без покадрового Python).
 """
-MODULE_VERSION = "82"          # має збігатися з версією app.py
+MODULE_VERSION = "83"          # має збігатися з версією app.py
 import math
 import os
 import random
@@ -50,6 +50,8 @@ THEMES = {
     "red_room":   {"name": "Червоне світло", "dark": "#350000", "light": "#d00004"},
     "cream_ink":  {"name": "Крем і чорнило", "dark": "#04004e", "light": "#f3dfc4"},
     "violet":     {"name": "Фіолетова ніч", "dark": "#02021c", "light": "#6a4bb0"},
+    "typed":      {"name": "Чорне на білому", "dark": "#000000", "light": "#fdfdfd"},
+    "wine_sand":  {"name": "Бордо і пісок", "dark": "#2e0002", "light": "#f7d9a2"},
 }
 
 # ------------------------------------------------------------- шаблони
@@ -163,6 +165,19 @@ TEMPLATES = {
                         "logo": False, "switch_bg": True, "max_words": 4, "sticker": False},
                "small": "Avt Cond Medium", "big": "Avt Tall", "big_sx": 100, "mix": "mix_phrases", "cycle": ["small", "big"],
                "opener": "star", "small_k": 0.085, "deco": "star", "vignette": 0.30, "grain": 7, "caption": "none"},
+    "letters": {"name": "Друк по літерах", "desc": "Рядок друкується літера за літерою рівно в темпі співу, ледь похитується, чорне й біле міняються",
+                "look": {"theme": "typed", "intro": False, "drops": False, "grunge": False, "flicker": False,
+                         "logo": False, "switch_bg": True, "max_words": 5, "sticker": False},
+                "small": "Avt Narrow", "big": "Avt Narrow", "mix": "letters_phrases", "small_k": 0.088, "caption": "deco"},
+    "wine": {"name": "Бордо і пісок", "desc": "Хвилясті літери, ніби вирізані з паперу, дрібні рядки між ними і спалахи теплого світла",
+             "look": {"theme": "wine_sand", "intro": False, "drops": False, "grunge": False, "flicker": False,
+                      "logo": False, "switch_bg": True, "max_words": 4, "sticker": False},
+             "small": "Avt Round", "big": "Avt Tall", "big_sx": 90, "mix": "mix_phrases", "cycle": ["big", "small"],
+             "wonky": 1.0, "pulse": 0.22, "rehit": 0.42, "small_k": 0.078, "deco": "star", "caption": "none"},
+    "trail": {"name": "Шлейф", "desc": "Слова в'їжджають збоку й лишають за собою прозорий слід; рядок стоїть драбинкою й повільно хилиться",
+              "look": {"theme": "typed", "intro": False, "drops": False, "grunge": False, "flicker": False,
+                       "logo": False, "switch_bg": True, "max_words": 5, "sticker": False},
+              "small": "Avt Narrow", "big": "Avt Narrow", "mix": "trail_phrases", "small_k": 0.125, "caption": "deco"},
 }
 
 LYRIC_DEFAULTS = {
@@ -1381,6 +1396,7 @@ TEMPLATE_MOODS = {
     "subs": ["мінімал"], "aqua": ["ніжне", "весело"], "stories": ["весело", "мінімал"], "typewriter": ["ретро", "сумне"], "glitch": ["енергійне", "нічне"], "polaroid": ["ніжне", "ретро"],
     "comic": ["весело", "енергійне"], "space": ["нічне", "сумне", "ніжне"], "swiss": ["мінімал", "енергійне"],
     "redroom": ["нічне", "енергійне"], "tape": ["ретро", "енергійне"], "violet": ["нічне", "ніжне"],
+    "letters": ["мінімал", "сумне"], "wine": ["ретро", "енергійне"], "trail": ["мінімал", "сумне"],
 }
 
 

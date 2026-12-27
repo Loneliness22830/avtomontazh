@@ -7,7 +7,7 @@ import random
 
 import engine as E
 
-MODULE_VERSION = "82"
+MODULE_VERSION = "83"
 
 
 def cuts(phrases):
@@ -129,13 +129,14 @@ class Pen:
         for i, (ch, wv) in enumerate(zip(word, wid)):
             xc = cur + wv / 2
             cur += wv
+            xc = x + (xc - x) * .975                         # трохи щільніше, як витинанка
             if ch == " ":
                 continue
             r = [rnd.uniform(-1, 1) for _ in range(6)]
             fx = -fx * 0.4 + r[0] * 0.05 * amt               # сусідні літери хиляться в різні боки — тому не злипаються
             sy, r1 = 100 + r[1] * 3.2 * amt, r[2] * 1.1 * amt
             go = f"\\t(0,{ms},\\frz{r1 + r[3] * 0.7 * amt:.2f}\\fax{fx + r[4] * 0.02 * amt:.3f}\\fscy{sy + r[5] * 1.6:.1f})" if ms > 250 else ""
-            pop = f"\\fad(40,0)" if first else ""
+            pop = "\\1a&H70&\\t(0,70,\\1a&H00&)" if first else ""
             self.ev(5, a, b, f"{{\\an5\\pos({xc:.1f},{y:.1f})\\fn{self.fb}\\fs{size:.0f}\\fscx{self.sx * 1.01:.1f}\\fscy{sy:.1f}\\frz{r1:.2f}"
                              f"\\fax{fx:.3f}\\bord0\\shad0\\1c{c}{pop}{go}{dim}}}{E._esc(ch, False)}")
 
@@ -379,6 +380,121 @@ def mix_phrases(L, info, phrases, total, W, H, st, T, dark, light, seed, intro):
     deco(P, wins)
     info["bg_at"] = wins
     info["fx"] = {k: T[k] for k in ("vignette", "spot", "grain", "ramp") if T.get(k)}
+
+
+def flips(P, phrases, seq, total, intro, by="word", start=False, pattern=None):
+    """Проміжки «темний / світлий»: на кожному слові, фразі або за власним правилом."""
+    st, wins = P.st, []
+    sw, lt = st.get("switch_bg", True) and not P.bgfix, start
+    if seq and seq[0]["t0"] > intro + 0.01:
+        wins.append((intro, seq[0]["t0"], lt and sw))
+    for n, sc in enumerate(seq):
+        if by == "word" or sc["i"] == 0:
+            lt = (not lt) if pattern is None else pattern(sc)
+        sc["light"] = lt and sw
+        sc["b"] = seq[n + 1]["t0"] if n + 1 < len(seq) else total + 0.1
+        wins.append((sc["t0"], sc["b"], sc["light"]))
+    if not seq:
+        wins.append((intro, total + .1, False))
+    for a, b, l in wins:
+        if l:
+            P.bg(a, b, P.light)
+    P.info["bg_at"] = wins
+    P.info["fx"] = {k: P.T[k] for k in ("vignette", "spot", "grain", "ramp") if P.T.get(k)}
+    return wins
+
+
+def letters_phrases(L, info, phrases, total, W, H, st, T, dark, light, seed, intro):
+    """Рядок друкується літера за літерою: швидкість кожного слова — така, як його співають."""
+    P = Pen(L, info, W, H, st, T, dark, light, seed)
+    X, S_, seq = P.X, P.S, cuts(phrases)
+    wins = flips(P, phrases, seq, total, intro, "word")
+    size = S_ * T.get("small_k", .08) * P.k * (1.15 if H > W * 1.3 else 1)
+    up = st.get("uppercase")
+    lh = size * 1.12
+    if seq and seq[0]["t0"] - intro > 1.0:                    # до першого слова — нотки «друкуються»
+        a, b = intro + .2, seq[0]["t0"] - .05
+        st3 = min(.5, (b - a) / 4)
+        for j in range(3):
+            R = size * .42
+            fg = P.dark if wins[0][2] else P.light
+            P.ev(5, a + st3 * j, b, f"{{\\an7\\pos({P.cx + (j - 1) * size * .8 - R * .5:.0f},{P.cy - R:.0f})\\bord0\\shad0\\1c{X.col(fg)}\\p1}}{X._note_path(R * 2)}{{\\p0}}")
+    for sc in seq:
+        ws = [t.upper() for t in sc["texts"]] if up else sc["texts"]
+        fg = sc["w"].get("color") or (P.dark if sc["light"] else P.light)
+        lines = X._wrap_balanced(ws, P.ms, size, W * .8) if P.ms else [ws]
+        a, b, i = sc["t0"], sc["t1"], sc["i"]
+        word = ws[i]
+        sung = min(b - a - .04, max(.12, float(sc["w"].get("e") or b) - float(sc["w"].get("s") or a)))
+        step = max(.02, min(.13, sung * .8 / max(1, len(word))))
+        rnd = random.Random(f"{seed}|{sc['k']}")
+        r0 = rnd.uniform(-2.2, 2.2)
+        ph0, ph1 = phrases[sc["k"]]["start"], phrases[sc["k"]]["_end"]
+        # один повільний нахил на всю фразу — однаковий для всіх кроків друку, тому без стрибків
+        sway = f"\\frz{r0:.2f}\\t({int((ph0 - a) * 1000)},{int((ph1 - a) * 1000)},\\frz{-r0:.2f})"
+        n = len(word) if st.get("anim", "auto") != "none" else 1
+        for j in range(n):
+            t0 = a + step * j
+            t1 = a + step * (j + 1) if j + 1 < n else b
+            if t0 >= b - .015:
+                break
+            t1 = min(t1, b)
+            sw = sway if t0 == a else (f"\\frz{r0:.2f}\\t({int((ph0 - t0) * 1000)},{int((ph1 - t0) * 1000)},\\frz{-r0:.2f})")
+            shown, cnt = [], 0
+            for ln in lines:
+                part = []
+                for w_ in ln:
+                    if cnt < i:
+                        part.append(w_)
+                    elif cnt == i:
+                        part.append(w_[:j + 1] if n > 1 else w_)
+                    cnt += 1
+                if part:
+                    shown.append(" ".join(part))
+            for li, s in enumerate(shown):                    # рядок росте вправо від свого місця, нічого не стрибає
+                full = " ".join(lines[li])
+                x = P.cx - P.w_small(full, size) / 2
+                y = P.cy + (li - (len(lines) - 1) / 2) * lh
+                P.ev(5, t0, t1, f"{{\\an4\\pos({x:.0f},{y:.0f})\\org({P.cx:.0f},{P.cy:.0f}){sw}\\fn{P.fs}\\fs{size:.0f}\\bord0\\shad0\\1c{X.col(fg)}}}{E._esc(s, False)}")
+        icon_tr(P, sc, phrases, fg, a, b)
+    deco(P, wins)
+
+
+def trail_phrases(L, info, phrases, total, W, H, st, T, dark, light, seed, intro):
+    """Рядки драбинкою: нове слово в'їжджає, за ним тягнеться блідий слід; усе повільно хилиться."""
+    P = Pen(L, info, W, H, st, T, dark, light, seed)
+    X, S_, seq = P.X, P.S, cuts(phrases)
+    wins = flips(P, phrases, seq, total, intro, "word", pattern=lambda sc: (sc["k"] * 7 + sc["i"] * 3) % 5 in (1, 4))
+    up, auto = st.get("uppercase"), st.get("anim", "auto") != "none"
+    for sc in seq:
+        ws = [t.upper() for t in sc["texts"]] if up else sc["texts"]
+        fg = sc["w"].get("color") or (P.dark if sc["light"] else P.light)
+        bgc = P.light if sc["light"] else P.dark
+        a, b, i, n = sc["t0"], sc["t1"], sc["i"], sc["n"]
+        size = S_ * T.get("small_k", .12) * P.k * (.5 if i == 0 and n > 2 else .78 if i < n - 1 else 1.0) * (1.18 if H > W * 1.3 else 1)
+        show = ws[:i + 1]
+        lines = X._wrap_balanced(show, P.ms, size, W * (.72 if H > W else .52)) if P.ms else [show]
+        rnd = random.Random(f"{seed}|{sc['k']}|{i}")
+        wmax = max(P.w_small(" ".join(l), size) for l in lines)
+        lh = size * 1.06
+        x, y0 = P.cx - wmax / 2 + size * .1, P.cy - lh * (len(lines) - 1) / 2
+        r0, ms = rnd.uniform(-2.5, 1.0), int((b - a) * 1000)
+        r1, fr = r0 + rnd.choice((-1, 1)) * min(5, 2 + (b - a) * 2), rnd.uniform(8, 20)
+        for li, ln in enumerate(lines):
+            s, y = " ".join(ln), y0 + li * lh
+            f = f"\\fn{P.fs}\\fs{size:.0f}\\bord0\\shad0"
+            tilt = f"\\org({P.cx:.0f},{P.cy:.0f})\\frz{r0:.1f}\\fry{fr * .3:.0f}\\t(0,{ms},\\frz{r1:.1f}\\fry{fr:.0f})"
+            for g, (dx, al) in enumerate(((.62, 0x90), (.40, 0x6A), (.20, 0x40))):   # слід: що ближче, то помітніше
+                if not auto and g != 2:
+                    continue
+                m = .34 if g == 2 else .2 if g == 1 else .11
+                c = f"{X.col(fg)}\\1a&H{int(255 * (1 - m)):02X}&" if P.bgfix else X.col(X.mix(bgc, fg, m))   # на фото — справді прозорий
+                P.ev(4, a, b, f"{{\\an4\\move({x - size * dx * 2.6:.0f},{y:.0f},{x - size * dx:.0f},{y + size * .04 * (3 - g):.0f},0,{min(ms, 260)}){f}\\1c{c}"
+                              f"\\blur{S_ * .0014 * (3 - g):.1f}\\clip(0,0,{x + size * .12:.0f},{H}){tilt}}}{E._esc(s, False)}")
+            mv = f"\\move({x - S_ * .10:.0f},{y:.0f},{x:.0f},{y:.0f},0,{min(ms, 170)})" if auto else f"\\pos({x:.0f},{y:.0f})"
+            P.ev(5, a, b, f"{{\\an4{mv}{f}\\1c{X.col(fg)}{tilt}}}{E._esc(s, False)}")
+        icon_tr(P, sc, phrases, fg, a, b)
+    deco(P, wins)
 
 
 def icon_tr(P, f, phrases, fg, a, b):
