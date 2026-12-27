@@ -7750,9 +7750,7 @@ function focusMode(on) {
 // --- Д74: «Що нового» після оновлення
 (function () {
   const NEWS = [
-    ['Пісня відкривається швидше', 'Файл розкодовується один раз на все: хвилю, приспів і збільшений вигляд. Наступного разу все береться готовим.'],
-    ['Приклад вигляду за мить', 'Кадр з твоїм текстом малюється вдвічі швидше, а дрібні зміни ще швидше.'],
-    ['Готові ролики видно цілком', 'Картка має форму твоїх роликів, тому слова в широких відео більше не обрізаються.'],
+    ['Пісні готові наперед', 'Поки програма нічим не зайнята, вона по одній готує пісні з твоєї папки. Перше відкриття пісні тепер теж миттєве.'],
   ];
   api('/api/lyric_config').then(c => {
     const v = String(c.version || ''), seen = LS.get('avt_seen_ver');
@@ -10296,9 +10294,11 @@ tlTimeAt = function (clientX) {
   try { new PerformanceObserver(l => l.getEntries().forEach(e => { if (!/^(click|pointerup|keydown|input|change)$/.test(e.name)) return; const k = where() + ' ' + e.name + ' ' + nameOf(e.target), r = EV[k] || (EV[k] = [0, 0]); r[0]++; r[1] = Math.max(r[1], Math.round(e.duration)); dirty = true; })).observe({type: 'event', durationThreshold: 64}); } catch (e) {}
   try { new PerformanceObserver(l => l.getEntries().forEach(e => { const r = LT[where()] || (LT[where()] = [0, 0, 0]); r[0]++; r[1] += Math.round(e.duration); r[2] = Math.max(r[2], Math.round(e.duration)); dirty = true; })).observe({type: 'longtask'}); } catch (e) {}
   const _a = api; api = function (p, b) { const t = performance.now(), k = String(p).split('?')[0].replace(/\/song\/.*/, '/song/*'); const done = () => { const d = performance.now() - t, r = API[k] || (API[k] = [0, 0, 0]); r[0]++; r[1] += Math.round(d); r[2] = Math.max(r[2], Math.round(d)); }; const x = _a(p, b); x.then(done, done); return x; };
-  const send = () => { if (dirty && !document.hidden) { dirty = false; api('/api/smooth', {dpr: devicePixelRatio, w: innerWidth, h: innerHeight, pages: R, ev: EV, long: LT, api: API}).catch(() => {}); line(); } };
+  const send = () => { if (dirty && !document.hidden) { dirty = false; api('/api/smooth', {dpr: devicePixelRatio, w: innerWidth, h: innerHeight, pages: R, ev: EV, long: LT, api: API, start}).catch(() => {}); line(); } };
   const line = () => { let n = 0, ms = 0; for (const k in R) { n += R[k].n; ms += R[k].ms; } let el = $('#smRow'); const m = $('#memCard'); if (!m || n < 60) return;
     if (!el) { el = document.createElement('div'); el.className = 'hint2'; el.id = 'smRow'; el.style.marginTop = '10px'; m.appendChild(el); } setText(el, `Плавність гортання: ${Math.round(n / ms * 1000)} кадрів за секунду`); };
+  // перші 50 с програма ще запускається (самоперевірка, прибирання) — ці цифри окремо, щоб не псували решту
+  let start = null; setTimeout(() => { start = {pages: JSON.parse(JSON.stringify(R)), long: JSON.parse(JSON.stringify(LT)), api: JSON.parse(JSON.stringify(API))}; for (const o of [R, EV, API, LT]) for (const k in o) delete o[k]; }, 50000);
   setInterval(send, 5000);
 })();
 // --- налаштування: розкладка будується наперед, у вільну мить, і далі лише показується

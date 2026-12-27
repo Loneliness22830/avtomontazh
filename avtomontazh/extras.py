@@ -7,7 +7,7 @@ from library import _draw_sha
 from production import *
 from core import _save_settings
 
-MODULE_VERSION = "109"
+MODULE_VERSION = "110"
 
 
 # ============================================================ кошик ==
@@ -1410,3 +1410,23 @@ def clean_temp(hours=24):
     if n:
         log(f"Прибрано тимчасових папок: {n}, {size / 1048576:.0f} МБ")
     return n, size
+
+
+def warm_songs():
+    """Поки програма нічим не зайнята — по одній готує пісні з папки, щоб перше відкриття було миттєвим."""
+    n = 0
+    for s in list(LIB.values()):
+        for _ in range(600):                               # монтаж чи розпізнавання — важливіше: чекаємо
+            if not JOB.get("busy"):
+                break
+            time.sleep(3)
+        if s.get("bad") or not s.get("path"):
+            continue
+        try:
+            if E.song_ready(s["path"]):
+                n += 1
+                time.sleep(1.0)
+        except Exception:
+            pass
+    if n:
+        log(f"Підготовлено пісень наперед: {n}")

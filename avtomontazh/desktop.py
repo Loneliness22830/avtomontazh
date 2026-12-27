@@ -13,7 +13,7 @@ from server import *
 from updates import update_watch
 from core import _old_logs
 
-MODULE_VERSION = "109"
+MODULE_VERSION = "110"
 
 
 # ============================================================== window ==
@@ -402,7 +402,7 @@ def main():
     def housekeeping():
         """Прибирання — по черзі й коли вікно вже відкрилось: сім потоків одразу забирали диск саме під час запуску."""
         time.sleep(15)
-        for f, a in ((trash_purge, ()), (_old_logs, ()), (storage_clean, (30,)), (auto_backup, ()), (ver_cleanup, ()), (cache_limit, ()), (clean_temp, ())):
+        for f, a in ((trash_purge, ()), (_old_logs, ()), (storage_clean, (30,)), (auto_backup, ()), (ver_cleanup, ()), (cache_limit, ()), (clean_temp, ()), (warm_songs, ())):
             try:
                 f(*a)
             except Exception as e:

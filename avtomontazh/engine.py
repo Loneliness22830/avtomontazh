@@ -3,7 +3,7 @@
 Рушій автомонтажу (без вікна): розпізнавання пісні, фрази, стилі й анімації тексту,
 монтаж кількох відео з переходами, прев'ю-проксі та фінальний експорт через FFmpeg.
 """
-MODULE_VERSION = "109"          # має збігатися з версією app.py
+MODULE_VERSION = "110"          # має збігатися з версією app.py
 import difflib
 import hashlib
 import json
@@ -194,6 +194,20 @@ def _fine_env(path, data=None):
     except OSError:
         pass
     return pk
+
+
+def song_ready(path):
+    """Готує пісню наперед: хвиля, дрібна хвиля й дані для пошуку приспіву. True — довелося рахувати."""
+    st_ = Path(path).stat()
+    name = lambda k, ext: CACHE_DIR / "peaks" / (hashlib.sha1(f"{k}{path}|{st_.st_size}|{st_.st_mtime}".encode("utf-8")).hexdigest()[:16] + ext)
+    if name("fine|", ".npy").exists():
+        return False
+    data = load_pcm(path, 8000, 1)[0]
+    if data.size:
+        _fine_env(path, data)
+        _song_features(path, data)
+        waveform_peaks(path, 600)
+    return True
 
 
 def range_peaks(path, a, b, n):
