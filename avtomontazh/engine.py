@@ -3,7 +3,7 @@
 Рушій автомонтажу (без вікна): розпізнавання пісні, фрази, стилі й анімації тексту,
 монтаж кількох відео з переходами, прев'ю-проксі та фінальний експорт через FFmpeg.
 """
-MODULE_VERSION = "103"          # має збігатися з версією app.py
+MODULE_VERSION = "104"          # має збігатися з версією app.py
 import difflib
 import hashlib
 import json
@@ -509,27 +509,52 @@ def heard_badly(words, env, duration):
     return len(good) >= 12 and top > 0.6 * len(good)
 
 
-def _anchor_pairs(a, b):
-    """Пари (i, j) однакових або схожих слів у двох списках, по порядку. Так слово знаходиться навіть усередині
-    великого шматка, який розпізнавання переплутало чи пропустило."""
+def crammed(phrases):
+    """Чи збито рядки в купу: кілька фраз поспіль миготять швидше, ніж можна заспівати. Повертає час такого місця або None."""
+    run = 0
+    for i, ph in enumerate(phrases):
+        n = len([w for w in ph["words"] if norm(w.get("text", ""))])
+        d = float(ph["end"]) - float(ph["start"])
+        run = run + 1 if n >= 2 and d < 0.115 * n or d <= 0 else 0
+        if d <= 0 or run >= 3:
+            return float(phrases[i - run + 1 if run else i]["start"])
+    return None
+
+
+def _anchor_pairs(a, b, far=None):
+    """Пари (i, j) однакових або схожих слів у двох списках, по порядку, з найбільшою загальною вагою. Слова поспіль
+    важать більше за розкидані. far(i, j) — чи стоїть слово далеко від свого часу в базі: так однакові приспіви
+    не плутаються між собою."""
     n, m = len(a), len(b)
-    if not n or not m or n * m > 250000:
+    if not n or not m:
         return []
+    if n * m > 1500000:                                   # дуже довга пісня: швидкий спосіб
+        return [(q.a + k, q.b + k, 1.0) for q in difflib.SequenceMatcher(None, a, b, autojunk=False).get_matching_blocks() for k in range(q.size)]
+    ROW = 0.25                                            # надбавка, коли попереднє слово теж знайшлося поруч
     S = [[0.0] * (m + 1) for _ in range(n + 1)]
+    M = [[0.0] * (m + 1) for _ in range(n + 1)]
     for i in range(n - 1, -1, -1):
+        ai, Si, Sn, Mi, Mn = a[i], S[i], S[i + 1], M[i], M[i + 1]
         for j in range(m - 1, -1, -1):
-            sim = _alike(a[i], b[j])
-            S[i][j] = max(S[i + 1][j], S[i][j + 1], S[i + 1][j + 1] + sim * (1 + 0.05 * len(b[j])) if sim else 0.0)
-    out, i, j = [], 0, 0
+            best = Sn[j] if Sn[j] >= Si[j + 1] else Si[j + 1]
+            sim = _alike(ai, b[j])
+            if sim:
+                v = sim * (1 + 0.05 * len(b[j])) * (0.4 if far and far(i, j) else 1.0)
+                v += max(Sn[j + 1], Mn[j + 1] + ROW if Mn[j + 1] else 0.0)
+                Mi[j] = v
+                if v > best:
+                    best = v
+            Si[j] = best
+    out, i, j, run = [], 0, 0, False
     while i < n and j < m:
-        sim = _alike(a[i], b[j])
-        if sim and abs(S[i][j] - (S[i + 1][j + 1] + sim * (1 + 0.05 * len(b[j])))) < 1e-9:
-            out.append((i, j, sim))
+        if M[i][j] and (run or M[i][j] >= S[i][j] - 1e-9):
+            out.append((i, j, _alike(a[i], b[j])))
             i, j = i + 1, j + 1
+            run = i < n and j < m and M[i][j] and M[i][j] + ROW >= S[i][j]
         elif S[i + 1][j] >= S[i][j + 1]:
-            i += 1
+            i, run = i + 1, False
         else:
-            j += 1
+            j, run = j + 1, False
     return out
 
 
@@ -538,46 +563,46 @@ def align_lyrics(recognized, lyrics, log=print, rel=None, total=None):
     на нього стають рядки, початку яких розпізнавання не почуло."""
     a = [norm(w["text"]) for w in recognized]
     b = [norm(w["text"]) for w in lyrics]
-    sm = difflib.SequenceMatcher(None, a, b, autojunk=False)
     times = [None] * len(lyrics)
     conf = [0.3] * len(lyrics)                  # слово тексту, яке не знайшлось у співі, — під питанням
     miss = [True] * len(lyrics)
-    matched = 0
 
     def take(i, j, sim=1.0):
         times[j] = (recognized[i]["s"], recognized[i]["e"])
         p_ = float(recognized[i].get("p", 1.0))
         conf[j] = p_ if sim == 1 else min(0.6, p_)       # схоже слово: час справжній, літери почуто з помилкою
         miss[j] = False
-    for op, i1, i2, j1, j2 in sm.get_opcodes():
-        if op == "equal":
-            for k in range(i2 - i1):
-                take(i1 + k, j1 + k)
-            matched += i2 - i1
-        elif op == "replace":
-            pairs = _anchor_pairs(a[i1:i2], b[j1:j2])
-            for i, j, sim in pairs:
-                take(i1 + i, j1 + j, sim)
-            matched += len(pairs)
-            # між знайденими словами: якщо слів приблизно порівну, почуте — це вони ж, лише перекручені
-            cuts = [(-1, -1)] + [(i, j) for i, j, _ in pairs] + [(i2 - i1, j2 - j1)]
-            for (ia, ja), (ib, jb) in zip(cuts, cuts[1:]):
-                ni, nj = ib - ia - 1, jb - ja - 1
-                if not ni or not nj or nj > 2.5 * ni + 1:
-                    continue
-                s, e = recognized[i1 + ia + 1]["s"], recognized[i1 + ib - 1]["e"]
-                like = difflib.SequenceMatcher(None, "".join(a[i1 + ia + 1:i1 + ib]), "".join(b[j1 + ja + 1:j1 + jb]), autojunk=False).ratio()
-                if rel and like < 0.4 and nj >= 4:         # почуто зовсім інше: час рядків із бази надійніший за такі здогадки
-                    continue
-                if like >= 0.75:
-                    miss[j1 + ja + 1] = False              # «хворіли» замість «хворі ми»: принаймні початок почуто там
-                    conf[j1 + ja + 1] = 0.55
-                weights = [max(len(x), 1) for x in b[j1 + ja + 1:j1 + jb]]
-                t = s
-                for k, wgt in enumerate(weights):
-                    d = (e - s) * wgt / sum(weights)
-                    times[j1 + ja + 1 + k] = (t, t + d)
-                    t += d
+    # де кожне слово має звучати за базою: рядок — від свого часу, слова всередині — приблизно
+    due = [None] * len(b)
+    if rel:
+        k_ = 0
+        for j, w in enumerate(lyrics):
+            k_ = 0 if j == 0 or lyrics[j - 1]["line"] != w["line"] else k_ + 1
+            if w["line"] in rel:
+                due[j] = rel[w["line"]] + 0.3 * k_
+    pairs = _anchor_pairs(a, b, (lambda i, j: due[j] is not None and abs(recognized[i]["s"] - due[j]) > 4.5) if rel else None)
+    for i, j, sim in pairs:
+        take(i, j, sim)
+    matched = len(pairs)
+    # між знайденими словами: якщо слів приблизно порівну, почуте — це вони ж, лише перекручені
+    cuts = [(-1, -1)] + [(i, j) for i, j, _ in pairs] + [(len(a), len(b))]
+    for (ia, ja), (ib, jb) in zip(cuts, cuts[1:]):
+        ni, nj = ib - ia - 1, jb - ja - 1
+        if not ni or not nj or nj > 2.5 * ni + 1:
+            continue
+        s, e = recognized[ia + 1]["s"], recognized[ib - 1]["e"]
+        like = difflib.SequenceMatcher(None, "".join(a[ia + 1:ib]), "".join(b[ja + 1:jb]), autojunk=False).ratio()
+        if rel and like < 0.4 and nj >= 4:                # почуто зовсім інше: час рядків із бази надійніший за такі здогадки
+            continue
+        if like >= 0.75:
+            miss[ja + 1] = False                          # «хворіли» замість «хворі ми»: принаймні початок почуто там
+            conf[ja + 1] = 0.55
+        weights = [max(len(x), 1) for x in b[ja + 1:jb]]
+        t = s
+        for k, wgt in enumerate(weights):
+            d = (e - s) * wgt / sum(weights)
+            times[ja + 1 + k] = (t, t + d)
+            t += d
     ratio = matched / max(len(lyrics), 1)
     if not any(times) or ratio < 0.25:
         log(f"Текст пісні погано збігається зі співом ({ratio:.0%}) — беру розпізнаний текст.")
@@ -1240,6 +1265,16 @@ def words_to_phrases(words, total, max_words=3, max_chars=24, lyrics="", env=Non
             if i and words[i - 1]["e"] > w["s"]:
                 words[i - 1]["e"] = round(max(words[i - 1]["s"] + 0.05, w["s"]), 3)
     words = snap_heads(words, env or [], total) if refine else words
+    # слово перед паузою: короткий провал гучності всередині нього — ще не кінець, якщо далі голос тягне його ж
+    on = (vocal_segments(env)[1] or {}).get("on") if env and refine else None
+    for i, w in enumerate(words):
+        nx = float(words[i + 1]["s"]) if i + 1 < len(words) else float(total)
+        r = min(raw, key=lambda x: abs(x[0] - w["s"]), default=None)
+        if on is None or r is None or w.get("miss") or abs(r[0] - w["s"]) > 0.25 or nx - w["e"] < 0.3 or r[1] - w["e"] < 0.2:
+            continue
+        end = min(r[1], nx, w["s"] + 2.5)
+        if sum(v >= on for v in env[int(w["e"] / ENV_HOP):int(end / ENV_HOP)]) * ENV_HOP > 0.2:
+            w["e"] = round(end, 3)
     for w in words:
         w.pop("placed", None)
         w.pop("exp", None)

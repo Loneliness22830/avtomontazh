@@ -7,7 +7,7 @@ from library import _draw_sha
 from production import *
 from core import _save_settings
 
-MODULE_VERSION = "103"
+MODULE_VERSION = "104"
 
 
 # ============================================================ кошик ==
@@ -921,6 +921,11 @@ def selftest():
         assert [bool(x) for x in part.splitlines()] == [False, False, False, True, True], "з тексту пісні береться не та частина"
         lrc = "\n".join(f"[00:{i * 5:02d}.00] рядок номер {n}" for i, n in enumerate(("один", "два", "три", "чотири", "п'ять", "шість")))
         assert "чотири" not in E.lyrics_hint(lrc, 15, 10) and "два" in E.lyrics_hint(lrc, 15, 10), "підказка містить рядки самого шматка"
+        # два однакові приспіви, у першому слово почуто з помилкою: другий не можна прикладати до першого
+        cho = "хворі ми хворобою однією на щастя ще не вигадали від неї панацею".split()
+        rec = [{"text": "що" if i == 6 else w, "s": i * 0.5, "e": i * 0.5 + 0.4} for i, w in enumerate(cho + cho)]
+        al = E.align_lyrics(rec, E.parse_lyrics(" ".join(cho) + "\n" + " ".join(cho)), log=lambda *a: None)
+        assert all(abs(x["s"] - i * 0.5) < 0.3 for i, x in enumerate(al)), "однакові приспіви плутаються"
         done.append("engine")
         return "усе гаразд: " + ", ".join(done)
 
