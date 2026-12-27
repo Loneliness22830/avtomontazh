@@ -2284,6 +2284,14 @@ input[type=date],input[type=time]{border:0;border-radius:var(--pill);background:
 .exs button span{display:block;text-align:left;line-height:1.3}.exs button span b{display:block;font-size:12.5px}.extx{white-space:pre-wrap;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--tx) 6%,transparent);font-size:13.5px;line-height:1.55}
 .lkmove{display:flex;gap:6px;margin-bottom:12px}.lkmove select{flex:1;min-width:0}.abnav{display:flex;gap:6px;margin-bottom:8px}.abnav select{flex:1;min-width:0}.ab2 figure{width:var(--abw,250px);justify-self:center}.ab2 .accent{justify-content:center;text-align:center}.ab2 .exv{margin-bottom:10px}
 html.asleep *,html.asleep *::before,html.asleep *::after{animation:none!important;backdrop-filter:none!important;filter:none!important;background-image:none!important}html.asleep .screen{display:none!important}
+.edmore{display:none}.edmore .ic{width:13px;height:13px}
+@media (max-height:880px){.edmore{display:inline-flex;align-items:center;gap:5px}.edbar{position:relative}.edbar .edg-o{display:none}.edbar.more .edg-o{display:flex;flex-wrap:wrap;position:absolute;right:0;bottom:calc(100% + 8px);z-index:30;width:auto;max-width:460px;padding:12px;border-radius:14px;background:var(--popc);border:1px solid var(--ln);box-shadow:0 16px 40px rgba(0,0,0,.5)}
+#sResult .player{position:relative}#sResult .player .qcbox.ok{position:absolute;left:0;top:0;z-index:5}#sResult .vwrap{min-width:0}#sResult .vwrap,#sResult .vwrap video{max-height:calc(100vh - 345px)}}
+@media (max-height:880px){.edbar{gap:4px;flex-wrap:nowrap}.edbar .edg{flex-wrap:nowrap;padding-right:5px;margin-right:1px}.edbar .edg .btn,.edbar .edmore{padding:0 9px;white-space:nowrap;flex:none}.edbar .fsel{max-width:104px;min-width:0}}
+#secHelp .hcols{display:block!important;columns:3 330px;column-gap:14px}#secHelp .htopic{break-inside:avoid;margin:0 0 14px}
+.htopic h2{display:flex;align-items:center;gap:8px}.htopic dl{margin:0}.hq{padding:8px 0;border-top:1px solid var(--ln)}.hq:first-child{border-top:0;padding-top:0}.hq dt{font-weight:600;color:var(--tx)}.hq dd{margin:2px 0 0;color:var(--tx2);line-height:1.45}
+#helpFind{width:240px}
+.makebar .mbinfo{white-space:normal;line-height:1.35}
 
 
 /* ================================================================ v80 СТИЛЬ «СЮРРЕАЛІЗМ»
@@ -4749,13 +4757,13 @@ function renderQueue(r) {
   const box = $('#stAbout').closest('.sec2') || $('#secSettings');
   box.insertAdjacentHTML('beforebegin', `<div class="sec2"><div class="sh">Місце на диску</div>
     <div class="hint2" id="stStore">Рахую…</div>
-    <div class="rowf" style="margin-top:8px"><button class="b2" id="stClean" title="Видалити кеш розпізнавання, відділений голос і шматки відео. Готові ролики не чіпаються">Очистити кеш</button></div></div>`);
-  $('#stClean').onclick = () => confirmInline($('#stClean'), 'Очистити кеш?', async () => {
+    <div class="rowf" style="margin-top:8px"><button class="b2" id="stClean" title="Звільнити місце: видалити робочі файли програми. Готові ролики лишаються">Звільнити місце</button></div></div>`);
+  $('#stClean').onclick = () => confirmInline($('#stClean'), 'Звільнити місце?', async () => {
     const r = await api('/api/storage/clean', {}); storeUi(r); toast(`Звільнено ${(r.freed / 1048576).toFixed(0)} МБ`); });
   $$('.navi').find(b => b.dataset.sec === 'secSettings').addEventListener('click', async () => { try { storeUi(await api('/api/storage')); } catch (e) {} });
 })();
 function storeUi(r) { const mb = v => (v / 1048576).toFixed(0) + ' МБ';
-  $('#stStore').textContent = `Готові ролики: ${mb(r.videos)} · кеш розпізнавання й голосу: ${mb(r.cache)} · шматки відео: ${mb(r.segs)} · приклади шаблонів: ${mb(r.previews)}. Кеш старший за 30 днів прибирається сам.`; }
+  $('#stStore').textContent = `Готові ролики: ${mb(r.videos)} · розпізнаний голос: ${mb(r.cache)} · шматки відео: ${mb(r.segs)} · приклади шаблонів: ${mb(r.previews)}. Робочі файли, старші за 30 днів, прибираються самі.`; }
 // --- редактор: розрізати / склеїти фрази
 const _phraseEditor0 = phraseEditor;
 phraseEditor = function (p, i) {
@@ -5679,12 +5687,12 @@ renderSongs = function () { _renderSongs9();
     r.querySelector('.fav').before(b); }); };
 // --- налаштування: ліміт кешу, довжина «одного кліку»
 (function () {
-  $('#stStore').insertAdjacentHTML('afterend', `<div class="opt" title="Кеш розпізнавання, голосу і шматків відео не росте більше за це — найстаріше видаляється само"><span>Ліміт кешу</span><span class="sp"></span>
+  $('#stStore').insertAdjacentHTML('afterend', `<div class="opt" title="Кеш розпізнавання, голосу і шматків відео не росте більше за це — найстаріше видаляється само"><span>Місце для робочих файлів</span><span class="sp"></span>
     <select class="fsel" id="stCacheLim"><option value="3">3 ГБ</option><option value="8">8 ГБ</option><option value="15">15 ГБ</option><option value="30">30 ГБ</option></select></div>
     <div class="opt" title="Довжина шматка для кнопки ⚡ (ролик одним кліком)"><span>Довжина ролика «одним кліком» ⚡</span><span class="sp"></span>
     <select class="fsel" id="stOneLen"><option value="15">15 с</option><option value="30">30 с</option><option value="45">45 с</option><option value="60">60 с</option></select></div>`);
   $('#stOneLen').value = LS.get('avt_one_len', '30'); $('#stOneLen').onchange = () => LS.set('avt_one_len', $('#stOneLen').value);
-  $('#stCacheLim').onchange = async () => { PREFS = await api('/api/prefs', {cache_limit_gb: +$('#stCacheLim').value}); toast('Ліміт кешу збережено'); };
+  $('#stCacheLim').onchange = async () => { PREFS = await api('/api/prefs', {cache_limit_gb: +$('#stCacheLim').value}); toast('Збережено'); };
   const _su = settingsUi; settingsUi = function () { _su(); if ($('#stCacheLim')) $('#stCacheLim').value = String(PREFS.cache_limit_gb || 8); }; settingsUi();
 })();
 // --- самоперевірка після оновлення
@@ -5887,7 +5895,7 @@ renderOutputs = function () { _renderOutputs11();
   $$('#rGrid .rc').forEach((c, k) => { const o = list[k]; if (!o) return;
     const acts = c.querySelector('.acts');
     if (!o.editable) { const b = document.createElement('button'); b.className = 'b2 ghost'; b.textContent = '↻ Відновити для редагування';
-      b.title = 'Файл проєкту загубився — відновити його з пісні (розпізнавання з кешу, швидко)'; b.onclick = () => startRebuild(o.path); acts.prepend(b); }
+      b.title = 'Файл проєкту загубився — відновити його з пісні (це швидко)'; b.onclick = () => startRebuild(o.path); acts.prepend(b); }
     const s = document.createElement('button'); s.className = 'b2 ghost'; s.textContent = '📅'; s.title = 'Додати в розклад публікацій';
     s.onclick = () => schedulePick(o); acts.insertBefore(s, acts.lastElementChild);
     c.draggable = true; c.title = 'Можна перетягнути в Telegram, браузер чи папку';
@@ -6270,7 +6278,7 @@ lookOptions = function (box, look, onChange, withReset) {
 };
 // --- готові ролики: нотатки (і пошук по них), список у таблицю
 (function () {
-  $('#rOpen').insertAdjacentHTML('beforebegin', `<button class="b2" id="rCsv" title="Усі ролики в таблицю (CSV) — відкривається в Excel чи Google Таблицях">⬇ Список у таблицю</button>`);
+  $('#rOpen').insertAdjacentHTML('beforebegin', `<button class="b2" id="rCsv" title="Список усіх роликів таблицею — відкривається в Excel чи Google Таблицях">⬇ Список у таблицю</button>`);
   $('#rCsv').onclick = async () => {
     try { const r = await api('/api/outputs/bulk', {action: 'csv'});
       toast(`Таблицю збережено: роликів ${r.n}`, 5000); api('/api/open_folder', {path: r.path}).catch(() => {}); }
@@ -6858,9 +6866,10 @@ const VQ_TIME = {normal: 1, high: 1.35, max: 1.5}, VQ_RESK = {'1080': 1, '1440':
 function vqSlow(v) { return VQ_TIME[v.q] * VQ_RESK[v.res] * (v.fps / 30); }
 function vqHint(v) {
   const o = VQ.opts; if (!o) return ''; const q = o.q[v.q];
-  const m = vqSlow(v), slow = m < 1.15 ? 'як звичайно' : `монтаж ≈ у ${m < 10 ? m.toFixed(1).replace('.', ',') : Math.round(m)} раз${m >= 2 && m < 5 ? 'и' : 'ів'} довший`;
-  return `H.264 (x264 ${q.preset}, CRF ${q.crf}${v.q === 'normal' ? ', або Intel Quick Sync' : ''}) · звук AAC ${q.ab.replace('k', '')} кбіт/с · ${slow}` +
-    (v.res !== '1080' ? ' · TikTok та Instagram показують максимум 1080p — 2K/4K має сенс для YouTube' : '');
+  const m = vqSlow(v), slow = m < 1.15 ? 'час монтажу звичайний' : `монтаж ≈ у ${m < 10 ? m.toFixed(1).replace('.', ',') : Math.round(m)} раз${m >= 2 && m < 5 ? 'и' : 'ів'} довший`;
+  const how = {normal: 'Добра якість, найшвидше', high: 'Без видимих втрат', max: 'Найкраща якість, найбільший файл'}[v.q];
+  return `${how}. ${slow[0].toUpperCase() + slow.slice(1)}` +
+    (v.res !== '1080' ? '. TikTok та Instagram показують максимум 1080p, більший кадр потрібен лише для YouTube' : '');
 }
 function vqControls(id, v, onChange) {
   const o = VQ.opts; if (!o) return '';
@@ -6964,6 +6973,16 @@ window.homePut = function (el, col, ord) {
 // ================================================================ ДИЗАЙН, частина 1: Д4 іконки, Д7 меню, Д8–Д9 панелі, Д13 головна, Д15 майстер, Д26 сповіщення
 // --- Д4: лінійні іконки замість емодзі (і в тому, що з'являється пізніше)
 const ICONS = {
+  play: '<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5.2l3.4 2"/>',
+  ruler: '<rect x="2.5" y="8" width="19" height="8" rx="1.5"/><path d="M6.5 8v3M10.5 8v4M14.5 8v3M18 8v4"/>',
+  target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><path d="M12 1.8v3M12 19.2v3M1.8 12h3M19.2 12h3"/>',
+  check: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8 12.3l2.8 2.8L16.3 9"/>',
+  keys: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7.5 14h9"/>',
+  spark: '<path d="M12 3c.6 5 3.4 8 9 9-5.6 1-8.4 4-9 9-.6-5-3.4-8-9-9 5.6-1 8.4-4 9-9z"/>',
+  swap: '<path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/>',
+  list: '<path d="M8 6h12M8 12h12M8 18h12M3.8 6h.01M3.8 12h.01M3.8 18h.01"/>',
+  chart: '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
   music: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
   film: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18M3 8h4M3 16h4M17 8h4M17 16h4M3 12h18"/>',
   queue: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
@@ -6998,7 +7017,8 @@ function icon(name, cls = '') { return `<svg class="ic ${cls}" viewBox="0 0 24 2
 (function () {
   const MAP = {'🎵': 'music', '🎬': 'film', '🎞️': 'film', '🎞': 'film', '⏳': 'queue', '⚙️': 'sliders', '⚙': 'sliders', '❔': 'help', '❓': 'help', '⏻': 'power',
     '🔁': 'loop', '🎲': 'dice', '▦': 'grid', '⭐': 'star', '🔎': 'search', '🔍': 'search', '📂': 'folder', '📁': 'folder', '⬇': 'download', '🗑️': 'trash', '🗑': 'trash',
-    '📱': 'phone', '🥁': 'beat', '📅': 'calendar', '🌙': 'moon', '✎': 'pencil', '🔊': 'sound', '⚡': 'bolt', '🖼️': 'image', '🖼': 'image', '🏠': 'home', '📤': 'upload', '🪄': 'wand', '🎁': 'gift'};
+    '📱': 'phone', '🥁': 'beat', '📅': 'calendar', '🌙': 'moon', '✎': 'pencil', '🔊': 'sound', '⚡': 'bolt', '🖼️': 'image', '🖼': 'image', '🏠': 'home', '📤': 'upload', '🪄': 'wand', '🎁': 'gift',
+    '🕘': 'clock', '🕒': 'clock', '📏': 'ruler', '🎯': 'target', '☑': 'check', '⌨': 'keys', '✨': 'spark', '⇆': 'swap', '📋': 'list', '📊': 'chart', '🗓': 'calendar', '📆': 'calendar', '⇩': 'download', '⇧': 'upload', '⊞': 'grid', '🎨': 'wand', '🧹': 'wand', '📌': 'star', '📝': 'pencil', '▶': 'play', '⇪': 'upload', '⬆': 'upload', '🩺': 'help', '🚀': 'bolt', '💡': 'star', '🔔': 'help'};
   const keys = Object.keys(MAP).sort((a, b) => b.length - a.length);
   const SKIP = new Set(['SCRIPT', 'STYLE', 'OPTION', 'TEXTAREA', 'INPUT', 'SELECT', 'CANVAS', 'VIDEO']);
   function fixText(n) {
@@ -7110,7 +7130,7 @@ function icon(name, cls = '') { return `<svg class="ic ${cls}" viewBox="0 0 24 2
     const mx = Math.max(1, ...cnt), top = cnt.lastIndexOf(mx), sum = cnt.reduce((a, b) => a + b, 0);
     const pill = (a, dot, n, t) => `<button class="hstat" data-a="${a}"><i class="dot ${dot}"></i><b>${n}</b><span>${t}</span></button>`;
     box.innerHTML = `<div class="hL">
-      <div class="hero" data-o="0"><h1 class="gt">${hello()}!</h1><div class="sub">Почни новий ролик або продовж там, де зупинилась.</div></div>
+      <div class="hero" data-o="0"><h1 class="gt">${hello()}!</h1><div class="sub">Почни новий ролик або продовж попередній.</div></div>
       ${ready ? `<div class="hstats" data-o="2">${pill('songs', 'g', lib.length, plr(lib.length, 'пісня', 'пісні', 'пісень'))}${pill('ready', 'b', outs.length, plr(outs.length, 'ролик', 'ролики', 'роликів'))}${pill('week', 'v', week, 'за 7 днів')}${pill('nolyr', noLyr ? 'o' : 'g', noLyr, 'без тексту')}
         <span class="sp"></span><button class="b2 glowb" id="hNew" data-a="pick">${icon('plus')} Новий ролик</button></div>`
       : `<div class="honb" data-o="2"><div class="hic">${icon('folder')}</div><div><b>Почнімо з пісень</b><span>Вибери папку, де лежать твої MP3 — програма знайде всі пісні в ній і в підпапках.</span></div><button class="b2 accent" id="hPick">${icon('folder')} Вибрати папку</button></div>`}
@@ -7429,7 +7449,7 @@ function welcome() {
     [...cards.querySelectorAll(':scope > .sec2')].forEach((c, i) => { const sh = c.querySelector('.sh'); if (!sh) return;
       if (!c.id) c.id = 'setc' + (++setN);
       const name = (sh.childNodes[0] && sh.childNodes[0].textContent || sh.textContent).trim();
-      const a = document.createElement('button'); a.className = 'setl'; a.textContent = name; a.dataset.for = c.id;
+      const a = document.createElement('button'); a.className = 'setl'; a.textContent = name.split(' — ')[0].replace("Перенесення на інший комп'ютер", 'Інший комп\'ютер'); a.title = name; a.dataset.for = c.id;
       a.onclick = () => { goCard(c); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 900); };
       L.appendChild(a); });
   }
@@ -7694,10 +7714,10 @@ function focusMode(on) {
 // --- Д74: «Що нового» після оновлення
 (function () {
   const NEWS = [
-    ['Швидший монтаж у «Найвищій» і «Високій»', 'Кадри стискаються вдвічі швидше, а на око й за вимірами якість та сама.'],
-    ['Швидший запуск', 'Програма більше не чекає на відповідь копії, якої немає, і не готує приклади шаблонів, поки їх не відкрито.'],
-    ['Менше пам\'яті', 'Згорнуте вікно закриває рушій тексту й відео, а розгорнуте повертає все як було.'],
-    ['Незбережене оформлення не губиться', 'Якщо закрити програму посеред правок, «Повернути» тепер відновить і оформлення, не лише текст.'],
+    ['Більше місця для відео', 'У редакторі на екрані ноутбука відео тепер більше, а рідкісні кнопки сховані за «Ще».'],
+    ['Нова довідка', 'Короткі відповіді за темами й пошук замість довгого списку.'],
+    ['Простіші слова', 'Прибрано технічні терміни, усі кнопки мають однакові значки.'],
+    ['Новий інсталятор', 'Програма одразу встановлюється з усіма 14 новими шаблонами.'],
   ];
   api('/api/lyric_config').then(c => {
     const v = String(c.version || ''), seen = LS.get('avt_seen_ver');
@@ -8061,8 +8081,8 @@ function focusMode(on) {
     'Резервні копії': ['download', 'Копії твоїх налаштувань і текстів'], 'Набори оформлення файлом': ['upload', 'Поділитися своїм оформленням або взяти чуже'],
     'Масштаб інтерфейсу': ['search', 'Збільшити чи зменшити все у вікні'], 'Статистика': ['beat', 'Скільки роликів і часу — лише на цьому комп\'ютері'],
     'Оперативна пам\'ять': ['beat', 'Скільки займає програма і як її зменшити'],
-    'Програма': ['bolt', 'Самоперевірка і моделі'], 'Оновлення': ['download', 'Нові версії програми й повернення попередньої'], 'Точність розпізнавання': ['help', 'Перевірка часу слів на еталонах'],
-    'Перенесення на інший комп\'ютер': ['upload', 'Усе в одному архіві'], 'Місце на диску': ['trash', 'Кеш і тимчасові файли'],
+    'Програма': ['bolt', 'Перевірка програми'], 'Оновлення': ['download', 'Нові версії програми й повернення попередньої'], 'Точність розпізнавання': ['help', 'Перевірка часу слів на еталонах'],
+    'Перенесення на інший комп\'ютер': ['upload', 'Усе в одному архіві'], 'Місце на диску': ['trash', 'Робочі файли програми'],
     'Гарячі клавіші': ['grid', 'Свої клавіші для частих дій'], 'Телефон як пульт': ['phone', 'Керувати програмою з телефона'],
     'Мої набори оформлення': ['star', 'Збережені набори вигляду'], 'Небезпечна зона': ['power', 'Скидання і видалення'], 'Про програму': ['help', ''],
   };
@@ -8984,7 +9004,7 @@ function runTour(id) {
 }
 (function () {
   const help = $('#secHelp .help'); if (!help) return;
-  help.insertAdjacentHTML('afterbegin', `<div class="tours noic"><b>▶ Покажи мені</b><span class="hint2">Коротка екскурсія по програмі — підсвічує, куди натискати</span>
+  help.insertAdjacentHTML('afterbegin', `<div class="tours noic"><b>Покажи мені</b><span class="hint2">Коротка екскурсія по програмі — підсвічує, куди натискати</span>
     <div class="tourl">${Object.entries(TOURS).map(([k, t]) => `<button class="b2" data-tour="${k}">${esc(t.name)}<em>${t.steps.length} ${plural(t.steps.length, 'крок', 'кроки', 'кроків')}</em></button>`).join('')}</div></div>`);
   help.querySelectorAll('[data-tour]').forEach(b => b.onclick = () => runTour(b.dataset.tour));
 })();
@@ -9192,7 +9212,7 @@ function runTour(id) {
 // ---------------------------------------------------------------- історія версій
 (function () {
   const u = $('#btnUndoVer'); if (!u) return;
-  u.insertAdjacentHTML('beforebegin', `<button class="btn hidden noic" id="btnVers" title="Усі попередні версії цього ролика: подивитись, повернути, назвати">🕘 Версії</button>`);
+  u.insertAdjacentHTML('beforebegin', `<button class="btn hidden" id="btnVers" title="Усі попередні версії цього ролика: подивитись, повернути, назвати">🕘 Версії</button>`);
   // три довгі кнопки не вміщались у нижню панель: порівняння і крок назад — значками з підказкою
   u.textContent = '↶'; u.classList.add('noic', 'icob'); const cb = $('#btnCmpVer'); if (cb) { cb.textContent = '⇆'; cb.classList.add('noic', 'icob'); }
   $('#btnApply').parentElement.classList.add('edfoot');
@@ -9285,7 +9305,7 @@ function tapApply(phrases, taps, mode, D) {
 }
 (function () {
   const old = $('#btnTap'); if (!old) return;                              // була проста «Тапай слова» — тепер та сама кнопка (і Alt+T) відкриває вікно
-  old.classList.add('noic'); old.textContent = '🥁 На слух'; old.title = 'Пісня грає, а ти натискаєш пробіл на кожне слово — програма ставить слова точно туди (Alt+T)';
+  old.textContent = '🥁 На слух'; old.title = 'Пісня грає, а ти натискаєш пробіл на кожне слово — програма ставить слова точно туди (Alt+T)';
   old.onclick = () => { if (!$('.tapd')) tapMode(); };
   function tapMode() {
     if (!S.cur || !S.phrases.some(p => p.words.some(w => w.text.trim()))) { toast('Спершу потрібен текст'); return; }
@@ -10220,6 +10240,67 @@ tlTimeAt = function (clientX) {
     document.querySelectorAll('#lkTpl .tpl').forEach(c => { if (c._on) put(c); }); if (typeof drawTL === 'function') setTimeout(drawTL, 60); }
   const chk = () => { clearTimeout(t); if (hidden()) t = setTimeout(sleep, 8000); else wake(); };
   addEventListener('resize', chk); document.addEventListener('visibilitychange', chk);
+})();
+
+// ================================================================ редактор на невисокому екрані: відео більше, рідкісні кнопки — за «Ще»
+(function () {
+  const bar = $('#edBar'), more = bar && bar.querySelector('.edg-o'); if (!more) return;
+  const b = document.createElement('button'); b.className = 'btn edmore'; b.innerHTML = 'Ще ' + icon('chev'); b.title = 'Інший шаблон, GIF, версія для телефона, обкладинка, папка'; bar.querySelector('.sp').after(b);
+  const shut = () => { bar.classList.remove('more'); b.classList.remove('on'); };
+  b.onclick = e => { e.stopPropagation(); bar.classList.toggle('more'); b.classList.toggle('on', bar.classList.contains('more')); };
+  document.addEventListener('pointerdown', e => { if (bar.classList.contains('more') && !more.contains(e.target) && e.target !== b && !b.contains(e.target)) shut(); });
+  more.addEventListener('click', e => { if (e.target.closest('button')) setTimeout(shut, 150); });
+})();
+
+// ================================================================ коротка довідка: теми з пошуком замість довгого списку
+(function () {
+  const help = $('#secHelp .help'), cols = help && help.querySelector('.hcols'); if (!cols) return;
+  const T = [
+    ['music', 'Перший ролик', [
+      ['Додати пісні', 'Вкажи папку в «Налаштуваннях» або перетягни файл у вікно на сторінці «Пісні».'],
+      ['Вибрати шматок', 'Потягни краї на хвилі або натисни «Знайти приспів».'],
+      ['Додати текст', 'Встав його (Ctrl+V), відкрий файл .txt чи .lrc або натисни «Знайти в інтернеті».'],
+      ['Вибрати вигляд', 'Шаблон, кольори, шрифт. Кадр праворуч одразу показує зміни.'],
+      ['Зробити', '«Створити відео» — один ролик зараз. «В чергу» — кілька у фоні.']]],
+    ['pencil', 'Виправити слова', [
+      ['Слово не вчасно', 'Перетягни його на шкалі або натисни «На слух» і тисни пробіл у такт словам.'],
+      ['Увесь текст зсунутий', 'Кнопки «Зсунути весь текст»: −0,1 с або +0,1 с.'],
+      ['Програма не впевнена', 'Такі слова жовті. Стрілки ‹ › переводять між ними, «Друга думка» переслуховує їх уважніше.'],
+      ['Повернути, як було', 'Ctrl+Z — остання зміна. «Версії» — будь-який збережений варіант ролика.'],
+      ['Зберегти', '«Зберегти відео» переробляє лише змінені місця, тому це кілька секунд.']]],
+    ['wand', 'Вигляд', [
+      ['Що змінить налаштування', 'Натисни око біля нього — побачиш приклад до і після.'],
+      ['Не знаєш, що вибрати', '«Підібрати шаблон» показує всі шаблони на твоїй пісні.'],
+      ['Своє фото чи відео', '«Фон — мої фото й відео»: додай кілька файлів, вони мінятимуться в такт.'],
+      ['Той самий стиль щоразу', 'Збережи набір оформлення — і вибирай його одним кліком.'],
+      ['Підспів', 'Слова в (дужках) показуються дрібніше.'],
+      ['Переклад', 'Пиши «рядок // переклад» — переклад буде дрібно знизу.']]],
+    ['film', 'Готові ролики', [
+      ['Викласти', 'Перетягни картку ролика прямо в браузер чи Telegram.'],
+      ['Обкладинка', 'Лежить поруч із роликом. Інший кадр — «Обкладинка звідси» в редакторі.'],
+      ['Повернути видалене', '«Кошик» береже ролики 7 днів.'],
+      ['План на тиждень', '«Черга» → «Пакет на тиждень»: ролик на кожен день.']]],
+    ['bolt', 'Якщо щось не так', [
+      ['Слова стоять неточно', 'Перевір, чи текст збігається зі співом, і вибери розпізнавання «Точно».'],
+      ['Довго робиться', 'Вибери якість «Звичайна» й частоту 30 кадрів на секунду.'],
+      ['Комп\'ютер вимкнувся', 'Черга запам\'ятовується і продовжиться після запуску.'],
+      ['Помилка', 'Натисни «Скопіювати звіт про помилку» і надішли його в чат.']]],
+  ];
+  const keys = [...help.querySelectorAll('.helpc')].find(c => c.querySelector('table.keys'));
+  if (keys) keys.querySelector('h2').textContent = 'Клавіші в редакторі';
+  const make = ([ic, name, items]) => { const c = document.createElement('section'); c.className = 'hcard helpc htopic';
+    c.innerHTML = `<h2>${icon(ic)} ${esc(name)}</h2><dl>${items.map(([q, a]) => `<div class="hq"><dt>${esc(q)}</dt><dd>${esc(a)}</dd></div>`).join('')}</dl>`; return c; };
+  cols.replaceChildren(...T.map(make), ...(keys ? [keys] : []));
+  if (keys) keys.classList.add('htopic');
+  const bar = help.previousElementSibling; if (!bar) return;
+  bar.insertAdjacentHTML('beforeend', '<span class="sp"></span><input type="search" class="search" id="helpFind" placeholder="Що шукаєш?" aria-label="Пошук у довідці">');
+  cols.insertAdjacentHTML('afterend', '<p class="hint2 hidden" id="helpNone">Нічого не знайшлося. Спробуй одне коротке слово.</p>');
+  const norm = s => s.toLowerCase().replace(/[’ʼ`]/g, "'");
+  $('#helpFind').oninput = e => { const q = norm(e.target.value.trim()); let any = false;
+    cols.querySelectorAll('.htopic').forEach(c => { const all = !q || norm(c.querySelector('h2').textContent).includes(q); let n = 0;
+      c.querySelectorAll('.hq,tr').forEach(x => { const ok = all || norm(x.textContent).includes(q); x.classList.toggle('hidden', !ok); n += ok; });
+      c.classList.toggle('hidden', !n); any = any || !!n; });
+    $('#helpNone').classList.toggle('hidden', any); };
 })();
 
 // ================================================================ старт

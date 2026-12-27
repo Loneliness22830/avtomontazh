@@ -9,7 +9,7 @@
   • маленька глянцева зірка-логотип, що обертається, внизу по центру.
 Усе рендериться одним проходом FFmpeg + libass (без покадрового Python).
 """
-MODULE_VERSION = "92"          # має збігатися з версією app.py
+MODULE_VERSION = "93"          # має збігатися з версією app.py
 import math
 import os
 import random
@@ -36,7 +36,7 @@ THEMES = {
     "credits":    {"name": "Кінотитри", "dark": "#050505", "light": "#f2efe6"},
     "chat":       {"name": "Месенджер", "dark": "#0e1621", "light": "#e9f1fb"},
     "paper":      {"name": "Папір і чорнило", "dark": "#1d1a3a", "light": "#f3ecdd"},
-    "cutout":     {"name": "Журнальні вирізки", "dark": "#2a2622", "light": "#f4efe4"},
+    "cutout":     {"name": "Вирізки", "dark": "#2a2622", "light": "#f4efe4"},
     "pop":        {"name": "Чорний і жовтий", "dark": "#0b0b0b", "light": "#ffe14d"},
     "subs":       {"name": "Субтитри", "dark": "#101418", "light": "#ffffff"},
     "glitch":     {"name": "Гліч", "dark": "#07070c", "light": "#f2f2f2"},
@@ -45,7 +45,7 @@ THEMES = {
     "space":      {"name": "Космос", "dark": "#05060f", "light": "#e8ecff"},
     "aqua":       {"name": "Акварель", "dark": "#f5f0e6", "light": "#2b2d42"},
     "stories":    {"name": "Сторіз", "dark": "#ff6f91", "light": "#111111"},
-    "typewriter": {"name": "Друкарська машинка", "dark": "#ece6d8", "light": "#1e1c1a"},
+    "typewriter": {"name": "Машинка", "dark": "#ece6d8", "light": "#1e1c1a"},
     # --- з роликів-прикладів (v82+)
     "red_room":   {"name": "Червоне світло", "dark": "#350000", "light": "#d00004"},
     "cream_ink":  {"name": "Крем і чорнило", "dark": "#04004e", "light": "#f3dfc4"},
@@ -53,7 +53,7 @@ THEMES = {
     "typed":      {"name": "Чорне на білому", "dark": "#000000", "light": "#fdfdfd"},
     "rose_dusk":  {"name": "Рожевий захід", "dark": "#2a0000", "light": "#e88278"},
     "wine_cream": {"name": "Бордо і крем", "dark": "#340000", "light": "#fcd9a4"},
-    "soft_mono":  {"name": "М'яке чорно-біле", "dark": "#0b0b0b", "light": "#f0f0f0"},
+    "soft_mono":  {"name": "М'яке ч/б", "dark": "#0b0b0b", "light": "#f0f0f0"},
     "note_red":   {"name": "Темно-червоне", "dark": "#4a0000", "light": "#f7efe2"},
     "laptop":     {"name": "Ніч і екран", "dark": "#050507", "light": "#ffffff"},
     "wine_sand":  {"name": "Бордо і пісок", "dark": "#2e0002", "light": "#f7d9a2"},
