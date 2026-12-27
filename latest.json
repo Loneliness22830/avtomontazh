@@ -1,8 +1,8 @@
 {
  "app": "avtomontazh",
- "version": "81",
+ "version": "82",
  "date": "2026-12-27",
- "commit": "d1c1cdebc6de3e94788514d5ad6de1e04b506657",
+ "commit": "c989b2319b4bca82a810dbd013413bb7e3c07acf",
  "libs": 1,
  "files": {
   "README.txt": {
@@ -10,31 +10,31 @@
    "size": 2014
   },
   "app.py": {
-   "sha256": "df2afe3b6761fbf92a74412820e193adb4050fb70d2fc0d2393a0359e55433a5",
+   "sha256": "b9e86b2806697350759d4387d0b0d6dbd96145a35fc96e9596eb9f8a1b24a64b",
    "size": 7635
   },
   "build_app.py": {
-   "sha256": "825f2fe0ea4c77219a20a57e3aada3b502617f80b622ab71790d4e1e14a6bc3e",
+   "sha256": "3a17f4bbafb34eb76965aa2df05a3faebfc5f32217bf4aee5ca2209662ab9e6d",
    "size": 22998
   },
   "core.py": {
-   "sha256": "38b8767ec9340655a732dfc77bdd1cb94021fc50b1fbe1ad0672a9b2fb992e0e",
-   "size": 28213
+   "sha256": "234f4bc06849cf987159ae69ee58ebbfbac87ee94f35a3203ae9a0734bbb872c",
+   "size": 28252
   },
   "desktop.py": {
-   "sha256": "8eab8103ecb5217b3ed9b92b41cce84db3259833f8c327c9ecee0f879b27e247",
+   "sha256": "7953b24dbeb802bedaffffb5428546b560e7b390140c5f1b74ba26b264712d8b",
    "size": 22664
   },
   "engine.py": {
-   "sha256": "18eaf8611b425ccd90253b7e574d03349de4b5e0c45d84842d24a86afefa37f5",
+   "sha256": "a718bb532fd9a4d18e0367a2a54c41a3e275dd97b72ee7f74615c326cef0e47f",
    "size": 93134
   },
   "extras.py": {
-   "sha256": "7ce291aa8ba36c8676d02bb280426a350c4f2365221c4138559cd76c9d9ca4c3",
-   "size": 49924
+   "sha256": "9cff762a55de78eda2e7aba124d1496c405cc3ee7d2a272f0cd5111084d83ce6",
+   "size": 49937
   },
   "falign.py": {
-   "sha256": "6d58b0c3c883cf6c2f303ba8a95ef34428b95b066dca312e5d4ac944e181a5c7",
+   "sha256": "440ab0d996e015b37b854ba2effd0b98594fb86092081c0539077aba9108ded0",
    "size": 4980
   },
   "fonts/AvtAccent-Italic.ttf": {
@@ -49,6 +49,10 @@
    "sha256": "cbc4152ab2d907b0651774341d5476e12623191043f8a0e602e2a6462426728d",
    "size": 56624
   },
+  "fonts/AvtGeo-Bold.ttf": {
+   "sha256": "0f8ee44847b3d88bb955c13829bf2293ac366729f2bd5d5b3a8af65b94395ac8",
+   "size": 119364
+  },
   "fonts/AvtLyricSerif-Black.otf": {
    "sha256": "04535d1d7fee3a8f0adbe93acfce513f4d8dde02481cd05d31b627f2a0716863",
    "size": 115380
@@ -61,6 +65,10 @@
    "sha256": "7424e79dec769d35f467ebc245b309c057dc61c7a6e69b6950a6d1b46c7e4911",
    "size": 53556
   },
+  "fonts/AvtScript-Regular.ttf": {
+   "sha256": "5f2b6bc8752e50717503cec918489b20eb03c66b406fda238772fe292a93c4a2",
+   "size": 78396
+  },
   "fonts/AvtSwiss-Black.otf": {
    "sha256": "2212b9264244df2dd231a4102c16e31a4db035764841694bf4cae21c3d879b72",
    "size": 87904
@@ -68,6 +76,14 @@
   "fonts/AvtSwiss-Regular.otf": {
    "sha256": "c4a40f6582bf104e43944cece4165857be08140e2c509b560aead387ca003dd0",
    "size": 87608
+  },
+  "fonts/AvtTall-Black.ttf": {
+   "sha256": "97098b631c1dbd3ab103dc3e38f00018d16d8ab98aa86a22768ca4b13de3130b",
+   "size": 71932
+  },
+  "fonts/OFL.txt": {
+   "sha256": "21f52de0840594b1f8030bc728990c49c069f42ecf2dc878a02c4e21b43fa362",
+   "size": 5036
   },
   "fonts/README.txt": {
    "sha256": "71660e365ab18b63ed4872f4926a594679312af9add9cd430311e95044be24d8",
@@ -106,44 +122,48 @@
    "size": 155033
   },
   "library.py": {
-   "sha256": "b4693f28af1a23d12a36058e16984f95a268f9210b881e8b7db6a7858e1642dd",
+   "sha256": "0a1f2efeb0e861eb010e07791c5c73e236837925d718592016540d7023a98027",
    "size": 16484
   },
   "lyric.py": {
-   "sha256": "fb19cdea2874b7f6019f94b47f9c1ac578e2afa99af940844db1c77f58e1c7c4",
-   "size": 202307
+   "sha256": "a12b755f96fb41bc3c81143df6ee47dd12034da18cc37cab62dd2558c72b379d",
+   "size": 206089
   },
   "production.py": {
-   "sha256": "3bea4c2179a84db500aa85057499aaa974e2fe9eedaa7a31ab48e0634b2e431a",
+   "sha256": "665394f178ddcfc392391dee8792dcfdc99df2a20ec6136f99c1539645e1b7d3",
    "size": 110271
   },
   "qr.py": {
-   "sha256": "6b1f4d88677942d2644aee8d8a06cdddc78833237cb337f3b26add7ee8186c1c",
+   "sha256": "4570cd25714a6374d8611f28c875f3a95119fcbd09e2adbf58b52fcfe74da228",
    "size": 7995
   },
   "remote.py": {
-   "sha256": "9865976952cbac943917bbd065e01989a1f1249b2b4849974934f2e22edacbb2",
+   "sha256": "c221dd6b5f47d4046a480e7f05e5bcd5e6ef457813f4f8ca47664effffeb23d9",
    "size": 13431
   },
   "rqueue.py": {
-   "sha256": "5f38bf8bd6ab159ca4e38a5d4673448a50df82cba8972caa8e8b5fb5bced76b3",
+   "sha256": "2ea255b4be8e91a653402df57c12702508f2bfe5122f97b0f12e12c142904689",
    "size": 16728
   },
   "server.py": {
-   "sha256": "d88d501c5c35129907378ab4c68086817efc2fdf13c2e8acc02cb2220c33bda0",
+   "sha256": "cee7ad2a5867faa3c39e20371ac5ecc39635b85af77007179589208908f61144",
    "size": 50613
   },
   "setup_tasks.py": {
-   "sha256": "a356384cd35995f853cdfb3d446a309f43f05045ef38036c75949dbf9192b38e",
+   "sha256": "b022296794a7c8d0c2b79deed2e29eae9f9fb943ffbec50349549706543a487e",
    "size": 11463
+  },
+  "styles.py": {
+   "sha256": "f832d1a307a6662c41c21de75f9b2c93f86e42b76ee0f07c7c5153f7b563a556",
+   "size": 27575
   },
   "ui/icon.png": {
    "sha256": "73127b2b41920e37d5b3df84297863290f1127f7f74712bb7cdd551d6fb6597d",
    "size": 134084
   },
   "ui/index.html": {
-   "sha256": "2a1f547d455c0e1a8f5a440d4e4c1dfc10e3203e4e11e9f188913889bc8e6974",
-   "size": 1006581
+   "sha256": "b6aa8a90e9c171f7ab459c2de0aed26108b527d288a862ece4d6b9fc6d4600b9",
+   "size": 1007088
   },
   "ui/live/LICENSE.txt": {
    "sha256": "aee17c27c1f3adcd54e9898faa6584bf18205299a89a0cec20d95d7a3c3b68af",
@@ -166,11 +186,11 @@
    "size": 13876
   },
   "updates.py": {
-   "sha256": "d3d64dffa9ced049b7aadd3721f3943e7228697f361f272531516d83077d1deb",
+   "sha256": "a35567d2ef7db4fcab3a4341a53df6abfc8e77e64c09e11387232fdd3da8845c",
    "size": 19656
   },
   "worker.py": {
-   "sha256": "2a1496000238975c641171f8c1e99912ce235f2ed6ca0415095b3cc3f2971d80",
+   "sha256": "52cc4d8d35277fb30fbea3bc344182240dabb552d6f3c7a7c8d5cd024c15ffdd",
    "size": 20062
   }
  },
@@ -183,6 +203,28 @@
   "version": "75"
  },
  "history": [
+  {
+   "version": "82",
+   "date": "2026-12-27",
+   "news": [
+    [
+     "Новий шаблон «Червона кімната»",
+     "Червоне світло збоку, фон міняється з текстом на кожному слові, довгі слова — по складах."
+    ],
+    [
+     "Новий шаблон «Зсув плівки»",
+     "Крем і синє чорнило: рядок сходинкою, коло, що росте, і літери, які на мить «рвуться»."
+    ],
+    [
+     "Новий шаблон «Фіолетова зірка»",
+     "Зірка розкриває кадр, далі великі слова з потертостями на фіолетовому світлі."
+    ],
+    [
+     "Рівна зміна фону",
+     "Іноді на стику слів на один кадр з'являвся порожній фон. Тепер фон і слово міняються точно разом — у всіх шаблонах."
+    ]
+   ]
+  },
   {
    "version": "81",
    "date": "2026-12-27",
