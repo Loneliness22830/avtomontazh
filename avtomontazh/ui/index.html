@@ -1026,7 +1026,7 @@ input[type=text],input[type=search],input[type=number],select,.tin2,.sel2,.searc
 .main>.screen.on{animation:scrIn .16s ease-out}
 #sgD:not(.hidden){animation:scrIn .14s ease-out}
 @keyframes shimmer{0%{background-position:-200px 0}100%{background-position:200px 0}}
-.hrecent img:not(.ld),.rc img:not(.ld){background:var(--el)}
+.hrecent img,.rc img{background:var(--el)}
 .tpl .tv video{background:transparent}
 .tpl .tv .spin{display:none}
 @media (prefers-reduced-motion:reduce){.main>.screen.on,#sgD:not(.hidden),.rw.skel *{animation:none}}
@@ -1630,7 +1630,7 @@ html.focus3 #sgD{max-width:1100px;margin:0 auto;width:100%}
 #rGrid.rgrid3 .rc{content-visibility:auto;contain-intrinsic-size:auto 168px auto 330px}
 #rGrid.rgrid3.xmid .rc{contain-intrinsic-size:auto 120px auto 250px}
 #xTable .xtr[data-path]{content-visibility:auto;contain-intrinsic-size:auto 36px}
-#sgList .rw{content-visibility:auto;contain-intrinsic-size:auto 52px}
+#sgList.many .rw{content-visibility:auto;contain-intrinsic-size:auto 52px}
 /* поки вікно згорнуте чи прихована вкладка — нічого не анімується */
 html.avt-hidden *,html.avt-hidden *::before,html.avt-hidden *::after{animation-play-state:paused!important}
 /* ===== «Здивуй мене» ===== */
@@ -1737,10 +1737,10 @@ html.avt-hidden *,html.avt-hidden *::before,html.avt-hidden *::after{animation-p
 .htip .htt{justify-content:flex-start}
 .dbar{flex-wrap:wrap}
 .seasoncv{overflow:hidden;contain:strict}
-.seasoncv i{position:absolute;top:-30px;font-style:normal;color:#cfe0ff;will-change:transform;animation:snowFall linear infinite,snowSway ease-in-out infinite alternate;font-family:"Segoe UI Emoji",sans-serif}
+.seasoncv i{position:absolute;top:-30px;font-style:normal;color:#cfe0ff;will-change:transform,translate;animation:snowFall linear infinite,snowSway ease-in-out infinite alternate;font-family:"Segoe UI Emoji",sans-serif}
 [data-theme=light] .seasoncv i{color:#8aa0c8}
 @keyframes snowFall{to{transform:translateY(calc(100vh + 60px))}}
-@keyframes snowSway{from{margin-left:-14px}to{margin-left:14px}}
+@keyframes snowSway{from{translate:-14px 0}to{translate:14px 0}}
 @media (prefers-reduced-motion:reduce){.seasoncv{display:none}}
 .seasoncv{transition:opacity 3s}.seasoncv.ending{opacity:0}
 /* ===== v71 ===== */
@@ -2442,6 +2442,10 @@ html.asleep *,html.asleep *::before,html.asleep *::after{animation:none!importan
 .tpundo{position:fixed;left:50%;bottom:104px;transform:translateX(-50%);z-index:5000;display:flex;align-items:center;gap:14px;padding:10px 12px 10px 18px;border-radius:12px;background:var(--popc);border:1px solid var(--ln2);box-shadow:0 14px 40px rgba(0,0,0,.5);color:var(--tx);font-size:14px}
 .xcm button:disabled{opacity:.4}
 #lkTpl{margin-top:2px}.tplhd{display:none}
+/* те саме полегшення для «Нічного неба» і «Світанку» */
+[data-theme=dark]:not([data-skin]) :is(#secSettings,#sgDetails) .sec2{background:#161f45!important}[data-theme=dark]:not([data-skin]) #lkTpl .tpl{background:#1c2650!important}
+[data-theme=light] :is(#secSettings,#sgDetails) .sec2{background:#edf2fc!important}[data-theme=light] #lkTpl .tpl{background:#fff!important}
+#sgDetails .sec2{contain:layout paint style;overflow-clip-margin:34px}
 
 </style>
 </head>
@@ -3514,6 +3518,13 @@ const STAT = {last: null, subs: new Set(), t: null,
     this.t = setTimeout(() => this.tick(), document.hidden ? 15000 : j && j.busy ? 1000 : 3500); },
   now() { this.tick(); }};
 document.addEventListener('visibilitychange', () => { if (!document.hidden) STAT.now(); });
+// один спостерігач на всю сторінку: частини програми кажуть, які елементи їх цікавлять, і отримують лише НОВІ такі елементи, у вільну мить.
+// Раніше п'ять спостерігачів переглядали всю сторінку після кожної дрібної зміни — навіть на кожному кадрі відтворення
+const ADDED = {subs: [], q: new Set(), t: 0, run() { ADDED.t = 0; const L = [...ADDED.q].filter(e => e.isConnected); ADDED.q.clear();
+    for (const [sel, fn] of ADDED.subs) for (const e of L) { if (e.matches(sel)) fn(e); e.querySelectorAll(sel).forEach(fn); } }};
+function onAdded(sel, fn) { ADDED.subs.push([sel, fn]); document.querySelectorAll(sel).forEach(fn);
+  if (ADDED.subs.length === 1) new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && n.nodeName !== 'svg') ADDED.q.add(n);
+    if (ADDED.q.size && !ADDED.t) ADDED.t = setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(ADDED.run, {timeout: 400}) : ADDED.run()), 60); }).observe(document.body, {childList: true, subtree: true}); }
 function setText(el, t) { if (el && el.textContent !== t) el.textContent = t; }
 function setHTML(el, h) { if (el && el._h !== h) { el._h = h; el.innerHTML = h; } }
 
@@ -3893,7 +3904,8 @@ $('#btnAddPh').onclick = () => {        // порожня фраза в пото
 // ---------- шкала часу під відео (з масштабом і прокруткою — для довгих пісень)
 const TL = {rowP: 30, rowW: 18, pad: 6, drag: null, pps: null, off: 0, lastT: -1};
 const TL_MIN_PPS = 40;                      // менше — блоки стають нечитабельні, тоді шкала прокручується
-function tlW() { const c = $('#tlCanvas'); return c ? c.offsetWidth : 0; }
+// ширина шкали відома від ResizeObserver: читати її зі сторінки на кожному кадрі означало щоразу перераховувати всю розкладку
+function tlW() { const c = $('#tlCanvas'); if (!c) return 0; if (!TL.ro) { TL.ro = new ResizeObserver(() => { TL.w = c.offsetWidth; TL.bw = ($('#tlBar') || c).clientWidth; }); TL.ro.observe(c); if ($('#tlBar')) TL.ro.observe($('#tlBar')); TL.w = 0; } if (!TL.w) { TL.w = c.offsetWidth; TL.bw = ($('#tlBar') || c).clientWidth; } return TL.w; }
 function tlFitPps() { return tlW() / Math.max(1, dur()); }
 function tlPps() { const fit = tlFitPps(); if (TL.pps == null) return Math.max(fit, Math.min(TL_MIN_PPS * 1.5, fit * 4)); return Math.max(fit, TL.pps); }
 function tlTotal() { return dur() * tlPps(); }
@@ -3902,7 +3914,7 @@ function tlSetOff(o) { TL.off = tlClampOff(o); }
 function tlSyncBar() {                       // своя смуга прокрутки: видно завжди, тягнеться мишкою
   const bar = $('#tlBar'), th = $('#tlThumb'); if (!bar) return;
   const total = tlTotal(), w = tlW(), over = total > w + 1; bar.classList.toggle('off', !over);
-  const bw = bar.clientWidth || w, tw = over ? Math.max(36, bw * w / total) : bw;
+  const bw = TL.bw || w, tw = over ? Math.max(36, bw * w / total) : bw;
   th.style.width = tw + 'px'; th.style.left = (over ? (bw - tw) * TL.off / Math.max(1, total - w) : 0) + 'px';
   const fit = tlPps() <= tlFitPps() + 0.01; $('#tlFit').classList.toggle('on', fit); $('#tlOut').disabled = fit;
   $('#tlIn').disabled = tlPps() >= 400;
@@ -3916,8 +3928,8 @@ function tlLayout() {
   return {h: TL.pad + 16 + TL.rowP + (n ? 8 + n * TL.rowW : 0) + TL.pad, n};
 }
 function drawTL() {
-  const c = $('#tlCanvas'); if (!c || !S.cur || !c.offsetWidth) return;
-  const {h} = tlLayout(), w = c.offsetWidth, D = dur(), dpr = window.devicePixelRatio || 1;
+  const c = $('#tlCanvas'); if (!c || !S.cur || !tlW()) return;
+  const {h} = tlLayout(), w = tlW(), D = dur(), dpr = window.devicePixelRatio || 1;
   // відео грає або його перемотали — тримаємо червону лінію в полі зору
   const now = $('#video').currentTime || 0, pps0 = tlPps();
   if (!TL.drag && Math.abs(now - TL.lastT) > 0.001) {
@@ -3925,8 +3937,8 @@ function drawTL() {
     if (x < 0 || x > w * 0.9) tlSetOff(now * pps0 - w * 0.15);
   }
   TL.lastT = now; TL.off = tlClampOff(TL.off); tlSyncBar();
-  c.style.height = h + 'px'; c.width = w * dpr; c.height = h * dpr;
-  const g = c.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, w, h);
+  if (TL.hh !== h) { TL.hh = h; c.style.height = h + 'px'; } const cw = Math.round(w * dpr), ch = Math.round(h * dpr); if (c.width !== cw) c.width = cw; if (c.height !== ch) c.height = ch;
+  const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.globalAlpha = 1; g.setLineDash([]); g.textAlign = 'start'; g.textBaseline = 'alphabetic'; g.clearRect(0, 0, w, h);
   const pps = tlPps(), X = t => t * pps - TL.off, y0 = TL.pad + 16;
   g.font = '11px Segoe UI, system-ui, sans-serif'; g.fillStyle = '#5f6676';
   const step = [0.5, 1, 2, 5, 10, 15, 30, 60].find(s => s * pps >= 48) || 60;
@@ -4165,7 +4177,7 @@ function renderSongs() {
   $('#cSongs').textContent = SG.lib.length; $('#cLyr').textContent = SG.lib.filter(s => s.has_lyrics).length;
   $('#cMade').textContent = SG.lib.filter(s => s.videos > 0).length; $('#navSongs').textContent = SG.lib.length || '';
   const box = $('#sgList'); box.innerHTML = '';
-  const list = visibleSongs(), root = SG.dir.split(/[\\/]/).filter(Boolean).pop() || 'Пісні';
+  const list = visibleSongs(); box.classList.toggle('many', list.length > 400); const root = SG.dir.split(/[\\/]/).filter(Boolean).pop() || 'Пісні';
   if (!SG.lib.length) {
     const ex = (SG.exts || ['.mp3', '.wav', '.m4a', '.flac', '.ogg']).map(x => x.slice(1)).join(', ');
     box.innerHTML = `<div class="empty2"><b>${SG.dir ? 'У цій папці немає пісень' : "Тут з'являться твої пісні"}</b>
@@ -4445,6 +4457,15 @@ async function pickTemplate(k) {
   try { const r = await api('/api/lyric_look', {look: {template: k}}); SG.look = r.look; } catch (e) { toast(e.message, 6000, true); return; }
   renderLook(); schedPreview(); toast('Шаблон «' + SG.templates[k].name + '» — для всіх нових роликів');
 }
+// перемикачі оформлення — найважчий список на сторінці. Будується у вільну мить, а якщо він за екраном — тоді, коли до нього догортають
+const LKO = {dirty: false, seen: false, io: null, t: 0};
+function lookOptsNow() { clearTimeout(LKO.t); LKO.t = 0; if (!LKO.dirty) return; LKO.dirty = false; const L = SG.look;
+  lookOptions($('#lkOpts'), L, (k, v, live) => { if (live) { SG.look[k] = v; schedPreview(); } else saveLook(k, v); }, true);
+}
+function lookOptsLater() { LKO.dirty = true; const box = $('#lkOpts');
+  if (!LKO.io) { LKO.io = new IntersectionObserver(es => { LKO.seen = es[es.length - 1].isIntersecting; if (LKO.seen) lookOptsNow(); }, {rootMargin: '700px 0px'}); LKO.io.observe(box.parentElement || box); }
+  clearTimeout(LKO.t);
+  LKO.t = setTimeout(LKO.seen || !box.children.length ? lookOptsNow : () => (window.requestIdleCallback || setTimeout)(lookOptsNow, {timeout: 1500}), LKO.seen ? 30 : 350); }
 function renderLook() {
   const L = SG.look;
   renderTemplates();
@@ -4452,7 +4473,7 @@ function renderLook() {
   const fb = $('#lkFormat'); fb.innerHTML = '';
   for (const [k, n] of Object.entries(SG.formats)) { const b = document.createElement('button'); b.textContent = n; b.dataset.v = k;
     b.className = k === (L.format || 'vertical') ? 'on' : ''; b.onclick = () => saveLook('format', k); fb.appendChild(b); }
-  lookOptions($('#lkOpts'), L, (k, v, live) => { if (live) { SG.look[k] = v; schedPreview(); } else saveLook(k, v); }, true);
+  lookOptsLater();
   const changed = Object.keys(SG.factory).some(k => JSON.stringify(L[k]) !== JSON.stringify(SG.factory[k])) || (L.format && L.format !== 'vertical');
   $('#lkResetAll').classList.toggle('hidden', !changed);
 }
@@ -4468,12 +4489,12 @@ async function saveLook(k, v) {
 }
 $('#lkResetAll').onclick = () => confirmInline($('#lkResetAll'), 'Повернути все?', async () => {
   const r = await api('/api/lyric_look', {reset: true}); SG.look = r.look; renderLook(); schedPreview(); toast('Оформлення стандартне'); });
-function schedPreview() { clearTimeout(SG.prevT); SG.prevT = setTimeout(lookPreview, 350); }
+function schedPreview() { clearTimeout(SG.prevT); SG.prevT = setTimeout(lookPreview, 140); }
 async function lookPreview() {
   if (!$('#secSongs').classList.contains('on') || !SG.sel) return;
   const my = ++SG.prevReq; $('#lkSpin').classList.remove('hidden');
-  try { const r = await api('/api/lyric_preview', {song: SG.sel, lyrics: $('#dLyrics').value, look: SG.look, format: SG.look.format || 'vertical', style: S.wm});
-    if (my === SG.prevReq) $('#lkImg').src = r.url; } catch (e) {}
+  try { const r = await api('/api/lyric_preview', {song: SG.sel, lyrics: $('#dLyrics').value, look: SG.look, format: SG.look.format || 'vertical', style: S.wm, live: true});
+    if (my === SG.prevReq && r.url) $('#lkImg').src = r.url; } catch (e) {}
   if (my === SG.prevReq) $('#lkSpin').classList.add('hidden');
 }
 // --- звук і розпізнавання (запам'ятовується одразу)
@@ -5294,10 +5315,10 @@ function drawMini() {
 }
 const _drawTL5 = drawTL;
 drawTL = function () { _drawTL5();
-  const c = $('#tlCanvas'); if (c && S.cur && c.offsetWidth && marks().length) {
+  const c = $('#tlCanvas'); if (c && S.cur && tlW() && marks().length) {
     const g = c.getContext('2d'), dpr = window.devicePixelRatio || 1; g.save(); g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    marks().forEach(m => { const x = m.t * tlPps() - TL.off; if (x < -60 || x > c.offsetWidth) return;
-      g.fillStyle = markColor(m.name); g.fillRect(x, 0, 2, c.offsetHeight); g.font = 'bold 10px Segoe UI, system-ui'; g.fillText(m.name, x + 4, 24); });
+    marks().forEach(m => { const x = m.t * tlPps() - TL.off; if (x < -60 || x > tlW()) return;
+      g.fillStyle = markColor(m.name); g.fillRect(x, 0, 2, TL.hh || 60); g.font = 'bold 10px Segoe UI, system-ui'; g.fillText(m.name, x + 4, 24); });
     g.restore(); }
   drawMini(); };
 const _openEditor5 = openEditor;
@@ -5357,7 +5378,7 @@ async function recognizeLine(i, btn) {
 (function () {
   const on = el => { if (el) { el.spellcheck = true; el.lang = 'uk'; } };
   on($('#dLyrics'));
-  new MutationObserver(() => $$('.wtext, #phList input[type=text]').forEach(on)).observe(document.body, {childList: true, subtree: true});
+  onAdded('.wtext, #phList input[type=text]', on);
 })();
 // --- шматок — рівно по рядках пісні (коли відомий їхній час): ролик не починається й не закінчується посеред фрази
 async function snapLines(chorus) {
@@ -5501,8 +5522,7 @@ api('/api/lyric_config').then(c => {
     'Вставити': 'Вставити текст з буфера обміну', 'Зберегти відео': 'Перемалювати лише змінені місця ролика — кілька секунд', 'Показати': 'Відкрити папку з файлом',
     '▶ Дивитись': 'Переглянути ролик', '✎ Редагувати': 'Відкрити ролик у редакторі: текст, час слів, оформлення', 'Скасувати': 'Зупинити',
     'Відкрити папку': 'Відкрити папку з готовими роликами', 'Оновити': 'Перечитати папку з піснями'};
-  const fill = () => $$('button:not([title])').forEach(b => { const t = T[b.textContent.trim()]; if (t) b.title = t; });
-  fill(); new MutationObserver(() => { clearTimeout(fill._t); fill._t = setTimeout(fill, 300); }).observe(document.body, {childList: true, subtree: true});
+  onAdded('button:not([title])', b => { const t = T[b.textContent.trim()]; if (t) b.title = t; });
 })();
 // довідка: нове
 $('#secHelp .help ul').insertAdjacentHTML('beforeend', `<li>Червоні слова — є в тексті, але програма не почула їх у співі: перевір їхній час.</li>
@@ -7344,7 +7364,7 @@ function icon(name, cls = '') { return `<svg class="ic ${cls}" viewBox="0 0 24 2
       const rows = [...g.querySelectorAll('.lkgb > .opt')];
       let vis = 0;
       rows.forEach(r => { const hit = !q || r.textContent.toLowerCase().includes(q); r.classList.toggle('lkmiss', !hit);
-        if (hit && !r.classList.contains('hidden') && getComputedStyle(r).display !== 'none') vis++; });
+        if (hit && !r.classList.contains('hidden') && r.style.display !== 'none') vis++; });
       g.classList.toggle('hidden', !vis); const em = g.querySelector('em'); if (em.textContent !== String(vis)) em.textContent = vis;
       g.classList.toggle('open', !!q || open.has(g.dataset.g));
     });
@@ -7719,18 +7739,17 @@ function focusMode(on) {
 
 // --- Д69: клавіатура — картки «Головної», кроки, налаштування доступні з Tab, Enter натискає
 (function () {
-  let mkT = 0; const mk0 = () => $$('.hcard.act, .hr').forEach(el => { if (!el.hasAttribute('tabindex')) { el.tabIndex = 0; el.setAttribute('role', 'button'); } });
-  const mk = () => { if (mkT) return; mkT = requestAnimationFrame(() => { mkT = 0; mk0(); }); };
-  new MutationObserver(mk).observe(document.body, {childList: true, subtree: true}); mk();
+  onAdded('.hcard.act, .hr', el => { if (!el.hasAttribute('tabindex')) { el.tabIndex = 0; el.setAttribute('role', 'button'); } });
   document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.hcard.act, .hr, .rw')) { e.preventDefault(); e.target.click(); } });
 })();
 
 // --- Д74: «Що нового» після оновлення
 (function () {
   const NEWS = [
-    ['Нові налаштування', 'Дев\'ять зрозумілих сторінок замість однієї довгої стрічки. Ліворуч одразу видно, що зараз вибрано, а пошук шукає всюди.'],
-    ['Свої вкладки для шаблонів', 'Створи вкладку і перетягни туди шаблони. Можна вибрати кілька одразу кнопкою «Впорядкувати».'],
-    ['Сховати зайві шаблони', 'Кнопка ⋯ на картці або правий клік. Сховані лежать в окремій вкладці, їх можна повернути будь-коли.'],
+    ['Швидший вибір вигляду', 'Шаблон, кольори і перемикачі застосовуються без затримки, а вже бачені приклади показуються миттєво.'],
+    ['Легший редактор', 'Під час відтворення програма більше не переглядає всю сторінку на кожному кадрі. Шкала часу малюється економніше.'],
+    ['Плавні списки й головна', 'Пошук пісні не гальмує набір, список гортається рівно, а сніжинки не навантажують комп\'ютер.'],
+    ['Менше сміття', 'Програма прибирає за собою тимчасові файли, які раніше накопичувались на диску.'],
   ];
   api('/api/lyric_config').then(c => {
     const v = String(c.version || ''), seen = LS.get('avt_seen_ver');
@@ -7854,18 +7873,23 @@ function focusMode(on) {
     if (S.cur && S.cur.pid && !(S.cur.env && S.cur.env.length)) api('/api/project_peaks', {pid: S.cur.pid}).then(j => { if (S.cur && j.peaks && j.peaks.length) { S.cur.mwave = j.peaks; drawTL(); } }).catch(() => {});
     return r; };
   drawMini = function () {
-    const c = $('#tlMini'); if (!c || !S.cur || !c.offsetWidth) return;
-    const w = c.offsetWidth, h = 24, dpr = window.devicePixelRatio || 1, D = dur() || 1;
-    c.width = w * dpr; c.height = h * dpr; c.style.height = h + 'px';
-    const g = c.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, w, h);
-    g.fillStyle = isLight() ? 'rgba(0,0,0,.04)' : 'rgba(255,255,255,.04)'; g.fillRect(0, 0, w, h);
-    const ms = marks();                                       // зони міток: від мітки до наступної
-    ms.forEach((m, i) => { const x0 = m.t / D * w, x1 = (i + 1 < ms.length ? ms[i + 1].t : D) / D * w; g.fillStyle = markColor(m.name) + '33'; g.fillRect(x0, 0, x1 - x0, h); });
+    const c = $('#tlMini'); if (!c || !S.cur || !tlW()) return;
+    if (!drawMini.ro) { drawMini.ro = new ResizeObserver(() => { drawMini.w = c.offsetWidth; }); drawMini.ro.observe(c); drawMini.w = 0; }
+    const w = drawMini.w || (drawMini.w = c.offsetWidth); if (!w) return;
+    const h = 24, dpr = window.devicePixelRatio || 1, D = dur() || 1, cw = Math.round(w * dpr), ch = Math.round(h * dpr), ms = marks();
     const env = (S.cur.env && S.cur.env.length) ? S.cur.env : S.cur.mwave;
-    if (env && env.length) { const nrm = S.cur.env && S.cur.env.length && S.cur._envN; const [lo, hi] = nrm ? S.cur._envN : [0, 1]; g.fillStyle = AC2A(.25);
-      for (let x = 0; x < w; x++) { const i = Math.floor(x / w * D / 0.02); const v = clamp(((env[i] || 0) - lo) / Math.max(1e-6, hi - lo), 0, 1); g.fillRect(x, h - v * h * 0.5, 1, v * h * 0.5); } }
-    S.phrases.forEach((p, i) => { g.fillStyle = i === S.selPh ? ACC() : (p.words.some(w => w.miss) ? '#e0605a' : ACCA(.55)); g.fillRect(p.start / D * w, 5, Math.max(1.5, (p.end - p.start) / D * w), 8); });
-    ms.forEach(m => { g.fillStyle = markColor(m.name); g.fillRect(m.t / D * w - 1, 0, 2, h); });
+    // усе, крім лінії відтворення, малюється один раз і береться готовим, поки нічого не змінилось
+    let key = [cw, S.selPh, isLight(), ACC(), env ? env.length : 0, S.cur.pid, D].join('|'); for (const p of S.phrases) key += ';' + p.start + ',' + p.end + (p.words.some(w => w.miss) ? 'm' : ''); for (const m of ms) key += '#' + m.t + m.name;
+    if (drawMini.key !== key) { drawMini.key = key; const o = drawMini.o || (drawMini.o = document.createElement('canvas')); o.width = cw; o.height = ch;
+      const g = o.getContext('2d'); g.scale(dpr, dpr);
+      g.fillStyle = isLight() ? 'rgba(0,0,0,.04)' : 'rgba(255,255,255,.04)'; g.fillRect(0, 0, w, h);
+      ms.forEach((m, i) => { const x0 = m.t / D * w, x1 = (i + 1 < ms.length ? ms[i + 1].t : D) / D * w; g.fillStyle = markColor(m.name) + '33'; g.fillRect(x0, 0, x1 - x0, h); });
+      if (env && env.length) { const nrm = S.cur.env && S.cur.env.length && S.cur._envN; const [lo, hi] = nrm ? S.cur._envN : [0, 1]; g.fillStyle = AC2A(.25);
+        for (let x = 0; x < w; x++) { const i = Math.floor(x / w * D / 0.02); const v = clamp(((env[i] || 0) - lo) / Math.max(1e-6, hi - lo), 0, 1); g.fillRect(x, h - v * h * 0.5, 1, v * h * 0.5); } }
+      S.phrases.forEach((p, i) => { g.fillStyle = i === S.selPh ? ACC() : (p.words.some(w => w.miss) ? '#e0605a' : ACCA(.55)); g.fillRect(p.start / D * w, 5, Math.max(1.5, (p.end - p.start) / D * w), 8); });
+      ms.forEach(m => { g.fillStyle = markColor(m.name); g.fillRect(m.t / D * w - 1, 0, 2, h); }); }
+    if (c.width !== cw) c.width = cw; if (c.height !== ch) { c.height = ch; c.style.height = h + 'px'; }
+    const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cw, ch); g.drawImage(drawMini.o, 0, 0); g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const a = TL.off / tlPps() / D * w, b = (TL.off + tlW()) / tlPps() / D * w;
     g.strokeStyle = isLight() ? 'rgba(0,0,0,.45)' : 'rgba(255,255,255,.55)'; g.lineWidth = 1; g.strokeRect(Math.max(0.5, a), 0.5, Math.min(w - 1, b) - Math.max(0.5, a), h - 1);
     g.fillStyle = '#ff6b6b'; g.fillRect(($('#video').currentTime || 0) / D * w, 0, 2, h);
@@ -8435,18 +8459,10 @@ playVideo = function (src, title) {
 
 // ================================================================ оптимізація v67
 (function () {
-  // скелет-анімація під картинкою зупиняється, щойно картинка завантажилась (раніше крутилась вічно під кожною з сотень карток)
-  const done = el => el.classList && el.classList.add('ld');
-  document.addEventListener('load', e => { const t = e.target; if (t.tagName === 'IMG' || t.tagName === 'VIDEO') done(t); }, true);
-  document.addEventListener('error', e => { const t = e.target; if (t.tagName === 'IMG' || t.tagName === 'VIDEO') done(t); }, true);
-  document.addEventListener('loadeddata', e => done(e.target), true);
-  const sweep = root => (root.querySelectorAll ? root : document).querySelectorAll('.rc img:not(.ld), .hrecent img:not(.ld)').forEach(el => {
-    if (el.tagName === 'IMG' ? (el.complete && el.naturalWidth) || !el.getAttribute('src') : el.readyState >= 2) done(el); });
-  let sw = false; new MutationObserver(ms => { if (!sw && ms.some(m => m.addedNodes.length)) { sw = true; setTimeout(() => { sw = false; sweep(document); }, 300); } }).observe(document.body, {childList: true, subtree: true});
-  sweep(document);
   // пошук у «Готових роликах»: перемальовуємо не на кожну літеру, а коли людина на мить зупинилась
   let st = 0;
-  document.addEventListener('input', e => { if (e.target.id !== 'rSearch') return; e.stopImmediatePropagation(); e.stopPropagation(); clearTimeout(st); st = setTimeout(() => renderOutputs(), 140); }, true);
+  document.addEventListener('input', e => { const id = e.target.id; if (id !== 'rSearch' && id !== 'sgSearch') return; e.stopImmediatePropagation(); e.stopPropagation(); clearTimeout(st);
+    st = setTimeout(() => { if (id === 'rSearch') renderOutputs(); else { SG.q = e.target.value; renderSongs(); } }, 130); }, true);
   // вікно сховане — паузимо CSS-анімації
   const vis = () => document.documentElement.classList.toggle('avt-hidden', document.hidden);
   document.addEventListener('visibilitychange', vis); vis();
@@ -8765,8 +8781,8 @@ const ACNT = {get() { try { return JSON.parse(LS.get('avt_cnt') || '{}'); } catc
   // позначки сумнівних слів на шкалі часу
   const _dt = drawTL; drawTL = function (...a) {
     const r = _dt(...a);
-    try { const c = $('#tlCanvas'); if (!c || !S.cur || !c.offsetWidth) return r;
-      const dpr = window.devicePixelRatio || 1, g = c.getContext('2d'), w = c.offsetWidth, pps = tlPps(), X = t => t * pps - TL.off, y0 = TL.pad + 16;
+    try { const c = $('#tlCanvas'); if (!c || !S.cur || !tlW()) return r;
+      const dpr = window.devicePixelRatio || 1, g = c.getContext('2d'), w = tlW(), pps = tlPps(), X = t => t * pps - TL.off, y0 = TL.pad + 16;
       g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#ffb020';
       (S.phrases || []).forEach(p => p.words.forEach(wd => { if (wd.p == null || wd.p >= 0.5 || !wd.text.trim()) return; const x = X(wd.s); if (x < -6 || x > w + 6) return;
         g.beginPath(); g.moveTo(x - 5, y0 - 9); g.lineTo(x + 5, y0 - 9); g.lineTo(x, y0 - 2); g.closePath(); g.fill(); }));
@@ -9901,7 +9917,7 @@ const LIVE = (function () {
   const bar = $('#vBar'), sk = bar.querySelector('.vseek'), vol = bar.querySelector('.vvol'), T = bar.querySelector('.vtime b'), D = bar.querySelector('.vtime i'); let drag = false;
   const f = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   const toggle = () => { if (!v.src) return; if (v.paused) { if (v.ended || v.currentTime >= v.duration - 0.05) v.currentTime = 0; v.play().catch(() => {}); } else v.pause(); };
-  const tick = () => { const d = v.duration || 0; if (!drag) sk.value = d ? v.currentTime / d * 1000 : 0; sk.style.setProperty('--p', sk.value / 10 + '%'); T.textContent = f(v.currentTime || 0); D.textContent = f(d); };
+  const tick = () => { const d = v.duration || 0; if (!drag) sk.value = d ? v.currentTime / d * 1000 : 0; sk.style.setProperty('--p', sk.value / 10 + '%'); setText(T, f(v.currentTime || 0)); setText(D, f(d)); };
   const lp = () => { tick(); if (!v.paused && !document.hidden) requestAnimationFrame(lp); };
   const st = () => { bar.querySelector('[data-a=play]').innerHTML = sv(v.paused ? 'play' : 'pause'); wrap.classList.toggle('playing', !v.paused); if (!v.paused) lp(); else tick(); };
   ['play', 'pause', 'ended'].forEach(e => v.addEventListener(e, st)); ['timeupdate', 'loadedmetadata', 'seeked', 'emptied'].forEach(e => v.addEventListener(e, tick));
@@ -10272,7 +10288,12 @@ tlTimeAt = function (clientX) {
   // від натискання в меню до намальованої сторінки
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.navi[data-sec], .steps3 [data-st], #sgList .rw'); if (!b) return; const t = performance.now();
     requestAnimationFrame(() => requestAnimationFrame(() => { const r = slot(where()); r.open = Math.max(r.open, Math.round(performance.now() - t)); r.opens++; dirty = true; })); }, true);
-  const send = () => { if (dirty && !document.hidden) { dirty = false; api('/api/smooth', {dpr: devicePixelRatio, w: innerWidth, h: innerHeight, pages: R}).catch(() => {}); line(); } };
+  // повільні натискання: що саме тиснули, на якій сторінці і скільки чекали на відповідь екрана
+  const EV = {}, API = {}, LT = {}; const nameOf = t => { const e = t && t.closest ? t.closest('button,select,input,.rw,.tpl,.rc,.navi,[data-a]') || t : null; if (!e || !e.tagName) return '?'; return e.tagName.toLowerCase() + (e.id ? '#' + e.id : '.' + String(e.className && e.className.baseVal === undefined ? e.className : '').split(' ')[0]); };
+  try { new PerformanceObserver(l => l.getEntries().forEach(e => { if (!/^(click|pointerup|keydown|input|change)$/.test(e.name)) return; const k = where() + ' ' + e.name + ' ' + nameOf(e.target), r = EV[k] || (EV[k] = [0, 0]); r[0]++; r[1] = Math.max(r[1], Math.round(e.duration)); dirty = true; })).observe({type: 'event', durationThreshold: 64}); } catch (e) {}
+  try { new PerformanceObserver(l => l.getEntries().forEach(e => { const r = LT[where()] || (LT[where()] = [0, 0, 0]); r[0]++; r[1] += Math.round(e.duration); r[2] = Math.max(r[2], Math.round(e.duration)); dirty = true; })).observe({type: 'longtask'}); } catch (e) {}
+  const _a = api; api = function (p, b) { const t = performance.now(), k = String(p).split('?')[0].replace(/\/song\/.*/, '/song/*'); const done = () => { const d = performance.now() - t, r = API[k] || (API[k] = [0, 0, 0]); r[0]++; r[1] += Math.round(d); r[2] = Math.max(r[2], Math.round(d)); }; const x = _a(p, b); x.then(done, done); return x; };
+  const send = () => { if (dirty && !document.hidden) { dirty = false; api('/api/smooth', {dpr: devicePixelRatio, w: innerWidth, h: innerHeight, pages: R, ev: EV, long: LT, api: API}).catch(() => {}); line(); } };
   const line = () => { let n = 0, ms = 0; for (const k in R) { n += R[k].n; ms += R[k].ms; } let el = $('#smRow'); const m = $('#memCard'); if (!m || n < 60) return;
     if (!el) { el = document.createElement('div'); el.className = 'hint2'; el.id = 'smRow'; el.style.marginTop = '10px'; m.appendChild(el); } setText(el, `Плавність гортання: ${Math.round(n / ms * 1000)} кадрів за секунду`); };
   setInterval(send, 5000);

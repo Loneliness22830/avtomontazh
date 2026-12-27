@@ -7,7 +7,7 @@ import random
 
 import engine as E
 
-MODULE_VERSION = "107"
+MODULE_VERSION = "108"
 
 
 def cuts(phrases):

@@ -4,7 +4,7 @@ from core import *
 from core import _save_settings
 from library import *
 
-MODULE_VERSION = "107"
+MODULE_VERSION = "108"
 
 
 def run_lyric(req):
@@ -173,7 +173,36 @@ def cache_limit(limit_gb=None):
     return freed
 
 
+_LP_CACHE, _LP_LOCK, _LP_NEW = {}, threading.Lock(), [0]
+
+
 def lyric_preview(req):
+    """Кадр-приклад оформлення. Готові кадри пам'ятаються: повернутись до вже баченого шаблону — миттєво.
+    live — показ на сторінці пісні: якщо людина вже вибрала наступне, старий кадр навіть не починаємо малювати."""
+    live = bool(req.pop("live", False))
+    _LP_NEW[0] += live
+    my, cov = _LP_NEW[0], COVERS / f"{req.get('song')}.jpg"
+    key = hashlib.sha1(json.dumps([req, lyric_look(), default_style(), cov.stat().st_mtime if req.get("song") and cov.exists() else 0],
+                                  sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()
+    hit = _LP_CACHE.get(key)
+    if hit and Path(hit).exists():
+        _LP_CACHE[key] = _LP_CACHE.pop(key)                 # щойно потрібний — у кінець черги на видалення
+        return f"/media/{register_file(hit, 'frame')}"
+    if live:
+        with _LP_LOCK:
+            if my != _LP_NEW[0]:
+                return ""
+            out = _lyric_preview(req)
+    else:
+        out = _lyric_preview(req)
+    _LP_CACHE[key] = str(out)
+    while len(_LP_CACHE) > 80:
+        old = _LP_CACHE.pop(next(iter(_LP_CACHE)))
+        shutil.rmtree(Path(old).parent, ignore_errors=True)
+    return f"/media/{register_file(out, 'frame')}"
+
+
+def _lyric_preview(req):
     sid = req.get("song")
     s = LIB.get(sid)
     lines = E.clean_lyrics_text(req.get("lyrics") or "").splitlines()[:4] or \
@@ -202,7 +231,10 @@ def lyric_preview(req):
     if p["song"]:
         p["song_start"] = 0
     LY.render_lyric_frame({**p, "song": ""}, phrases[k]["start"] + 1.6, out, wd)
-    return f"/media/{register_file(out, 'frame')}"
+    for f in Path(wd).iterdir():                          # лишаємо тільки кадр: шрифти й заготовки поруч — зайві мегабайти
+        if f != out:
+            shutil.rmtree(f, ignore_errors=True) if f.is_dir() else f.unlink(missing_ok=True)
+    return out
 
 
 _META = {}

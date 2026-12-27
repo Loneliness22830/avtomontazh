@@ -13,7 +13,7 @@ from server import *
 from updates import update_watch
 from core import _old_logs
 
-MODULE_VERSION = "107"
+MODULE_VERSION = "108"
 
 
 # ============================================================== window ==
@@ -399,12 +399,16 @@ def main():
         for d in segs.iterdir():                                  # готові шматки з минулого запуску вже не знадобляться
             if d.name != keep and d.name not in waiting:
                 shutil.rmtree(d, ignore_errors=True)
-    threading.Thread(target=trash_purge, daemon=True).start()               # кошик: старше 7 днів — геть
-    threading.Thread(target=_old_logs, daemon=True).start()
-    threading.Thread(target=storage_clean, args=(30,), daemon=True).start()   # кеш старший за 30 днів
-    threading.Thread(target=auto_backup, daemon=True).start()               # копія налаштувань раз на тиждень
-    threading.Thread(target=ver_cleanup, daemon=True).start()               # історія версій роликів, яких давно немає
-    threading.Thread(target=cache_limit, daemon=True).start()               # кеш не більший за ліміт
+    def housekeeping():
+        """Прибирання — по черзі й коли вікно вже відкрилось: сім потоків одразу забирали диск саме під час запуску."""
+        time.sleep(15)
+        for f, a in ((trash_purge, ()), (_old_logs, ()), (storage_clean, (30,)), (auto_backup, ()), (ver_cleanup, ()), (cache_limit, ()), (clean_temp, ())):
+            try:
+                f(*a)
+            except Exception as e:
+                log(f"Прибирання {f.__name__}: {e}")
+            time.sleep(0.5)
+    threading.Thread(target=housekeeping, daemon=True).start()
     threading.Thread(target=check_after_update, daemon=True).start()        # після оновлення — самоперевірка
     threading.Thread(target=update_watch, daemon=True).start()              # чи не вийшла нова версія
     server = open_server(port_file)

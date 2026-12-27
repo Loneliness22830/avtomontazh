@@ -7,7 +7,7 @@ from library import _draw_sha
 from production import *
 from core import _save_settings
 
-MODULE_VERSION = "107"
+MODULE_VERSION = "108"
 
 
 # ============================================================ кошик ==
@@ -1383,3 +1383,30 @@ def set_autostart(req):
     set_setting("autostart", on)
     return {"ok": True, "on": on, "supported": True}
 
+
+# ================================================== прибирання тимчасових папок ==
+_TMP_RE = re.compile(r"^avt_(?:(?:lp|th|frame|prev|lv|live|ov|st|sv|exv|exq|cov|upd|year)_[a-z0-9_]{8}|ex_\d+|[a-z0-9_]{8})$")
+
+
+def clean_temp(hours=24):
+    """Робочі папки програми в тимчасовій теці системи, старші за добу. Раніше після кожного кадру-прикладу лишалась
+    копія шрифтів. Чіпаємо лише папки з нашими іменами. Повертає (скільки, байтів)."""
+    n = size = 0
+    try:
+        L = [d for d in os.scandir(tempfile.gettempdir()) if _TMP_RE.match(d.name)]
+    except OSError:
+        return 0, 0
+    old = time.time() - hours * 3600
+    for d in L:
+        try:
+            if not d.is_dir(follow_symlinks=False) or d.stat().st_mtime > old:
+                continue
+            size += sum(f.stat().st_size for f in Path(d.path).rglob("*") if f.is_file())
+            shutil.rmtree(d.path, ignore_errors=True)
+            n += 1
+            time.sleep(0.01)                               # тихенько, щоб не заважати роботі
+        except OSError:
+            pass
+    if n:
+        log(f"Прибрано тимчасових папок: {n}, {size / 1048576:.0f} МБ")
+    return n, size
