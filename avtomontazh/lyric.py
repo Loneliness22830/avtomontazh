@@ -9,7 +9,7 @@
   • маленька глянцева зірка-логотип, що обертається, внизу по центру.
 Усе рендериться одним проходом FFmpeg + libass (без покадрового Python).
 """
-MODULE_VERSION = "84"          # має збігатися з версією app.py
+MODULE_VERSION = "85"          # має збігатися з версією app.py
 import math
 import os
 import random
@@ -53,6 +53,7 @@ THEMES = {
     "typed":      {"name": "Чорне на білому", "dark": "#000000", "light": "#fdfdfd"},
     "rose_dusk":  {"name": "Рожевий захід", "dark": "#2a0000", "light": "#e88278"},
     "wine_cream": {"name": "Бордо і крем", "dark": "#340000", "light": "#fcd9a4"},
+    "soft_mono":  {"name": "М'яке чорно-біле", "dark": "#0b0b0b", "light": "#f0f0f0"},
     "wine_sand":  {"name": "Бордо і пісок", "dark": "#2e0002", "light": "#f7d9a2"},
 }
 
@@ -192,6 +193,19 @@ TEMPLATES = {
                        "logo": False, "switch_bg": True, "max_words": 4, "sticker": False},
               "small": "Avt Round", "big": "Avt Tall", "big_sx": 88, "mix": "mix_phrases", "cycle": ["small", "big"],
               "wonky": 0.55, "pulse": 0.27, "rehit": 0.36, "breathe": True, "small_k": 0.086, "deco": "star", "caption": "none"},
+    "loud": {"name": "Гучно", "desc": "Кожне слово — на весь екран, важкими хвилястими літерами; чорне й біле з глибокою тінню по краях, «…» у паузах",
+             "look": {"theme": "typed", "intro": False, "drops": False, "grunge": False, "flicker": False,
+                      "logo": False, "switch_bg": True, "max_words": 4, "sticker": False},
+             "small": "Avt Round", "big": "Avt Tall", "big_sx": 100, "mix": "mix_phrases", "cycle": ["big"], "big_cap": 0.62, "big_w": 0.92,
+             "wonky": 0.7, "vignette": 0.5, "dots": True, "caption": "deco"},
+    "minimal": {"name": "Мінімал", "desc": "Одне-два дрібні жирні слова по центру з м'яким сяйвом довкола; нічого зайвого",
+                "look": {"theme": "soft_mono", "intro": False, "drops": False, "grunge": False, "flicker": False,
+                         "logo": False, "switch_bg": True, "max_words": 5, "sticker": False},
+                "small": "Avt Geo", "big": "Avt Geo", "mix": "minimal_phrases", "small_k": 0.086, "caption": "deco"},
+    "softlight": {"name": "Розмите світло", "desc": "Фон повільно світлішає від чорного до білого й гасне, слова наводяться на різкість і стоять рівним стовпчиком",
+                  "look": {"theme": "typed", "intro": False, "drops": False, "grunge": False, "flicker": False,
+                           "logo": False, "switch_bg": True, "max_words": 6, "sticker": False},
+                  "small": "Avt Narrow", "big": "Avt Narrow", "mix": "softlight_phrases", "small_k": 0.082, "caption": "deco"},
     "trail": {"name": "Шлейф", "desc": "Слова в'їжджають збоку й лишають за собою прозорий слід; рядок стоїть драбинкою й повільно хилиться",
               "look": {"theme": "typed", "intro": False, "drops": False, "grunge": False, "flicker": False,
                        "logo": False, "switch_bg": True, "max_words": 5, "sticker": False},
@@ -1414,7 +1428,7 @@ TEMPLATE_MOODS = {
     "subs": ["мінімал"], "aqua": ["ніжне", "весело"], "stories": ["весело", "мінімал"], "typewriter": ["ретро", "сумне"], "glitch": ["енергійне", "нічне"], "polaroid": ["ніжне", "ретро"],
     "comic": ["весело", "енергійне"], "space": ["нічне", "сумне", "ніжне"], "swiss": ["мінімал", "енергійне"],
     "redroom": ["нічне", "енергійне"], "tape": ["ретро", "енергійне"], "violet": ["нічне", "ніжне"],
-    "letters": ["мінімал", "сумне"], "wine": ["ретро", "енергійне"], "trail": ["мінімал", "сумне"],
+    "letters": ["мінімал", "сумне"], "wine": ["ретро", "енергійне"], "trail": ["мінімал", "сумне"], "loud": ["енергійне", "мінімал"], "minimal": ["мінімал", "ніжне"], "softlight": ["сумне", "ніжне"],
     "shards": ["енергійне", "мінімал"], "dusk": ["ніжне", "весело"], "ember": ["ретро", "енергійне"],
 }
 
