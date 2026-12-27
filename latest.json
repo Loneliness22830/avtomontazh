@@ -1,8 +1,8 @@
 {
  "app": "avtomontazh",
- "version": "105",
+ "version": "106",
  "date": "2026-12-27",
- "commit": "d14d16c903a026ee8af152dc0495248603a85282",
+ "commit": "4d60ce89fe310285a99772309d690601a487ff23",
  "libs": 1,
  "files": {
   "README.txt": {
@@ -10,31 +10,31 @@
    "size": 2014
   },
   "app.py": {
-   "sha256": "a09e7163991ca03adfa033f93226c56186a5908e0bd54bc5bf1eb985ac20013d",
+   "sha256": "1e1ab5db801b3111b316d661c6b49c0a8683fddbda910ae8791eb9ce13d1a2b7",
    "size": 7636
   },
   "build_app.py": {
-   "sha256": "40c84ab22bee396fd4b8e1d7ebf5fa18479957e3791ea389510e3cb9f36508db",
+   "sha256": "7ee56176ff6175caff554367ea6b1a378059e8b52189121e8e1b972924a18e9d",
    "size": 22999
   },
   "core.py": {
-   "sha256": "87468d0b55fbb3a1e85b7c10f29fe77ff99c56fc4c40be43acf960850123c177",
+   "sha256": "37c369b4b0762e693d9c31d07b87a666e276955e4d2b23f4de66395f6f96722b",
    "size": 28904
   },
   "desktop.py": {
-   "sha256": "bc550f0ebef4f998a6fd1e0da4dfce93b3c692529e4b3e3aae13babcc8094fff",
+   "sha256": "2d4b11a8347a1cb679ff92a7cd47f468e53b39cc664cd89fa9bb576ad946bb78",
    "size": 22886
   },
   "engine.py": {
-   "sha256": "00f6f5e209142c6a0ce82210ff27f62e2cd6518b7215bee94178baeea39e9d5d",
+   "sha256": "8d0776bfc81ffc3f591459639633658a07e06aef33228dcb45242a2f1a0e0fe6",
    "size": 133095
   },
   "extras.py": {
-   "sha256": "a4d7d75ee3e5f5ed88cbe1fda6990b5a936e1badde8b0289d314bdc1f807287a",
+   "sha256": "bd2fc7a5da905138484f97ebcacbbb0912af86c44115c4ed9afe9922487d1505",
    "size": 74612
   },
   "falign.py": {
-   "sha256": "1bb5c29bbf74124dbd80de005b3e4080bd345d30541570767fada8ef8cf50696",
+   "sha256": "26d552db650d76ccc761c57cf8d0e1b441b76df26e53a112f229c27c9026d8d7",
    "size": 4981
   },
   "fonts/AvtAccent-Italic.ttf": {
@@ -122,39 +122,39 @@
    "size": 155033
   },
   "library.py": {
-   "sha256": "23308c8a8ed874bd4a2083a93c9ea23a45ef4aa82bf17ac64d67cd7658a67b79",
+   "sha256": "e007c2dee826ea007ef5744cd626bf0021a621af7452b7b9c68c8a4f093ac8b0",
    "size": 17428
   },
   "lyric.py": {
-   "sha256": "2b12b8365d681a73a1da0e15ec45f74efc9893aea0bcd0674c700335b52b3118",
+   "sha256": "45d9b46179cfbbf0155b852977e52edb11727fb5b838f7dffd0ba341961f70cf",
    "size": 218626
   },
   "production.py": {
-   "sha256": "bb46cb882da7204c83670a6f003847dab839db5eb919340150c65630b258e78b",
+   "sha256": "3a3258860005731d611fa6c9038cc7a077c81fe6dd06642ac4cc5a9ae2980a29",
    "size": 114496
   },
   "qr.py": {
-   "sha256": "079ede04b22f07511f53c60cf781444f86b40cc886fa9e30fca45b867a673d4a",
+   "sha256": "388a981157d6e71a18712c27c6ab9238fda10247a43bc8d4ae84e85a6f19d76d",
    "size": 7996
   },
   "remote.py": {
-   "sha256": "f53d3df5bab037a67d661ba50d66072897252ee847ef8fcfb13b32796e67626a",
+   "sha256": "f4156f77d51d5d6e903353a5d476a4c5a6af6cae43e0c0ac3ef0427d568e47c0",
    "size": 13432
   },
   "rqueue.py": {
-   "sha256": "3b50d1e4c45ba92aa1e4c592126d20c9d60ae1d4a702e98d4ef2e51165b17d89",
+   "sha256": "8a86f3850635126fe76bc9946a60f26eba0fc80101a6792cb50d23366ca80b8f",
    "size": 16657
   },
   "server.py": {
-   "sha256": "c782429dc2ddc880f64bfb8a409e11efcc8000f21ce582b3e3b51be3b9941d92",
+   "sha256": "73ee0afb92f6f4ebe4f032d7f6ffa835bf02f1c9a0ad3e109d30a8a2363a439b",
    "size": 52919
   },
   "setup_tasks.py": {
-   "sha256": "40016be096540909a6455b04ce9d82f93efe9969bbd4e79dc81079afa585da54",
+   "sha256": "45dbeb45a4e6154b42debf15b6bb26d57a86b902bd4e549a3724dc2b22b5fef2",
    "size": 11464
   },
   "styles.py": {
-   "sha256": "4b57f3ab1e3816c034d73383a564a10f6e6c25f6b4c87438c261b40d22337896",
+   "sha256": "d2da4d820816ac71e9926629b7ae1283f0976f81981987650cff8838508b9e14",
    "size": 55701
   },
   "ui/icon.png": {
@@ -162,8 +162,8 @@
    "size": 134084
   },
   "ui/index.html": {
-   "sha256": "8f684ed32df43310b3e54f5d724137466cea29b59884c8278eb912417ae0e216",
-   "size": 1067204
+   "sha256": "33ed897f9bede259e15fe8443bc091e8702d96841f14c01ad82e7d243087da3e",
+   "size": 1068261
   },
   "ui/live/LICENSE.txt": {
    "sha256": "aee17c27c1f3adcd54e9898faa6584bf18205299a89a0cec20d95d7a3c3b68af",
@@ -190,23 +190,37 @@
    "size": 62695
   },
   "updates.py": {
-   "sha256": "a6fd1e4ca438afad89be2764cfda40f5637c0456888c9d227433a56b0e69bacd",
+   "sha256": "8c6bca65499ff3fdcf051cb5c785b79f4ff56b15f3eff89099fe3aae464fb882",
    "size": 19657
   },
   "worker.py": {
-   "sha256": "c89ae9957e24c8365e9ef4e12bf17068756680e312d66a62040c20130d1c447d",
+   "sha256": "704bea82a7b30834e09ac2a96312886eec50e160397ad7046a2868ae135ae10e",
    "size": 23191
   }
  },
  "remove": [],
  "setup": {
-  "commit": "040f453f21f0c53cb6bb2c38a6f19a086c8eb5b6",
+  "commit": "4d60ce89fe310285a99772309d690601a487ff23",
   "path": "installer/AvtomontazhSetup.exe",
-  "sha256": "6945ca34102ada298813f8a32f36b7806f2e09ae242e2c2b14b45d390c77cb60",
-  "size": 14917632,
-  "version": "104"
+  "sha256": "e3cc082d9f9a0c3911d80ef251c47ff0de33ea62c27980a015ac7e1dd1bc3f59",
+  "size": 14918656,
+  "version": "106"
  },
  "history": [
+  {
+   "version": "106",
+   "date": "2026-12-27",
+   "news": [
+    [
+     "Налаштування відкриваються швидше",
+     "Сторінка готується наперед, у вільну мить, і пам'ятає, де ти зупинився."
+    ],
+    [
+     "Легше малювання",
+     "Панелі в налаштуваннях і на вкладці «Вигляд» рівного кольору: відеокарті майже вдвічі менше роботи під час гортання."
+    ]
+   ]
+  },
   {
    "version": "105",
    "date": "2026-12-27",
@@ -722,28 +736,6 @@
     [
      "Вчиться на зсувах рядків",
      "Пересунеш початок рядка — програма запам'ятає, наскільки раніше чи пізніше голосу ти їх ставиш."
-    ]
-   ]
-  },
-  {
-   "version": "76",
-   "date": "2026-12-25",
-   "news": [
-    [
-     "Фон із кількох фото й відео",
-     "«Вигляд» → «Фон»: додай одразу кілька файлів, програма міняє їх рівно на удар пісні. Порядок — перетягуванням, переходи — різко, плавно, зі спалахом, з поштовхом."
-    ],
-    [
-     "Уся пісня одним відео",
-     "Крок «Шматок» → «Уся пісня»: повне ліричне відео 16:9 для YouTube, з назвою на вступі та в кінці."
-    ],
-    [
-     "Черга не губиться",
-     "Закриття програми, оновлення чи збій — черга запам'ятовується і продовжується сама."
-    ],
-    [
-     "Чистіша картинка",
-     "Українські і, ї, є, ґ у шрифті «Зірки» тепер справжні; відео-фон не стрибає назад; фото з телефона не лягають на бік; спалахи точніше в ритм."
     ]
    ]
   }
