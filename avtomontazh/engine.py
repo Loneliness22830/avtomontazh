@@ -3,7 +3,7 @@
 Рушій автомонтажу (без вікна): розпізнавання пісні, фрази, стилі й анімації тексту,
 монтаж кількох відео з переходами, прев'ю-проксі та фінальний експорт через FFmpeg.
 """
-MODULE_VERSION = "98"          # має збігатися з версією app.py
+MODULE_VERSION = "99"          # має збігатися з версією app.py
 import difflib
 import hashlib
 import json
@@ -757,7 +757,11 @@ def line_onsets(words, env, hop=ENV_HOP, lead=0.0):
         if not first and float(w.get("p") or 1) >= 0.5:   # посеред рядка чіпаємо лише невпевнено почуте: «wri…ting» буває з паузою всередині
             continue
         exp = 0.12 + 0.055 * len(norm(w["text"]))        # скільки слово звучить зазвичай
-        if s - float(prev["e"]) > 0.06 or e - s < exp + (0.12 if w.get("line") is not None else 0.35):
+        # ціле перше слово рядка стоїть у тиші, а голос вступає аж під його кінець
+        early = env[max(0, int(s / hop)): max(1, int((e - 0.06) / hop))]
+        soon = env[int(e / hop): int((e + 0.35) / hop)]
+        hush = first and w.get("line") is not None and len(early) >= 8 and soon and max(soon) - max(early) >= 11
+        if not hush and ((s - float(prev["e"]) > 0.06 and not first) or e - s < exp + (0.12 if w.get("line") is not None else 0.35)):
             continue
         a, b = max(0, int(s / hop)), min(n, int((e - 0.05) / hop))
         # буває, що й кінець слова поставлено ще в тишу перед рядком («try … [вдих] … I guess»): тоді голос вступає
@@ -1028,6 +1032,55 @@ def resplit(phrases, max_words, max_chars=26):
     return out
 
 
+def voice_onsets(env, hop=ENV_HOP):
+    """Моменти, коли голос вступає після справжньої тиші (подих, пауза, програш)."""
+    if not env or len(env) < 40:
+        return []
+    loud = sorted(env)[int(len(env) * 0.9)]
+    out, k = [], 6
+    while k < len(env) - 6:
+        if env[k] >= loud - 13 and max(env[k - 6:k]) < env[k] and sum(env[k - 6:k - 2]) / 4 <= loud - 13.5 and min(env[k - 6:k]) <= env[k + 2] - 11 and sum(env[k:k + 6]) / 6 >= loud - 14:
+            out.append(k * hop)
+            k += 15
+        else:
+            k += 1
+    return out
+
+
+def snap_heads(words, env, total):
+    """Початок рядка — рівно на вступ голосу. Якщо рядок стоїть не на вступі, а поруч із його часом у базі (exp) вступ є,
+    переносимо туди. Слова за ним, які опинилися раніше, зсуваються слідом."""
+    ons = voice_onsets(env)
+    for i, w in enumerate(words):
+        t = w.pop("exp", None)
+        if t is None or not ons:
+            continue
+        s0 = float(w["s"])
+        if not w.get("miss") and not w.get("placed") and abs(s0 - t) <= 0.3:
+            continue                                       # почуто чітко, і база не заперечує
+        if any(-0.1 <= o - s0 <= 0.13 for o in ons):
+            continue
+        c = [o for o in ons if abs(o - t) <= 0.6 and abs(o - s0) <= 1.3]
+        if not c:
+            continue
+        o = max(0.0, min(c, key=lambda x: abs(x - t)) + LINE_LEAD)
+        if i and o < words[i - 1]["s"] + 0.12:
+            continue
+        j = i + 1                                          # слова цього рядка, що стоять до вступу, стискаємо одразу за ним
+        while j < len(words) and words[j].get("line") == w.get("line") and words[j]["s"] < o + 0.1 * (j - i):
+            j += 1
+        nx = words[j]["s"] if j < len(words) else float(total)
+        if nx - o < 0.08 * (j - i):
+            continue
+        d = min((nx - o) / (j - i), 0.35)
+        if i and words[i - 1]["e"] > o:
+            words[i - 1]["e"] = round(o, 3)
+        for k in range(i, j):
+            words[k]["s"] = round(o + d * (k - i), 3)
+            words[k]["e"] = round(o + d * (k - i + 1), 3)
+    return words
+
+
 def lrc_repair(words, text, song_start, total, seen=None, log=print):
     """Рядки, які розпізнавання почуло не там (або майже наосліп), ставимо на час із бази текстів. Спершу міряємо
     на добре почутих рядках, наскільки база зсунута відносно голосу; якщо вона з голосом не дружить — не чіпаємо нічого.
@@ -1065,6 +1118,8 @@ def lrc_repair(words, text, song_start, total, seen=None, log=print):
             G[li] = [{**t, "s": r - shift, "e": r - shift + 0.1, "p": 0.3} for t in ts]
             rel[li], st[li] = r, r - shift + 99
             words = list(words) + G[li]
+    for li in rel:
+        G[li][0]["exp"] = rel[li] - shift
     order = sorted(rel, key=lambda li: rel[li])
     bad = [li for li in order if abs(rel[li] - shift - st[li]) > (0.2 if G[li][0].get("miss") else 0.45 if good(G[li]) < 0.4 else max(0.5, min(0.9, 4 * spread)))]
     if not bad or len(bad) > 0.7 * len(order):
@@ -1085,6 +1140,7 @@ def lrc_repair(words, text, song_start, total, seen=None, log=print):
             w["p"] = max(0.3, min(0.49, float(w.get("p", 1.0))))
             t += d
         ws[0]["at"] = round(a, 3)
+        ws[0]["placed"] = True
     out = sorted(words, key=lambda w: (w["line"] if w.get("line") is not None else -1, 0)) if all(w.get("line") is not None for w in words) else words
     for x, y in zip(out, out[1:]):                        # сусідні рядки не налазять один на одного
         if x["e"] > y["s"]:
@@ -1114,6 +1170,10 @@ def words_to_phrases(words, total, max_words=3, max_chars=24, lyrics="", env=Non
             w["e"] = round(max(w["s"] + 0.08, min(w["e"], nx)), 3)
             if i and words[i - 1]["e"] > w["s"]:
                 words[i - 1]["e"] = round(max(words[i - 1]["s"] + 0.05, w["s"]), 3)
+    words = snap_heads(words, env or [], total) if refine else words
+    for w in words:
+        w.pop("placed", None)
+        w.pop("exp", None)
     chunks = build_chunks(words, max_words, max_chars)
     phrases = []
     for ci, ch in enumerate(chunks):
