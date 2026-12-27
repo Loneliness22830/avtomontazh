@@ -4,7 +4,7 @@ from core import *
 from library import *
 from production import *
 
-MODULE_VERSION = "94"
+MODULE_VERSION = "95"
 
 
 # ============================================================ черга роликів ==
@@ -155,8 +155,7 @@ def queue_add_all(req):
         if not rng:
             try:
                 dur = s.get("duration") or E.media_duration(s["path"])
-                a = E.best_segment(s["path"], min(length, dur), lead=float(load_settings().get("lead_in", 1.0)))
-                rng = [a, min(dur, a + length)]
+                rng = E.best_range(s["path"], min(length, dur), lyr, dur, lead=float(load_settings().get("lead_in", 1.0)))
             except Exception:
                 skipped += 1
                 continue
@@ -193,8 +192,7 @@ def queue_week(req):
         rng = d.get("range")
         if not rng:
             dur = s.get("duration") or E.media_duration(s["path"])
-            a = E.best_segment(s["path"], min(length, dur), lead=float(load_settings().get("lead_in", 1.0)))
-            rng = [a, min(dur, a + length)]
+            rng = E.best_range(s["path"], min(length, dur), lyr, dur, lead=float(load_settings().get("lead_in", 1.0)))
         if order:                                       # кожен день — наступний збережений набір оформлення
             look = pres[order[i % len(order)]]
             base = {**base, "lyric": {**(base.get("lyric") or {}), **look}, "format": look.get("format") or base.get("format")}

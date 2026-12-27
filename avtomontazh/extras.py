@@ -7,7 +7,7 @@ from library import _draw_sha
 from production import *
 from core import _save_settings
 
-MODULE_VERSION = "94"
+MODULE_VERSION = "95"
 
 
 # ============================================================ кошик ==
@@ -916,6 +916,9 @@ def selftest():
         assert E.compare_timings([("a", 1.0)], [("a", 1.1)])["mean"] == 100, "порівняння часу"               # engine
         ph = [{"start": 0.2, "end": 1.0, "words": [{"text": "а", "s": 0.2, "e": 0.6, "line": 0}]}]
         assert E.apply_lrc(ph, "[00:03.00] а", 0, 8) == 1 and abs(ph[0]["start"] - 3.0) < 0.01, "LRC-час не застосовується"
+        full = "\n".join(f"[00:{i * 3:02d}.00] {t}" for i, t in enumerate(("раз два три чотири", "ми ідемо додому разом", "небо синє наче море", "ми ідемо додому разом", "кінець нашої довгої пісні")))
+        part = E.crop_lyrics(full, [{"text": w} for w in "ми ідемо додому разом кінець нашої довгої пісні".split()], 9, 6)
+        assert [bool(x) for x in part.splitlines()] == [False, False, False, True, True], "з тексту пісні береться не та частина"
         done.append("engine")
         return "усе гаразд: " + ", ".join(done)
 

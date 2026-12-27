@@ -8,7 +8,7 @@ from extras import *
 from rqueue import *
 from updates import updates_state, updates_action, work_left
 
-MODULE_VERSION = "94"
+MODULE_VERSION = "95"
 
 
 def _desk():
@@ -172,7 +172,14 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/best_start":
                 req = self.read_json()
                 s = FILES[req["song"]]
-                return self.send_json({"start": E.best_segment(s["path"], float(req["length"]), lead=float(load_settings().get("lead_in", 1.0)))})
+                r = E.best_range(s["path"], float(req["length"]), req.get("lyrics") or song_data(req["song"]).get("lyrics") or "", s.get("duration") or 0,
+                                 lead=float(load_settings().get("lead_in", 1.0)))
+                return self.send_json({"start": r[0], "end": r[1]})
+            if u.path == "/api/line_range":                # край шматка — на межу рядка, якщо в тексті є час
+                req = self.read_json()
+                s = FILES[req["song"]]
+                r = E.line_range(req.get("lyrics") or "", req["range"][0], req["range"][1], s.get("duration") or 0, chorus=bool(req.get("chorus")))
+                return self.send_json({"range": r})
             if u.path == "/api/reference":
                 r = self.read_json()
                 if r.get("pid"):
@@ -265,7 +272,14 @@ class Handler(BaseHTTPRequestHandler):
                 req = self.read_json()
                 s = FILES[req["song"]]
                 ln = float(req["length"])
-                return self.send_json({"starts": E.best_segments(s["path"], ln, int(req.get("count", 3)))})
+                st = E.best_segments(s["path"], ln, int(req.get("count", 3)))
+                txt, D = req.get("lyrics") or song_data(req["song"]).get("lyrics") or "", s.get("duration") or 0
+                rs = []
+                for x in st:
+                    r = E.line_range(txt, x, x + ln, D) or [x, min(D or x + ln, x + ln)]
+                    if all(abs(r[0] - o[0]) > 2 for o in rs):
+                        rs.append(r)
+                return self.send_json({"starts": st, "ranges": rs})
             if u.path == "/api/recheck":                   # «Друга думка» для сумнівних слів
                 req = self.read_json()
                 if req.get("pid") not in PROJECTS:

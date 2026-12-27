@@ -3,7 +3,7 @@
 Окремий процес розпізнавання. Тримає моделі в пам'яті між роликами,
 отримує команди (JSON-рядки) через stdin і повідомляє прогрес через stdout.
 """
-MODULE_VERSION = "94"          # має збігатися з версією app.py
+MODULE_VERSION = "95"          # має збігатися з версією app.py
 import json
 import os
 import sys
@@ -219,7 +219,7 @@ def maybe_align(cid, a, words, vocals, start, duration):
         return words, ""
     if duration > FA.MAX_SECONDS:
         return words, f"шматок довший за {FA.MAX_SECONDS} с — точне вирівнювання пропущено"
-    toks = E.parse_lyrics(lyrics)
+    toks = E.parse_lyrics(E.crop_lyrics(lyrics, words, start, duration))
     sm = difflib.SequenceMatcher(None, [E.norm(w["text"]) for w in words], [E.norm(t["text"]) for t in toks], autojunk=False)
     ratio = sum(b.size for b in sm.get_matching_blocks()) / max(1, len(toks))
     if ratio < FA.MIN_MATCH:
@@ -303,7 +303,7 @@ def cmd_recognize(cid, a):
                "-vn", "-af", VOICE_FILTER, "-ac", "1", "-ar", "16000", str(audio)])
         env = []
     emit(id=cid, type="stage", stage="recognize", message="Розпізнаю слова…")
-    lyrics = " ".join(a.get("lyrics", "").split())
+    lyrics = " ".join(E.lyrics_near(a.get("lyrics", ""), start, duration, float(a.get("total") or 0)).split())
     kw = dict(language=a.get("language") or None, word_timestamps=True,
               beam_size=prof["beam"], best_of=1, temperature=[0.0, 0.2, 0.4],
               condition_on_previous_text=False, initial_prompt=lyrics[:350] or None,

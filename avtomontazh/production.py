@@ -4,7 +4,7 @@ from core import *
 from core import _save_settings
 from library import *
 
-MODULE_VERSION = "94"
+MODULE_VERSION = "95"
 
 
 def run_lyric(req):
@@ -839,11 +839,13 @@ def recognize_into(p, visible=lambda: True):
         log("Точне вирівнювання: " + p["align_note"])
     p["words"] = res["words"]
     p["env"] = res.get("env") or []
+    # вставлено текст цілої пісні, а ролик — зі шматка: беремо лише ту частину, яку там співають
+    part = E.crop_lyrics(p["lyrics"], p["words"], float(p.get("song_start") or 0), float(p["song_duration"]))
     p["_recog_s"] = round(time.time() - p.pop("_t_recog0", time.time()), 1)
     if p.get("kind") == "lyric":                   # ліричне відео: фрази по рядках пісні, до N слів
         mw = int((p.get("lyric") or {}).get("max_words", LY.LYRIC_DEFAULTS["max_words"]))
-        p["phrases"] = E.words_to_phrases(p["words"], p["song_duration"], mw, 26, p["lyrics"], env=p["env"], refine=not aligned, lead=learn_state()["lead"])
-        n = E.apply_lrc(p["phrases"], p["lyrics"], float(p.get("song_start") or 0), float(p["song_duration"]))
+        p["phrases"] = E.words_to_phrases(p["words"], p["song_duration"], mw, 26, part, env=p["env"], refine=not aligned, lead=learn_state()["lead"])
+        n = E.apply_lrc(p["phrases"], part, float(p.get("song_start") or 0), float(p["song_duration"]))
         if n:
             log(f"За часом рядків з LRC виправлено фраз: {n}.")
         apply_learn(p)
@@ -851,7 +853,7 @@ def recognize_into(p, visible=lambda: True):
     W, H = E.frame_size(p)
     st = E.phrase_style(p["style"], {})
     p["phrases"] = E.words_to_phrases(p["words"], p["song_duration"], int(st["max_words"]),
-                                      int(E.max_line_chars(st, W, H) * 1.5), p["lyrics"], env=p["env"])
+                                      int(E.max_line_chars(st, W, H) * 1.5), part, env=p["env"])
 
 
 def copy_to_upload(p):

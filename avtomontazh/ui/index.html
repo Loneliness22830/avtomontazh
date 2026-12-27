@@ -2291,7 +2291,7 @@ html.asleep *,html.asleep *::before,html.asleep *::after{animation:none!importan
 #secHelp .hcols{display:block!important;columns:3 330px;column-gap:14px}#secHelp .htopic{break-inside:avoid;margin:0 0 14px}
 .htopic h2{display:flex;align-items:center;gap:8px}.htopic dl{margin:0}.hq{padding:8px 0;border-top:1px solid var(--ln)}.hq:first-child{border-top:0;padding-top:0}.hq dt{font-weight:600;color:var(--tx)}.hq dd{margin:2px 0 0;color:var(--tx2);line-height:1.45}
 #helpFind{width:240px}
-.makebar .mbinfo{white-space:normal;line-height:1.35}
+.makebar .mbinfo{white-space:normal;line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 
 
 /* ================================================================ v80 СТИЛЬ «СЮРРЕАЛІЗМ»
@@ -4159,7 +4159,7 @@ async function openSong(id, quiet) {
   if (!s.duration && SG.d.duration) { s.duration = SG.d.duration; renderSongs(); }
   SG.range = SG.d.range || null; SG.lyrSaved = SG.d.lyrics || '';
   if (!SG.range) { try { const L = Math.min(20, s.duration); const r = await api('/api/best_start', {song: id, length: L});
-    SG.range = [r.start, Math.min(s.duration, r.start + L)]; } catch (e) { SG.range = [0, Math.min(20, s.duration)]; } }
+    SG.range = [r.start, Math.min(s.duration, r.end || r.start + L)]; } catch (e) { SG.range = [0, Math.min(20, s.duration)]; } }
   $('#dLyrics').value = SG.lyrSaved; lyrUi(); drawSongWave(); rangeUi(); songBadge(); renderSongVideos(); schedPreview();
   $('#sgMake').disabled = false; $('#sgD').classList.remove('sgload');
 }
@@ -4184,7 +4184,7 @@ $$('[data-preset]').forEach(b => b.onclick = async () => {
   const D = SG.d.duration, p = b.dataset.preset;
   if (p === 'all') return setRange(0, D);
   const L = Math.min(+p, D);
-  try { const r = await api('/api/best_start', {song: SG.sel, length: L}); setRange(r.start, Math.min(D, r.start + L)); } catch (e) { toast(e.message, 6000, true); }
+  try { const r = await api('/api/best_start', {song: SG.sel, length: L, lyrics: $('#dLyrics').value}); setRange(r.start, Math.min(D, r.end || r.start + L)); } catch (e) { toast(e.message, 6000, true); }
 });
 // --- плеєр: слухати шматок, пауза, перемотка повзунком або лінією на хвилі
 SG.pos = null;                                     // куди перемотано, поки пауза
@@ -5004,10 +5004,10 @@ const LS = {get: (k, d) => { try { const v = localStorage.getItem(k); return v =
     if (!$('#dLyrics').value.trim()) { toast('Спершу встав текст пісні'); return; }
     if (lyrDirty()) await saveLyrics(true);
     const L = Math.max(5, SG.range[1] - SG.range[0]);
-    try { const r = await api('/api/best_starts', {song: SG.sel, length: L, count: 3});
+    try { const r = await api('/api/best_starts', {song: SG.sel, length: L, count: 3, lyrics: $('#dLyrics').value});
       const body = lyricBody(); let n = 0;
-      for (const a of r.starts) { await api('/api/queue/add', {req: {...body, range: [a, Math.min(SG.d.duration, a + L)]}}); n++; }
-      toast(`У черзі +${n}: ${r.starts.map(fmt0).join(', ')}`); loadQueue(); }
+      const rs = r.ranges || r.starts.map(a => [a, Math.min(SG.d.duration, a + L)]); for (const x of rs) { await api('/api/queue/add', {req: {...body, range: x}}); n++; }
+      toast(`У черзі +${n}: ${rs.map(x => fmt0(x[0])).join(', ')}`); loadQueue(); }
     catch (e) { toast(e.message, 6000, true); }
   };
 })();
@@ -5304,6 +5304,11 @@ async function recognizeLine(i, btn) {
   on($('#dLyrics'));
   new MutationObserver(() => $$('.wtext, #phList input[type=text]').forEach(on)).observe(document.body, {childList: true, subtree: true});
 })();
+// --- шматок — рівно по рядках пісні (коли відомий їхній час): ролик не починається й не закінчується посеред фрази
+async function snapLines(chorus) {
+  const t = $('#dLyrics').value; if (!SG.sel || !SG.range || !/\[\d+:\d+/.test(t)) return false;
+  try { const r = await api('/api/line_range', {song: SG.sel, range: SG.range, lyrics: t, chorus: !!chorus}); if (!r.range) return false; setRange(...r.range); return true; } catch (e) { return false; }
+}
 // --- текст пісні з інтернету
 (function () {
   $('#dFromFile').insertAdjacentHTML('afterend', '<button class="b2 ghost small" id="dWeb" title="Знайти текст цієї пісні в інтернеті (база lrclib.net) — перевір і встав">🔎 Знайти текст</button>');
@@ -5321,7 +5326,8 @@ async function recognizeLine(i, btn) {
     r.items.forEach((it, k) => { const x = document.createElement('div'); x.innerHTML = `<b>${esc(it.title)}</b><span>${esc(it.artist)}${it.duration ? ' · ' + fmt0(it.duration) : ''}${it.synced ? ' · є час рядків' : ''}</span>${it.note ? `<span>${esc(it.note)}</span>` : ''}`; x.onclick = () => pick(k); list.appendChild(x); });
     pick(0);
     const [no, yes] = d.querySelectorAll('.rowf button'); no.onclick = () => d.remove(); d.onclick = e => { if (e.target === d) d.remove(); };
-    yes.onclick = () => { $('#dLyrics').value = r.items[cur].synced || r.items[cur].lyrics; $('#dLyrics').dispatchEvent(new Event('input')); d.remove(); toast('Текст вставлено — перевір і натисни «Зберегти»'); };
+    yes.onclick = async () => { $('#dLyrics').value = r.items[cur].synced || r.items[cur].lyrics; $('#dLyrics').dispatchEvent(new Event('input')); d.remove();
+      if (await snapLines(true)) toast('Текст вставлено. Шматок вирівняно по рядках: ' + fmt0(SG.range[0]) + '–' + fmt0(SG.range[1]), 6000); else toast('Текст вставлено — перевір і натисни «Зберегти»'); };
     document.body.appendChild(d);
   };
 })();
@@ -7714,8 +7720,10 @@ function focusMode(on) {
 // --- Д74: «Що нового» після оновлення
 (function () {
   const NEWS = [
-    ['Пошук тексту знаходить більше', 'Працює і тоді, коли файл названо «пісня - виконавець», і коли в назві є «Sped Up».'],
-    ['Час рядків під твою версію', 'Для пришвидшених і сповільнених пісень час рядків перераховується. Час від іншої версії більше не збиває слова.'],
+    ['Текст цілої пісні працює для шматка', 'Встав увесь текст — програма сама візьме рядки, які співають у вибраному шматку.'],
+    ['Шматок рівно по рядках', 'Якщо відомий час рядків, приспів береться цілим, а ролик не починається посеред фрази.'],
+    ['Приклади шаблонів видно відразу', 'Картки більше не порожні після оновлення.'],
+    ['Чесний кадр-приклад', 'Він має ту саму форму, що й майбутній ролик: 9:16, 4:3 чи інша.'],
   ];
   api('/api/lyric_config').then(c => {
     const v = String(c.version || ''), seen = LS.get('avt_seen_ver');
@@ -7769,7 +7777,7 @@ function focusMode(on) {
     setText(box.querySelector('span'), (n >= 0 ? `Рядок ${n + 1}: ` : '') + l.text);
   }, 250);
   const LIM = 38;
-  const warn = () => { const rows = ta.value.split('\n'), bad = rows.map((r, i) => [i + 1, r.replace(/\s*\/\/.*$/, '').trim()]).filter(([, r]) => r.length > LIM);
+  const warn = () => { const rows = ta.value.split('\n'), bad = rows.map((r, i) => [i + 1, r.replace(/\[[^\]]*\]/g, '').replace(/\s*\/\/.*$/, '').trim()]).filter(([, r]) => r.length > LIM);
     const el = $('#dLong'); el.classList.toggle('hidden', !bad.length);
     setHTML(el, bad.slice(0, 3).map(([n, r]) => `<div>Рядок ${n} задовгий (${r.length} симв.) — у ролику може розбитися на два. Можна поділити Enter-ом.</div>`).join('') + (bad.length > 3 ? `<div>…і ще ${bad.length - 3}</div>` : '')); };
   ta.addEventListener('input', warn); setInterval(() => { if (!$('#sgD').classList.contains('hidden')) warn(); }, 1500);
@@ -10221,8 +10229,11 @@ tlTimeAt = function (clientX) {
   const io = new IntersectionObserver(es => es.forEach(e => { const c = e.target; clearTimeout(c._t); c._on = e.isIntersecting; if (e.isIntersecting) put(c); else c._t = setTimeout(() => off(c), 5000); }), {rootMargin: '300px 0px'});
   setTplVideo = k => { const c = $(`#lkTpl .tpl[data-k="${k}"]`); if (c && c._on) put(c); };
   const _rt = renderTemplates; renderTemplates = function (...a) { const r = _rt(...a); if (grid) grid.querySelectorAll('.tpl').forEach(c => { if (!c._io) { c._io = true; io.observe(c); } }); return r; };
+  // --- картинка шаблону є відразу (вона йде разом із програмою), відео-приклад підвантажиться потім
+  let still = null; const stills = () => { if (still && grid) grid.querySelectorAll('.tpl').forEach(c => { const u = still[c.dataset.k], v = c.querySelector('video'); if (u && v && !v.poster) { v.poster = u; c.querySelector('.spin')?.remove(); } }); };
+  const _rt2 = renderTemplates; renderTemplates = function (...a) { const r = _rt2(...a); stills(); return r; };
   const _lp = loadTplPreviews; loadTplPreviews = function () { if (near) return _lp(); };
-  if (grid) new IntersectionObserver(es => { const v = es.some(e => e.isIntersecting); if (v && !near) { near = true; loadTplPreviews(); } else if (!v) near = false; }, {rootMargin: '400px 0px'}).observe(grid);
+  if (grid) new IntersectionObserver(es => { const v = es.some(e => e.isIntersecting); if (v && !near) { near = true; if (!still) fetch('/ui/live/thumbs.json').then(r => r.json()).then(j => { still = j; stills(); }).catch(() => {}); loadTplPreviews(); } else if (!v) near = false; }, {rootMargin: '400px 0px'}).observe(grid);
   // --- вікно згорнуте: віддаємо все, що можна зробити знову за мить
   let zz = false, t = null, vid = null;
   const hidden = () => document.hidden || innerWidth < 90 || innerHeight < 60;
@@ -10299,6 +10310,12 @@ tlTimeAt = function (clientX) {
       c.querySelectorAll('.hq,tr').forEach(x => { const ok = all || norm(x.textContent).includes(q); x.classList.toggle('hidden', !ok); n += ok; });
       c.classList.toggle('hidden', !n); any = any || !!n; });
     $('#helpNone').classList.toggle('hidden', any); };
+})();
+
+// ---------------------------------------------------------------- кадр-приклад має форму ролика (4:3 у вертикальній чорній рамці здавався вертикальним відео)
+(function () {
+  const i = $('#lkImg'), box = i && i.closest('.lkprev'); if (!box) return;
+  i.addEventListener('load', () => { if (i.naturalWidth && i.naturalHeight) box.style.aspectRatio = `${i.naturalWidth}/${i.naturalHeight}`; });
 })();
 
 // ================================================================ старт

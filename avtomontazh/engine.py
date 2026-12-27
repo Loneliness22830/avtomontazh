@@ -3,7 +3,7 @@
 Рушій автомонтажу (без вікна): розпізнавання пісні, фрази, стилі й анімації тексту,
 монтаж кількох відео з переходами, прев'ю-проксі та фінальний експорт через FFmpeg.
 """
-MODULE_VERSION = "94"          # має збігатися з версією app.py
+MODULE_VERSION = "95"          # має збігатися з версією app.py
 import difflib
 import hashlib
 import json
@@ -319,6 +319,113 @@ ICONS = {"❤": "heart", "♥": "heart", "💖": "heart", "💗": "heart", "💕
          "⭐": "star", "🌟": "star", "★": "star", "✨": "sparkle", "🔥": "flame"}
 
 
+def _alike(a, b, _c={}):
+    """Чи це те саме слово з поправкою на помилку розпізнавання: 1 — однакові, 0.6 — схожі, 0 — різні."""
+    if a == b:
+        return 1.0
+    if not a or not b or len(a) < 4 or len(b) < 4 or abs(len(a) - len(b)) > 3:
+        return 0.0
+    k = (a, b)
+    if k not in _c:
+        if len(_c) > 200000:
+            _c.clear()
+        _c[k] = 0.6 if difflib.SequenceMatcher(None, a, b, autojunk=False).ratio() >= 0.7 else 0.0
+    return _c[k]
+
+
+def crop_lyrics(text, recognized, song_start=0.0, duration=0.0):
+    """Залишає з тексту цілої пісні лише те, що співають у вибраному шматку. Кількість рядків не змінюється
+    (решта стає порожньою), тому номери рядків, час LRC і переклад лишаються на місці.
+    Шукає найкращий збіг підряд; якщо є час рядків, дивиться лише поруч із шматком — приспів береться саме той."""
+    toks = parse_lyrics(text or "")
+    rec = [norm(w["text"]) for w in recognized or []]
+    rec = [x for x in rec if x]
+    if len(toks) < 8 or not rec:
+        return text
+    times = lrc_times(text)
+    lines = (text or "").splitlines()
+    ok = [True] * len(toks)
+    if len(times) >= 3 and duration:
+        near = {li for li, t in times.items() if song_start - 14 <= t <= song_start + duration + 6}
+        if near:
+            lo, hi = min(near), max(near)
+            ok = [lo <= t["line"] <= hi for t in toks]
+    elif len(toks) <= len(rec) * 1.3 + 4:                # вставлено текст лише цього шматка
+        return text
+    b = [norm(t["text"]) for t in toks]
+    n, m = len(rec), len(b)
+    prev, best = [(0.0, 0, 0)] * (m + 1), (0.0, 0, 0, 0, 0)   # (бали, звідки в тексті, звідки у співі)
+    for i in range(1, n + 1):
+        cur = [(0.0, 0, i)] * (m + 1)
+        for j in range(1, m + 1):
+            if not ok[j - 1]:
+                continue
+            sim = _alike(rec[i - 1], b[j - 1])
+            d = prev[j - 1]
+            ds = d[0] + (2.0 * sim if sim else -0.7)
+            c = (ds, d[1], d[2]) if d[0] > 0 else (ds, j - 1, i - 1)
+            if prev[j][0] - 0.5 > c[0]:
+                c = (prev[j][0] - 0.5, prev[j][1], prev[j][2])
+            if cur[j - 1][0] - 0.5 > c[0]:
+                c = (cur[j - 1][0] - 0.5, cur[j - 1][1], cur[j - 1][2])
+            cur[j] = c if c[0] > 0 else (0.0, j, i)
+            if cur[j][0] > best[0]:
+                best = (cur[j][0], cur[j][1], j, cur[j][2], i)
+        prev = cur
+    score, j0, j1, i0, i1 = best
+    if score < max(4.0, 0.3 * n):                         # справді інша пісня — хай вирішує align_lyrics
+        return text
+    # слова, почуті на краях, але не впізнані: добираємо стільки ж слів тексту
+    back, fwd = i0, n - i1
+    while back > 0 and j0 > 0 and ok[j0 - 1]:
+        j0 -= 1
+        back -= 1
+    while fwd > 0 and j1 < m and ok[j1]:
+        j1 += 1
+        fwd -= 1
+    keep = {}
+    for t in toks[j0:j1]:
+        keep[t["line"]] = keep.get(t["line"], 0) + 1
+    full = {}
+    for t in toks:
+        full[t["line"]] = full.get(t["line"], 0) + 1
+    out = []
+    first, last = toks[j0]["line"], toks[j1 - 1]["line"]
+    for li, ln in enumerate(lines):
+        if li not in keep:
+            out.append("")
+        elif keep[li] == full[li]:
+            out.append(ln)
+        else:                                             # рядок потрапив у шматок не весь
+            head = re.match(r"^\s*(\[[^\]]*\]\s*)*", ln).group(0) if li != first else ""     # початок відрізано — час рядка вже не підходить
+            body, _, tr = re.sub(r"\[.*?\]", " ", ln).partition("//")
+            ws = [w for w in body.split() if norm(w)]
+            if li == first and li == last:
+                k = next(i for i, t in enumerate(toks) if t["line"] == li)
+                ws = ws[j0 - k:j1 - k]
+            elif li == first:
+                ws = ws[-keep[li]:]
+            else:
+                ws = ws[:keep[li]]
+            out.append(head + " ".join(ws) + (" //" + tr if tr else ""))
+    return "\n".join(out)
+
+
+def lyrics_near(text, start, duration, total=0.0):
+    """Рядки тексту приблизно з того місця пісні, де шматок, — підказка для розпізнавання (без часу LRC)."""
+    times, lines = lrc_times(text), [ln for ln in (text or "").splitlines()]
+    if len(times) >= 3:
+        near = [li for li, t in times.items() if start - 4 <= t <= start + duration]
+        if near:
+            return clean_lyrics_text("\n".join(lines[min(near):max(near) + 1]))
+    clean = clean_lyrics_text(text)
+    if total and start > 20 and len(clean) > 700:
+        ls = clean.splitlines()
+        k = int(len(ls) * max(0.0, start - 10) / total)
+        return "\n".join(ls[max(0, k - 2):])
+    return clean
+
+
 def align_lyrics(recognized, lyrics, log=print):
     a = [norm(w["text"]) for w in recognized]
     b = [norm(w["text"]) for w in lyrics]
@@ -335,7 +442,17 @@ def align_lyrics(recognized, lyrics, log=print):
                 miss[j1 + k] = False
             matched += i2 - i1
         elif op == "replace":
+            if i2 - i1 == j2 - j1 and all(_alike(a[i1 + k], b[j1 + k]) for k in range(i2 - i1)):
+                for k in range(i2 - i1):                  # ті самі слова, почуті з помилкою в літерах: час справжній
+                    times[j1 + k] = (recognized[i1 + k]["s"], recognized[i1 + k]["e"])
+                    conf[j1 + k] = min(0.6, recognized[i1 + k].get("p", 1.0))
+                    miss[j1 + k] = False
+                matched += i2 - i1
+                continue
             s, e = recognized[i1]["s"], recognized[i2 - 1]["e"]
+            if difflib.SequenceMatcher(None, "".join(a[i1:i2]), "".join(b[j1:j2]), autojunk=False).ratio() >= 0.75:
+                miss[j1] = False                          # «хворіли» замість «хворі ми»: принаймні початок почуто там
+                conf[j1] = 0.55
             weights = [max(len(x), 1) for x in b[j1:j2]]
             total, t = sum(weights), s
             for k, wgt in enumerate(weights):
@@ -863,12 +980,18 @@ def apply_lrc(phrases, text, song_start, total):
             groups[-1][1].append(i)
         else:
             groups.append([li, [i]])
+    # час у базі буває зсунутий увесь однаково (інший реліз): міряємо цей зсув і виправляємо лише те, що випадає з нього
+    ds = sorted(times[li] - song_start - float(phrases[idx[0]]["words"][0]["s"]) for li, idx in groups if li in times)
+    ds = [d for d in ds if abs(d) < 3.0]
+    shift = ds[len(ds) // 2] if len(ds) >= 3 else 0.0
     fixed = 0
     for gi, (li, idx) in enumerate(groups):
         if li not in times:
             continue
         first = phrases[idx[0]]
-        t = times[li] - song_start
+        if not (first["words"][0].get("miss") or float(first["words"][0].get("p", 1.0)) < 0.5) and len(ds) >= 3:
+            continue                                     # початок рядка почуто чітко — голосу віримо більше, ніж базі
+        t = times[li] - song_start - shift
         if not (0 <= t < total):
             continue
         d = t - float(first["words"][0]["s"])
@@ -1227,6 +1350,60 @@ def best_segment(song, length, lead=0.0):
     j = max(0, i - 4)                                     # трохи раніше, якщо перед цим тихіше — з початку фрази
     i = j + int(np.argmin(rms[j:i + 1])) if i > j else i
     return round(max(0.0, i * 0.5 - float(lead or 0)), 1)       # «з запасом»: вступ перед приспівом
+
+
+def line_range(text, a, b, total, chorus=False):
+    """Шматок пісні по межах рядків (коли в тексті є час LRC): не починається й не закінчується посеред фрази.
+    chorus — спершу шукаємо в тексті блок рядків, що повторюється (приспів), найближчий до знайденого за гучністю."""
+    times = lrc_times(text)
+    a, b, total = float(a), float(b), float(total or 0) or float(b)
+    if len(times) < 4:
+        return None
+    raw = (text or "").splitlines()
+    L = sorted((t, " ".join(norm(w) for w in clean_lyrics_text(raw[li]).split()), len(clean_lyrics_text(raw[li]).split())) for li, t in times.items())
+    L = [x for x in L if x[1]]
+    n, want = len(L), max(3.0, b - a)
+    if n < 4 or L[-1][0] > total + 3:                     # час від іншої пісні
+        return None
+    # кінець рядка: початок наступного, але не далі, ніж його можна доспівати (потім програш)
+    pace = sorted((L[i + 1][0] - L[i][0]) / L[i][2] for i in range(n - 1))      # с на слово саме в цій пісні
+    pace = max(0.2, min(1.5, pace[len(pace) // 2]))
+    end = [min(L[i + 1][0] if i + 1 < n else total, L[i][0] + max(1.8, 0.8 + 1.25 * pace * L[i][2])) for i in range(n)]
+    i0, stop = min(range(n), key=lambda i: abs(L[i][0] - a)), None
+    if chorus:
+        best = None
+        for i in range(n):
+            for j in range(i + 1, n):
+                k = 0
+                while j + k < n and i + k < j and L[i + k][1] == L[j + k][1] and k < 8:
+                    k += 1
+                if k >= 2 and not (i and j and L[i - 1][1] == L[j - 1][1] and i - 1 >= 0):
+                    for s0 in (i, j):
+                        key = (min(k, 4), -abs(L[s0][0] - a))
+                        if best is None or key > best[0]:
+                            best = (key, s0, s0 + k - 1)
+        if best:
+            i0, stop = best[1:]
+    i1 = i0
+    while stop is not None and i1 < stop and end[i1 + 1] - L[i0][0] <= want * 1.35:      # приспів — цілий, якщо влазить
+        i1 += 1
+    gap = lambda i: L[i + 1][0] - end[i] > 5              # далі довгий програш: у короткому ролику це порожній екран
+    while i1 + 1 < n and not gap(i1) and end[i1] - L[i0][0] < want * 0.8 and end[i1 + 1] - L[i0][0] <= want * 1.3:
+        i1 += 1
+    if i1 + 1 < n and not gap(i1) and i1 != stop and abs(end[i1 + 1] - L[i0][0] - want) < abs(end[i1] - L[i0][0] - want) and end[i1 + 1] - L[i0][0] <= want * 1.3:
+        i1 += 1
+    lead = 0.6                                            # запас: база часу буває неточна, а перше слово втрачати не можна
+    if i0 and L[i0][0] - end[i0 - 1] < 0.3:
+        lead = 0.35
+    s, e = max(0.0, L[i0][0] - lead), min(total, end[i1] - (0.12 if i1 + 1 < n and end[i1] >= L[i1 + 1][0] - 0.01 else -0.4))
+    return [round(s, 2), round(e, 2)] if e - s >= 3 else None
+
+
+def best_range(song, length, text="", total=0.0, lead=0.0):
+    """Найкращий шматок потрібної довжини: за звуком, а якщо відомий час рядків — рівно по них."""
+    a = best_segment(song, length, lead)
+    b = min(float(total or a + length), a + float(length))
+    return line_range(text, a, b, total, chorus=True) or [a, b]
 
 
 def best_segments(song, length, count):
