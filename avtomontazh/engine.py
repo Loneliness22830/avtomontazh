@@ -3,7 +3,7 @@
 Рушій автомонтажу (без вікна): розпізнавання пісні, фрази, стилі й анімації тексту,
 монтаж кількох відео з переходами, прев'ю-проксі та фінальний експорт через FFmpeg.
 """
-MODULE_VERSION = "100"          # має збігатися з версією app.py
+MODULE_VERSION = "101"          # має збігатися з версією app.py
 import difflib
 import hashlib
 import json
@@ -521,7 +521,10 @@ def align_lyrics(recognized, lyrics, log=print, rel=None, total=None):
                 if not ni or not nj or nj > 2.5 * ni + 1:
                     continue
                 s, e = recognized[i1 + ia + 1]["s"], recognized[i1 + ib - 1]["e"]
-                if difflib.SequenceMatcher(None, "".join(a[i1 + ia + 1:i1 + ib]), "".join(b[j1 + ja + 1:j1 + jb]), autojunk=False).ratio() >= 0.75:
+                like = difflib.SequenceMatcher(None, "".join(a[i1 + ia + 1:i1 + ib]), "".join(b[j1 + ja + 1:j1 + jb]), autojunk=False).ratio()
+                if rel and like < 0.4 and nj >= 4:         # почуто зовсім інше: час рядків із бази надійніший за такі здогадки
+                    continue
+                if like >= 0.75:
                     miss[j1 + ja + 1] = False              # «хворіли» замість «хворі ми»: принаймні початок почуто там
                     conf[j1 + ja + 1] = 0.55
                 weights = [max(len(x), 1) for x in b[j1 + ja + 1:j1 + jb]]
@@ -1134,7 +1137,7 @@ def lrc_repair(words, text, song_start, total, seen=None, log=print):
             words = list(words) + G[li]
     for li in rel:
         G[li][0]["exp"] = rel[li] - shift
-        G[li][0]["expw"] = max(0.3, min(0.6, 0.25 + 2.5 * spread))      # чим точніша база в цій пісні, тим вужче шукаємо вступ
+        G[li][0]["expw"] = max(0.25, min(0.6, 0.12 + 2.5 * spread))      # чим точніша база в цій пісні, тим вужче шукаємо вступ
     order = sorted(rel, key=lambda li: rel[li])
     bad = [li for li in order if abs(rel[li] - shift - st[li]) > (0.2 if G[li][0].get("miss") else 0.45 if good(G[li]) < 0.4 else max(0.5, min(0.9, 4 * spread)))]
     if not bad or len(bad) > 0.7 * len(order):
@@ -1645,7 +1648,11 @@ def line_range(text, a, b, total, chorus=False):
     # кінець рядка: початок наступного, але не далі, ніж його можна доспівати (потім програш)
     pace = sorted((L[i + 1][0] - L[i][0]) / L[i][2] for i in range(n - 1))      # с на слово саме в цій пісні
     pace = max(0.2, min(1.5, pace[len(pace) // 2]))
-    end = [min(L[i + 1][0] if i + 1 < n else total, L[i][0] + max(1.8, 0.8 + 1.25 * pace * L[i][2])) for i in range(n)]
+    end = [min(L[i + 1][0] if i + 1 < n else total, L[i][0] + max(1.8, 0.6 + 1.05 * pace * L[i][2])) for i in range(n)]
+    for i in range(n):                                    # такий самий рядок в іншому місці показує, скільки він триває насправді
+        twin = [L[j + 1][0] - L[j][0] for j in range(n - 1) if L[j][1] == L[i][1] and L[j + 1][0] - L[j][0] >= 0.8]
+        if twin:
+            end[i] = min(end[i], L[i][0] + min(twin) * 1.1 + 0.2)
     i0, stop = min(range(n), key=lambda i: abs(L[i][0] - a)), None
     if chorus:
         best = None
@@ -1663,9 +1670,9 @@ def line_range(text, a, b, total, chorus=False):
         if best:
             i0, stop = best[1:]
     i1 = i0
-    while stop is not None and i1 < stop and end[i1 + 1] - L[i0][0] <= want * 1.35:      # приспів — цілий, якщо влазить
+    gap = lambda i: L[i + 1][0] - end[i] > 3.0              # далі довгий програш: у короткому ролику це порожній екран
+    while stop is not None and i1 < stop and not gap(i1) and end[i1 + 1] - L[i0][0] <= want * 1.35:      # приспів — цілий, якщо влазить
         i1 += 1
-    gap = lambda i: L[i + 1][0] - end[i] > 3.5              # далі довгий програш: у короткому ролику це порожній екран
     while i1 + 1 < n and not gap(i1) and end[i1] - L[i0][0] < want * 0.8 and end[i1 + 1] - L[i0][0] <= want * 1.3:
         i1 += 1
     if i1 + 1 < n and not gap(i1) and i1 != stop and abs(end[i1 + 1] - L[i0][0] - want) < abs(end[i1] - L[i0][0] - want) and end[i1 + 1] - L[i0][0] <= want * 1.3:

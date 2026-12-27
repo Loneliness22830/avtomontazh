@@ -3,7 +3,7 @@
 Окремий процес розпізнавання. Тримає моделі в пам'яті між роликами,
 отримує команди (JSON-рядки) через stdin і повідомляє прогрес через stdout.
 """
-MODULE_VERSION = "100"          # має збігатися з версією app.py
+MODULE_VERSION = "101"          # має збігатися з версією app.py
 import json
 import os
 import sys
@@ -250,7 +250,7 @@ def cmd_recognize(cid, a):
     song, start, duration = a["song"], float(a["start"]), float(a["duration"])
     st = Path(song).stat()
     key = hashlib.md5(json.dumps([str(song), st.st_size, st.st_mtime, round(start, 2), round(duration, 2),
-                                  prof, a.get("language", ""), "voc6"]).encode()).hexdigest()
+                                  prof, a.get("language", ""), "voc7"]).encode()).hexdigest()
     E.CACHE_DIR.mkdir(parents=True, exist_ok=True)
     cache = E.CACHE_DIR / f"{key}.words.json"
     # відділений голос кешується окремо від моделі розпізнавання: зміна якості чи мови — без повторного відділення
@@ -314,6 +314,8 @@ def cmd_recognize(cid, a):
     if mixed_lang(a.get("lyrics", "")) and not a.get("language"):
         extra["multilingual"] = True                      # укр. і англ. рядки в одній пісні — мова по кожному шматку
         emit(id=cid, type="progress", v=0.01, message="У тексті дві мови — розпізнаю кожен рядок своєю")
+    lang = []
+
     def listen(src=None, **over):
         k2, ex = {**kw, **over}, dict(extra)
         try:
@@ -324,8 +326,9 @@ def cmd_recognize(cid, a):
                 segments, info = model.transcribe(str(src or audio), **k2, **ex)
             except TypeError:
                 segments, info = model.transcribe(str(src or audio), **k2)
+        lang.append(getattr(info, "language", None))
         if not a.get("language"):
-            emit(id=cid, type="progress", v=0.02, message=f"Мова пісні: {getattr(info, 'language', '?')}")
+            emit(id=cid, type="progress", v=0.02, message=f"Мова пісні: {lang[-1] or '?'}")
         out = []
         for seg in segments:
             for w in seg.words or []:
@@ -351,7 +354,9 @@ def cmd_recognize(cid, a):
         part = E.CACHE_DIR / f"{key}.hole.wav"
         try:
             E.run([E.FFMPEG, "-y", "-v", "error", "-ss", f"{a1:.3f}", "-t", f"{b1 - a1:.3f}", "-i", str(audio), "-ac", "1", "-ar", "16000", str(part)])
-            more = listen(part, initial_prompt=None, vad_filter=False)
+            # мова — та сама, що в усьому шматку: короткий уривок модель інакше «чує» англійською і перекладає
+            own = {} if extra.get("multilingual") else {"language": a.get("language") or lang[0]}
+            more = listen(part, initial_prompt=None, vad_filter=False, **own)
             more = [{**w, "s": round(w["s"] + a1, 3), "e": round(w["e"] + a1, 3)} for w in more if len(E.norm(w["text"])) <= 30]
             more = [w for w in more if a0 - 0.1 <= w["s"] < b0 - 0.05]
             if more and not E.heard_badly(more, [], 0):
