@@ -2397,6 +2397,51 @@ html.asleep *,html.asleep *::before,html.asleep *::after{animation:none!importan
 /* налаштування не будуються заново при кожному відкритті: готова розкладка чекає сховано */
 .main>#secSettings.warm:not(.on){display:flex!important;position:absolute;inset:60px 0 0;visibility:hidden;pointer-events:none;content-visibility:hidden;animation:none!important}
 .main>#secSettings.warm.pre:not(.on){content-visibility:visible}
+/* ================================================================ v107 налаштування: дев'ять сторінок */
+#secSettings .setwrap{grid-template-columns:264px minmax(0,1fr)}
+#secSettings .setnav{padding:14px 12px;gap:10px}.setnav .setlinks{gap:4px}
+#secSettings .setl{display:flex;align-items:center;gap:12px;padding:9px 12px;min-height:52px;border-radius:10px;font-weight:400!important}
+.setl>.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;opacity:.85}.setl>span{min-width:0;display:block}
+.setl b{display:block;font-weight:600;font-size:14.5px;color:var(--tx);line-height:1.25;overflow:hidden;text-overflow:ellipsis}.setl em{display:block;font-style:normal;font-size:12px;line-height:1.35;color:var(--tx2);font-family:Inter,"Segoe UI",sans-serif;letter-spacing:0;overflow:hidden;text-overflow:ellipsis;min-height:16px}
+[data-skin=surreal] .setl.on b{color:#fff}[data-skin=surreal] .setl.on em{color:#f3dcd2}[data-theme=light] .setl.on :is(b,em){color:#fff}
+#secSettings .cards2.set{display:block;padding:0 10px 48px 0}
+#secSettings .cards2.set>*{max-width:940px;margin-left:auto;margin-right:auto}
+.sethd{padding:4px 4px 18px}.sethd h2{margin:0;font-size:24px;line-height:1.2;font-weight:700;color:var(--tx)}.sethd p{margin:6px 0 0;color:var(--tx2);font-size:14px;line-height:1.5}
+[data-skin=surreal] .sethd h2{font-family:"AvtSkin","Segoe UI",sans-serif;letter-spacing:.02em}
+#secSettings .sec2{display:block;padding:20px 24px 14px;margin-bottom:18px;overflow:visible}
+#secSettings .sec2::after{display:none!important}
+#secSettings .sec2.pgoff,#secSettings .opt.qoff{display:none!important}
+#secSettings .sec2>.sh{cursor:default;display:block;margin:0 0 8px;font-size:15.5px;font-weight:700;line-height:1.3}
+#secSettings .cards2.finding .sec2>.sh::before{content:attr(data-x)}
+#secSettings .sec2 .opt{min-height:54px;padding:9px 0;gap:16px;border-top:1px solid var(--ln);border-bottom:0}
+#secSettings .sec2>.sh+.opt{border-top:0}
+#secSettings .opt .ol{display:block;font-weight:500;font-size:14.5px;color:var(--tx)}#secSettings .opt small{display:block;margin-top:3px;font-size:12.5px;line-height:1.45;color:var(--tx2);max-width:520px}
+#secSettings .opt>span:first-child .hint2{display:block;margin-top:3px;font-size:12.5px;line-height:1.45;max-width:560px}#secSettings .opt>span:first-child>br{display:none}
+#secSettings .opt .tin2{width:300px!important;max-width:46%}
+#secSettings .sec2>.hint2{font-size:13px;line-height:1.55;margin:8px 0!important;max-width:680px}
+#secSettings .sec2>.rowf{margin:12px 0 8px!important;gap:10px}
+#secSettings .pathrow{margin:6px 0 4px}
+#secSettings .vqbox{gap:0}#secSettings .vqrow{min-height:54px;padding:9px 0;gap:16px;border-top:1px solid var(--ln)}#secSettings .vqrow:first-child{border-top:0}#secSettings .vqrow .lbl2{flex:1;font-size:14.5px;font-weight:500;color:var(--tx)}
+#secSettings .vqreal{margin:4px 0 10px;padding-top:12px;border-top:1px solid var(--ln);font-size:13px;line-height:1.55}
+#secSettings .warn3{border-color:color-mix(in srgb,var(--red) 35%,transparent)!important}
+#secSettings .sec2.flash{outline:2px solid var(--ac);outline-offset:2px}
+@container main (max-width:900px){#secSettings .setwrap{grid-template-columns:200px minmax(0,1fr)}.setl em{display:none}}
+/* шаблони: свої вкладки */
+.tpl.toff{display:none!important}
+.tptabs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:10px 0}.tptabs .sp,.tporg .sp{flex:1}
+.tptab{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 13px;border-radius:9px;border:1px solid var(--ln);background:transparent;color:var(--tx);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
+.tptab:hover{border-color:var(--ln2);background:var(--hover)}.tptab em{font-style:normal;font-weight:500;font-size:12px;color:var(--tx2)}.tptab.on{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 22%,transparent)}
+.tptab.add{border-style:dashed;color:var(--tx2);font-weight:500}.tptab .ic,.tpi .ic{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8}
+.tptab.over{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 40%,transparent)}.tpdrag .tptab{border-style:dashed;border-color:var(--ac)}
+.tpi{width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--tx2);cursor:pointer}.tpi:hover{background:var(--hover);color:var(--tx)}
+.tpname{height:34px;width:170px}
+.tporg{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;padding:9px 12px;border-radius:10px;border:1px solid var(--ac);background:color-mix(in srgb,var(--ac) 12%,transparent);font-size:13.5px}
+.tpm{position:absolute;left:6px;bottom:6px;width:28px;height:26px;border:0;border-radius:8px;background:rgba(0,0,0,.6);color:#fff;font-size:17px;line-height:1;cursor:pointer;opacity:0}.tpl:hover .tpm,.tpl:focus-within .tpm{opacity:1}.tpm:hover{background:var(--ac);color:var(--onac,#fff)}
+.orging .tpl{cursor:copy}.orging .tpl .tv::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,.42)}.orging .tpl.tpsel .tv::after{background:transparent;box-shadow:inset 0 0 0 3px var(--ac)}.orging .tpl.tpsel{box-shadow:0 0 0 2px var(--ac)!important}
+.tpempty{display:grid;gap:6px;justify-items:center;padding:42px 20px;margin-bottom:10px;border:1px dashed var(--ln2);border-radius:12px;text-align:center}.tpempty span{color:var(--tx2);font-size:13px}
+.tpundo{position:fixed;left:50%;bottom:104px;transform:translateX(-50%);z-index:5000;display:flex;align-items:center;gap:14px;padding:10px 12px 10px 18px;border-radius:12px;background:var(--popc);border:1px solid var(--ln2);box-shadow:0 14px 40px rgba(0,0,0,.5);color:var(--tx);font-size:14px}
+.xcm button:disabled{opacity:.4}
+#lkTpl{margin-top:2px}.tplhd{display:none}
 
 </style>
 </head>
@@ -4722,7 +4767,7 @@ rangeUi = function () { _rangeUi0(); const L = SG.range[1] - SG.range[0];
     const d = document.createElement('div'); d.className = 'player2';
     d.innerHTML = `<div class="pbox qdlg"><b style="font-size:17px">Зробити в кількох шаблонах</b>
       <div class="hint2" style="margin:6px 0 12px">Кожен шаблон — окремий ролик у черзі. Текст і шматок пісні ті самі.</div>
-      <div class="qtpl">${Object.entries(SG.templates).map(([k, t]) => `<label><input type="checkbox" value="${k}" ${k === (SG.look.template || 'star') ? 'checked' : ''}> ${esc(t.name)}</label>`).join('')}</div>
+      <div class="qtpl">${Object.entries(SG.templates).filter(([k]) => !tplHidden(k)).map(([k, t]) => `<label><input type="checkbox" value="${k}" ${k === (SG.look.template || 'star') ? 'checked' : ''}> ${esc(t.name)}</label>`).join('')}</div>
       <div class="rowf" style="margin-top:14px"><span class="sp"></span><button class="b2">Скасувати</button><button class="b2 accent">Додати в чергу</button></div></div>`;
     const [no, yes] = d.querySelectorAll('.rowf button');
     no.onclick = () => d.remove(); d.onclick = e => { if (e.target === d) d.remove(); };
@@ -4921,7 +4966,7 @@ function fillPresets(list) { const s = $('#lkPreset'); s.innerHTML = '<option va
 function settingsUi() {
   if (!$('#stPattern')) return;
   $('#stPattern').value = PREFS.name_pattern || '{song}'; $('#stUpload').checked = !!PREFS.upload_dir_on;
-  const ex = $('#stExtra'); ex.innerHTML = (PREFS.extra || []).length ? '' : '<div class="hint2">Немає — пісні беруться лише з головної папки.</div>';
+  const ex = $('#stExtra'); ex.innerHTML = (PREFS.extra || []).length ? '' : '<div class="hint2">Можна додати ще папки. Зараз пісні беруться лише з головної.</div>';
   (PREFS.extra || []).forEach(d => { const r = document.createElement('div'); r.className = 'opt';
     r.innerHTML = `<span class="ell" title="${esc(d)}">${esc(d)}</span><span class="sp"></span><button class="b2 small danger">Прибрати</button>`;
     r.querySelector('button').onclick = async () => { PREFS = await api('/api/prefs', {extra_remove: d}); settingsUi(); loadLibrary(true); }; ex.appendChild(r); });
@@ -5419,7 +5464,7 @@ function compareVideos(list) {
   $('#lkCompare').onclick = async () => {
     if (!SG.sel) { toast('Спершу вибери пісню'); return; }
     const pres = PREFS.presets || [];
-    const cards = [...Object.entries(SG.templates).map(([k, t]) => ({name: t.name, look: {...SG.look, ...t.look, template: k}, tpl: k})),
+    const cards = [...Object.entries(SG.templates).filter(([k]) => !tplHidden(k)).map(([k, t]) => ({name: t.name, look: {...SG.look, ...t.look, template: k}, tpl: k})),
       ...pres.map(n => ({name: '★ ' + n, preset: n}))];
     const d = document.createElement('div'); d.className = 'player2';
     d.innerHTML = `<div class="pbox cmpbox"><div class="rowf"><b>Твоя пісня в різних шаблонах</b><span class="sp"></span><button class="b2">✕ Закрити</button></div>
@@ -6427,7 +6472,7 @@ async function applyLook(patch, msg) {
   $('#lkResetAll').insertAdjacentHTML('beforebegin', `<button class="b2 ghost small" id="lkPick" title="Подивитись усі шаблони на тексті цієї пісні поруч і вибрати">▦ Підібрати шаблон</button>
     <button class="b2 ghost small" id="lkRandom" title="Випадковий шаблон і ефекти — для натхнення. Не сподобалось — натисни ще раз">🎲</button>`);
   $('#lkRandom').onclick = () => {
-    const keys = Object.keys(SG.templates || {}).filter(k => k !== (SG.look || {}).template);
+    const keys = Object.keys(SG.templates || {}).filter(k => k !== (SG.look || {}).template && !tplHidden(k));
     const pick = a => a[Math.floor(Math.random() * a.length)];
     const k = pick(keys);
     const patch = {template: k,
@@ -6898,9 +6943,9 @@ function vqControls(id, v, onChange) {
       box.querySelector('.vqhint').textContent = vqHint(v); onChange({...v}); }));
   });
   return `<div class="vqbox" id="${id}">
-    <div class="vqrow"><span class="lbl2">якість</span>${seg('q', Object.entries(o.q).map(([k, x]) => [k, x.name, x.hint]))}</div>
-    <div class="vqrow"><span class="lbl2">кадр</span>${seg('res', Object.entries(o.res).map(([k, x]) => [k, x]))}</div>
-    <div class="vqrow"><span class="lbl2">кадрів/с</span>${seg('fps', o.fps.map(f => [f, f + ' к/с', f === 60 ? 'Плавніший рух тексту й ефектів; монтаж удвічі довший' : 'Як звичайно']))}</div>
+    <div class="vqrow"><span class="lbl2">Якість</span>${seg('q', Object.entries(o.q).map(([k, x]) => [k, x.name, x.hint]))}</div>
+    <div class="vqrow"><span class="lbl2">Розмір кадру</span>${seg('res', Object.entries(o.res).map(([k, x]) => [k, x]))}</div>
+    <div class="vqrow"><span class="lbl2">Плавність</span>${seg('fps', o.fps.map(f => [f, f + ' к/с', f === 60 ? 'Плавніший рух тексту й ефектів; монтаж удвічі довший' : 'Як звичайно']))}</div>
     <div class="hint2 vqhint">${vqHint(v)}</div></div>`;
 }
 function vqSave(v) { VQ.cur = {...v}; LS.set('avt_vq', JSON.stringify(v)); api('/api/prefs', {vq: v}).catch(() => {}); vqSync(); }
@@ -6989,6 +7034,7 @@ window.homePut = function (el, col, ord) {
 // ================================================================ ДИЗАЙН, частина 1: Д4 іконки, Д7 меню, Д8–Д9 панелі, Д13 головна, Д15 майстер, Д26 сповіщення
 // --- Д4: лінійні іконки замість емодзі (і в тому, що з'являється пізніше)
 const ICONS = {
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/>',
   play: '<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/>',
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5.2l3.4 2"/>',
   ruler: '<rect x="2.5" y="8" width="19" height="8" rx="1.5"/><path d="M6.5 8v3M10.5 8v4M14.5 8v3M18 8v4"/>',
@@ -7452,54 +7498,6 @@ function welcome() {
   };
 })();
 
-// --- Д23 (+Д66): налаштування — меню розділів ліворуч і пошук
-(function () {
-  const sec = $('#secSettings'), cards = sec && sec.querySelector('.cards2.set'); if (!cards) return;
-  const wrap = document.createElement('div'); wrap.className = 'setwrap';
-  const nav = document.createElement('nav'); nav.className = 'setnav';
-  cards.before(wrap); wrap.append(nav, cards);
-  nav.innerHTML = `<input type="search" class="search" id="setFind" placeholder="Пошук налаштувань…"><div class="setlinks"></div>`;
-  let setN = 0;   // номер картки не можна брати з місця в списку: картки переставляються, і два розділи отримували один id — меню вело не туди
-  function links() {
-    const L = nav.querySelector('.setlinks'); L.innerHTML = '';
-    [...cards.querySelectorAll(':scope > .sec2')].forEach((c, i) => { const sh = c.querySelector('.sh'); if (!sh) return;
-      if (!c.id) c.id = 'setc' + (++setN);
-      const name = (sh.childNodes[0] && sh.childNodes[0].textContent || sh.textContent).trim();
-      const a = document.createElement('button'); a.className = 'setl'; a.textContent = name.split(' — ')[0].replace("Перенесення на інший комп'ютер", 'Інший комп\'ютер'); a.title = name; a.dataset.for = c.id;
-      a.onclick = () => { goCard(c); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 900); };
-      L.appendChild(a); });
-  }
-  const find = () => { const q = $('#setFind').value.trim().toLowerCase();
-    cards.querySelectorAll(':scope > .sec2').forEach(c => c.classList.toggle('hidden', !!q && !c.textContent.toLowerCase().includes(q)));
-    nav.querySelectorAll('.setl').forEach(a => { const c = document.getElementById(a.dataset.for); a.classList.toggle('dim', !!c && c.classList.contains('hidden')); }); };
-  $('#setFind').addEventListener('input', find);
-  // місця розділів рахуються один раз, а не під час кожного руху коліщатка — інакше гортання «підвисало»
-  let tops = null, cur = '', tick = 0;
-  const measure = () => { tops = [...cards.querySelectorAll(':scope > .sec2:not(.hidden)')].map(c => [c.offsetTop, c.id]); };
-  const mark = () => { tick = 0; if (!tops) measure(); let id = ''; const y = cards.scrollTop + 120; for (const [t, i] of tops) if (t < y) id = i;
-    if (cards.scrollTop + cards.clientHeight >= cards.scrollHeight - 4 && jump) id = jump;
-    if (id === cur) return; cur = id; nav.querySelectorAll('.setl').forEach(a => a.classList.toggle('on', a.dataset.for === cur)); };
-  cards.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(mark); }, {passive: true});
-  new ResizeObserver(() => { tops = null; }).observe(cards); new MutationObserver(() => { tops = null; }).observe(cards, {childList: true, subtree: true, attributes: true, attributeFilter: ['class']});
-  // перехід до розділу: одразу й точно — навіть якщо вміст вище ще дочитується і змінює висоту
-  let jump = '';
-  const goCard = c => { jump = c.id; const put = () => { if (jump !== c.id) return; cards.scrollTo({top: c.offsetTop - cards.offsetTop - 2 + (cards.offsetParent === c.offsetParent ? 0 : cards.offsetTop), behavior: 'instant'}); mark(); };
-    put(); [80, 250, 600, 1200].forEach(t => setTimeout(put, t)); };
-  window.goSetCard = goCard;
-  ['wheel', 'pointerdown', 'keydown'].forEach(e => cards.addEventListener(e, () => { jump = ''; }, {passive: true}));
-  // --- Д24: «Небезпечна зона» — скидання і видалення окремо, внизу
-  const dz = document.createElement('div'); dz.className = 'sec2 danger-zone'; dz.innerHTML = `<div class="sh">Небезпечна зона</div><div class="hint2">Ці дії скидають налаштування або видаляють файли. Перед натисканням переконайся, що це справді потрібно.</div><div class="dzb"></div>`;
-  cards.appendChild(dz);
-  const moveDanger = () => {
-    const lr = $('#stLookReset'); if (lr && !dz.contains(lr)) { const card = lr.closest('.sec2'); dz.querySelector('.dzb').appendChild(lr); lr.textContent = 'Повернути заводське оформлення роликів';
-      if (card && card !== dz && !card.querySelector('button,input,select')) card.remove(); }
-    cards.appendChild(dz); links();
-  };
-  setTimeout(moveDanger, 800);
-  new MutationObserver(() => { clearTimeout(moveDanger._t); moveDanger._t = setTimeout(links, 200); }).observe(cards, {childList: true});
-  links();
-})();
-
 // --- Д27 (+Д72): довгі пояснення ховаються під «?» з гарною підказкою
 (function () {
   const tip = document.createElement('div'); tip.className = 'tip3'; document.body.appendChild(tip);
@@ -7552,7 +7550,7 @@ function welcome() {
   card.closest('.sec2').insertAdjacentHTML('beforeend', `
     <div class="opt" id="stAccRow"><span>Колір виділення</span><span class="sp"></span><div class="accs" id="stAccent">${Object.entries(ACCENTS).map(([k, v]) => `<button data-a="${k}" title="${v[2]}" style="--c:${v[0]}"></button>`).join('')}</div></div>
     <div class="opt"><span>Розмір тексту програми</span><span class="sp"></span><div class="seg2" id="stFs"><button data-v="s">Менший</button><button data-v="m">Звичайний</button><button data-v="l">Більший</button></div></div>
-    <div class="opt"><span>Щільність</span><span class="sp"></span><div class="seg2" id="stDense"><button data-v="normal">Звичайна</button><button data-v="dense">Компактна</button></div></div>
+    <div class="opt"><span>Щільність</span><span class="sp"></span><div class="seg2" id="stDense"><button data-v="normal">Звичайні</button><button data-v="dense">Компактні</button></div></div>
     <div class="opt"><span>Без анімацій (спокійніше для очей і слабкого комп'ютера)</span><span class="sp"></span><label class="tg"><input type="checkbox" id="stCalm"><i></i></label></div>`);
   const mark = () => { $$('#stAccent button').forEach(b => b.classList.toggle('on', b.dataset.a === P.acc));
     $$('#stFs button').forEach(b => b.classList.toggle('on', b.dataset.v === P.fs)); $$('#stDense button').forEach(b => b.classList.toggle('on', b.dataset.v === P.dense)); $('#stCalm').checked = P.calm; };
@@ -7650,7 +7648,7 @@ toTrash = async function (path, after) {
     L.push({k: 'Дія', n: 'Перевірити оновлення програми', run: () => { const b = $('#updCheck'); if (b) b.click(); }});
     L.push({k: 'Дія', n: 'Режим зосередження', run: () => focusMode()});
     for (const a of HK_ACTIONS) if (a.btn) L.push({k: 'Дія', n: a.name, key: hkOf(a), run: () => hkRun(a)});
-    $$('.setl').forEach(a => L.push({k: 'Налаштування', n: a.textContent, run: () => { show('secSettings'); setTimeout(() => a.click(), 100); }}));
+    (window.setIndex ? setIndex() : []).forEach(a => L.push({k: 'Налаштування', n: a.n, run: () => { navTo('secSettings'); a.run(); }}));
     (SG.lib || []).forEach(s => L.push({k: 'Пісня', n: s.title + (s.artist ? ' — ' + s.artist : ''), run: () => { show('secSongs'); openSong(s.id); const r = $(`#sgList .rw[data-id="${s.id}"]`); if (r) r.scrollIntoView({block: 'nearest'}); }}));
     return L;
   };
@@ -7730,8 +7728,9 @@ function focusMode(on) {
 // --- Д74: «Що нового» після оновлення
 (function () {
   const NEWS = [
-    ['Налаштування відкриваються швидше', 'Сторінка готується наперед, у вільну мить, і пам\'ятає, де ти зупинився.'],
-    ['Легше малювання', 'Панелі в налаштуваннях і на вкладці «Вигляд» рівного кольору: відеокарті майже вдвічі менше роботи під час гортання.'],
+    ['Нові налаштування', 'Дев\'ять зрозумілих сторінок замість однієї довгої стрічки. Ліворуч одразу видно, що зараз вибрано, а пошук шукає всюди.'],
+    ['Свої вкладки для шаблонів', 'Створи вкладку і перетягни туди шаблони. Можна вибрати кілька одразу кнопкою «Впорядкувати».'],
+    ['Сховати зайві шаблони', 'Кнопка ⋯ на картці або правий клік. Сховані лежать в окремій вкладці, їх можна повернути будь-коли.'],
   ];
   api('/api/lyric_config').then(c => {
     const v = String(c.version || ''), seen = LS.get('avt_seen_ver');
@@ -7817,7 +7816,7 @@ function focusMode(on) {
       mood.querySelectorAll('button:not([data-fav])').forEach(b => b.addEventListener('click', () => { favOnly = false; LS.set('avt_tplfavonly', '0'); setTimeout(decorate, 0); })); }
     if (mood) mood.querySelector('[data-fav]').classList.toggle('on', favOnly);
     // нещодавні
-    let rc = $('#lkRecent'); const R = recent().filter(k => SG.templates && SG.templates[k]);
+    let rc = $('#lkRecent'); const R = recent().filter(k => SG.templates && SG.templates[k] && !(window.tplHidden && tplHidden(k)));
     if (!rc && mood) { mood.insertAdjacentHTML('beforebegin', '<div class="lkrecent" id="lkRecent"></div>'); rc = $('#lkRecent'); }
     if (rc) { rc.classList.toggle('hidden', !R.length); rc.innerHTML = '<span class="hint2">Нещодавні:</span>' + R.map(k => `<button class="b2 small${(SG.look.template || 'star') === k ? ' on' : ''}" data-k="${k}">${esc(SG.templates[k].name)}</button>`).join('');
       rc.querySelectorAll('[data-k]').forEach(b => b.onclick = () => pickTemplate(b.dataset.k)); }
@@ -8084,62 +8083,6 @@ function focusMode(on) {
   window.addEventListener('drop', () => { dc = 0; mark(false); }, true);
 })();
 
-// ---------------------------------------------------------------- налаштування
-(function () {
-  const cards = $('#secSettings .cards2.set'); if (!cards) return;
-  const META = {
-    'Папка з піснями': ['music', 'Звідки програма бере пісні'], 'Куди зберігаються ролики': ['folder', 'Папка, де з\'являються готові відео'],
-    'Якість відео': ['film', 'Розмір кадру, плавність і стиснення для нових роликів'], 'Вигляд програми': ['sliders', 'Тема, колір, розмір тексту, щільність'],
-    'Історія версій роликів': ['loop', 'Попередні варіанти після кожного «Зберегти відео»'],
-    'Файли роликів': ['pencil', 'Як називаються файли й папки, обкладинка, автозапуск'], 'Додаткові папки з піснями': ['folder', 'Ще папки, з яких показувати пісні'],
-    'Резервні копії': ['download', 'Копії твоїх налаштувань і текстів'], 'Набори оформлення файлом': ['upload', 'Поділитися своїм оформленням або взяти чуже'],
-    'Масштаб інтерфейсу': ['search', 'Збільшити чи зменшити все у вікні'], 'Статистика': ['beat', 'Скільки роликів і часу — лише на цьому комп\'ютері'],
-    'Оперативна пам\'ять': ['beat', 'Скільки займає програма і як її зменшити'],
-    'Програма': ['bolt', 'Перевірка програми'], 'Оновлення': ['download', 'Нові версії програми й повернення попередньої'], 'Точність розпізнавання': ['help', 'Перевірка часу слів на еталонах'],
-    'Перенесення на інший комп\'ютер': ['upload', 'Усе в одному архіві'], 'Місце на диску': ['trash', 'Робочі файли програми'],
-    'Гарячі клавіші': ['grid', 'Свої клавіші для частих дій'], 'Телефон як пульт': ['phone', 'Керувати програмою з телефона'],
-    'Мої набори оформлення': ['star', 'Збережені набори вигляду'], 'Небезпечна зона': ['power', 'Скидання і видалення'], 'Про програму': ['help', ''],
-  };
-  const nameOf = c => { const sh = c.querySelector(':scope > .sh'); return sh ? (sh.childNodes.length ? [...sh.childNodes].filter(n => n.nodeType === 3 || (n.nodeType === 1 && !n.matches('svg,.hint2,button,.sp,select,input,.dsc3,.chev3'))).map(n => n.textContent).join('').replace('⌨', '').trim() : '') : ''; };
-  const closed = new Set((LS.get('avt_setclosed') || '').split('|').filter(Boolean));
-  function deco() {
-    cards.querySelectorAll(':scope > .sec2').forEach(c => {
-      const sh = c.querySelector(':scope > .sh'); if (!sh || c._d3) return; c._d3 = true;
-      const nm = nameOf(c), m = Object.entries(META).find(([k]) => nm.startsWith(k));
-      // Д89: іконка і опис
-      if (m && !sh.querySelector('.sic')) { sh.insertAdjacentHTML('afterbegin', `<span class="sic">${icon(m[1][0])}</span>`); if (m[1][1]) sh.insertAdjacentHTML('afterend', `<div class="dsc3">${esc(m[1][1])}</div>`); }
-      // Д92: згортання
-      sh.insertAdjacentHTML('beforeend', `<span class="chev3">${icon('chev')}</span>`);
-      c.dataset.nm = nm; c.classList.toggle('closed', closed.has(nm));
-      sh.addEventListener('click', e => { if (e.target.closest('button,select,input,a,label')) return; const on = c.classList.toggle('closed');
-        on ? closed.add(nm) : closed.delete(nm); LS.set('avt_setclosed', [...closed].join('|')); });
-      // Д93: «Про програму»
-      if (nm.startsWith('Про програму')) { c.classList.add('about3');
-        c.insertAdjacentHTML('afterbegin', `<div class="ablogo"><div class="logo2"><svg viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></div></div>`);
-        c.insertAdjacentHTML('beforeend', `<div class="rowf"><button class="b2" id="abNews">${icon('gift')} Що нового</button><button class="b2 ghost" id="abHelp">${icon('help')} Довідка</button></div>`);
-        $('#abNews').onclick = () => window.showNews && showNews(); $('#abHelp').onclick = () => { const h = $$('.navi').find(x => x.dataset.sec === 'secHelp'); if (h) h.click(); }; }
-    });
-  }
-  // Д90: підсумок угорі
-  const sum = document.createElement('div'); sum.className = 'setsum'; sum.id = 'setSum'; cards.prepend(sum);
-  async function summary() {
-    let ver = ''; try { ver = (await api('/api/lyric_config')).version; } catch (e) {}
-    const q = typeof VQ !== 'undefined' && VQ.opts ? `${VQ.opts.q[VQ.cur.q].name} · ${VQ.cur.res === '1080' ? '1080p' : VQ.cur.res === '1440' ? '2K' : '4K'}` : '';
-    const dir = (SG.dir || '').split(/[\\/]/).filter(Boolean).pop() || '—';
-    const chip = (ic, k, v, to) => `<button class="schip" data-to="${to}">${icon(ic)}<span><em>${k}</em><b>${esc(v)}</b></span></button>`;
-    sum.innerHTML = chip('music', 'Пісні', `${dir} · ${(SG.lib || []).length}`, 'Папка з піснями') + chip('film', 'Якість', q, 'Якість відео') +
-      chip('sliders', 'Тема', ({light: 'Світанок', surreal: 'Сюрреалізм'})[curTheme()] || 'Нічне небо', 'Вигляд програми') + chip('bolt', 'Версія', ver, 'Оновлення');
-    sum.querySelectorAll('[data-to]').forEach(b => b.onclick = () => { const c = [...cards.querySelectorAll(':scope > .sec2')].find(x => (x.dataset.nm || '').startsWith(b.dataset.to));
-      if (c) { c.classList.remove('closed'); window.goSetCard ? goSetCard(c) : c.scrollIntoView(); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 900); } });
-  }
-  // Д94: «Збережено ✓» біля зміненого
-  cards.addEventListener('change', e => { const row = e.target.closest('.opt, .sec2 > .rowf, .pathrow, .f') || e.target.closest('.sec2'); if (!row) return;
-    let s = row.querySelector(':scope > .saved3'); if (!s) { s = document.createElement('span'); s.className = 'saved3'; s.textContent = '✓ Збережено'; row.appendChild(s); }
-    s.classList.remove('on'); void s.offsetWidth; s.classList.add('on'); });
-  new MutationObserver(() => { clearTimeout(deco._t); deco._t = setTimeout(deco, 150); }).observe(cards, {childList: true});
-  const sec = $$('.navi').find(x => x.dataset.sec === 'secSettings'); if (sec) sec.addEventListener('click', () => setTimeout(summary, 100));
-  setTimeout(() => { deco(); summary(); }, 1200);
-})();
 // головна перебудовується, коли довантажились готові ролики (щоб «Продовжити» і ціль одразу були правильні)
 { const _lo = loadOutputs; loadOutputs = async function (...a) { const r = await _lo(...a); const h = $('#secHome'); if (h && h.classList.contains('on') && window.renderHome) renderHome(); return r; }; }
 
@@ -8161,7 +8104,7 @@ function goHome() {
     if ($('#secSongs').classList.contains('on') && !$('.resumebar') && !$('#sResult').classList.contains('on')) goHome(); };
   setTimeout(start, 50);
   const card = [...$$('#secSettings .sec2 .sh')].find(h => h.textContent.includes('Вигляд програми'));
-  if (card) { card.closest('.sec2').insertAdjacentHTML('beforeend', `<div class="opt"><span>Програма відкривається з</span><span class="sp"></span><div class="seg2" id="stStart"><button data-v="home">Головної</button><button data-v="songs">Пісень</button></div></div>`);
+  if (card) { card.closest('.sec2').insertAdjacentHTML('beforeend', `<div class="opt"><span>Програма відкривається з</span><span class="sp"></span><div class="seg2" id="stStart"><button data-v="home">Головна</button><button data-v="songs">Пісні</button></div></div>`);
     const mk = () => $$('#stStart button').forEach(b => b.classList.toggle('on', b.dataset.v === (LS.get('avt_start') || 'home')));
     $$('#stStart button').forEach(b => b.onclick = () => { LS.set('avt_start', b.dataset.v); mk(); }); mk(); }
 })();
@@ -8521,8 +8464,8 @@ const MOODS = {
 };
 function surpriseLooks(mood, n, avoid) {
   const M = MOODS[mood] || MOODS.calm, T = SG.templates || {}, pick = a => a[Math.floor(Math.random() * a.length)];
-  let pool = M.tpl.filter(k => T[k] && !avoid.has(k)); if (pool.length < n) pool = M.tpl.filter(k => T[k]);
-  if (pool.length < n) pool = pool.concat(Object.keys(T).filter(k => !pool.includes(k)));
+  const ok = k => T[k] && !(window.tplHidden && tplHidden(k)); let pool = M.tpl.filter(k => ok(k) && !avoid.has(k)); if (pool.length < n) pool = M.tpl.filter(ok);
+  if (pool.length < n) pool = pool.concat(Object.keys(T).filter(k => ok(k) && !pool.includes(k)));
   pool = pool.slice().sort(() => Math.random() - 0.5).slice(0, n);
   return pool.map(k => ({template: k, particles: pick(M.parts), frame: pick(M.frame || ['']), grad_text: pick(M.grad || ['']),
     beat_fx: M.beat && Math.random() < 0.7 ? 'flash' : '', beat_text: M.beat && Math.random() < 0.5, cover_colors: Math.random() < 0.25}));
@@ -9518,7 +9461,7 @@ function tapApply(phrases, taps, mode, D) {
 (function () {
   const st = $('#stSelf'), card = st && st.closest('.sec2'); if (!card) return;
   card.insertAdjacentHTML('afterend', `<div class="sec2" id="memCard"><div class="sh">Оперативна пам'ять</div>
-    <div class="opt"><span>Економити пам'ять<br><span class="hint2">розпізнавання займає пам'ять лише тоді, коли потрібне; через 3 хвилини без роботи звільняє її. Перший ролик починається на кілька секунд пізніше</span></span><span class="sp"></span><label class="tg"><input type="checkbox" id="stEco"><i></i></label></div>
+    <div class="opt"><span>Економити пам'ять<br><span class="hint2">Розпізнавання вивантажується через 3 хвилини без роботи. Перший ролик тоді починається на кілька секунд пізніше</span></span><span class="sp"></span><label class="tg"><input type="checkbox" id="stEco"><i></i></label></div>
     <div class="memrow" id="memRow"></div></div>`);
   const mb = n => n >= 1024 ? (n / 1024).toFixed(1).replace('.', ',') + ' ГБ' : Math.round(n) + ' МБ';
   const draw = r => { $('#stEco').checked = !!r.eco; const all = r.items.reduce((s, x) => s + x.mb, 0);
@@ -9544,7 +9487,7 @@ function tapApply(phrases, taps, mode, D) {
   // ---- картка в налаштуваннях
   prog.insertAdjacentHTML('beforebegin', `<div class="sec2" id="updCard"><div class="sh">Оновлення</div>
     <div class="updrow"><span class="updic">${icon('download')}</span><div class="updt"><b id="updT"></b><span class="hint2" id="updS"></span></div><span class="sp"></span><button class="b2" id="updCheck">Перевірити оновлення</button><button class="b2 accent hidden" id="updGo">Що нового</button></div>
-    <div class="opt" style="margin-top:12px"><span>Перевіряти автоматично<br><span class="hint2">при запуску і раз на 6 годин; без твоєї згоди нічого не ставиться</span></span><span class="sp"></span><label class="tg"><input type="checkbox" id="updAuto"><i></i></label></div>
+    <div class="opt" style="margin-top:12px"><span>Перевіряти автоматично<br><span class="hint2">При запуску і раз на 6 годин. Без твоєї згоди нічого не ставиться</span></span><span class="sp"></span><label class="tg"><input type="checkbox" id="updAuto"><i></i></label></div>
     <div class="rowf updold" style="margin-top:12px"></div></div>`);
   const old = $('#updCard .updold'); ['stUpd', 'stRollback'].forEach(id => { const b = $('#' + id); if (b) { b.classList.add('small'); old.appendChild(b); } });
   // ---- кнопка вгорі, поки оновлення чекає
@@ -10339,6 +10282,179 @@ tlTimeAt = function (clientX) {
   const s = $('#secSettings'); if (!s) return;
   const warm = () => { if (document.hidden || s.classList.contains('warm')) return; s.classList.add('warm', 'pre'); requestAnimationFrame(() => requestAnimationFrame(() => s.classList.remove('pre'))); };
   setTimeout(() => (window.requestIdleCallback || setTimeout)(warm, {timeout: 4000}), 3500);
+})();
+
+// ================================================================ налаштування: дев'ять сторінок замість однієї довгої стрічки
+(function () {
+  const sec = $('#secSettings'), cards = sec && sec.querySelector('.cards2.set'); if (!cards) return;
+  // що на якій сторінці: [рядок або картка, підпис, пояснення]. Рядок знаходимо за id того, що в ньому лежить
+  const PAGES = [
+    {k: 'video', ic: 'film', n: 'Відео і звук', d: 'Якими будуть нові ролики. Готові не змінюються.', cards: [
+      {t: 'Якість відео', base: '#vqSet'},
+      {t: 'Звук', rows: [['~Рівень гучності', 'Гучність', 'TikTok, Reels і Shorts вирівнюють звук до −14. Тихіший ролик звучатиме тихо']]},
+      {t: 'Довжина й початок', rows: [['#stOneLen', 'Довжина ролика «одним кліком»', 'Скільки триватиме ролик, коли тиснеш блискавку біля пісні'], ['#stLead', 'Запас перед приспівом', 'Скільки музики лишити до першого слова']]}]},
+    {k: 'files', ic: 'folder', n: 'Папки й файли', d: 'Звідки брати пісні, куди класти ролики і як їх називати.', cards: [
+      {t: 'Пісні', base: '#stPick', rows: [['#stExtra'], ['#stExtraAdd']]},
+      {t: 'Готові ролики', base: '#stOpenOut', rows: [['#stUpload', 'Копія в папку «На завантаження»', 'Усі нові ролики ще й в одному місці, щоб зручно викладати'], ['#stCover', 'Обкладинка для публікації', 'Окрема картинка поруч із роликом']]},
+      {t: 'Назви', rows: [['#stPattern', 'Назва файлу'], ['#stFolderPat', 'Назва папки'], ['~Можна: {song}']]}]},
+    {k: 'asr', ic: 'mic', n: 'Розпізнавання', d: 'Як програма слухає пісню і ставить слова на свій час.', cards: [
+      {t: 'Навчання', base: '#stLearn'}, {t: 'Перевірка точності', base: '#stRefs'}]},
+    {k: 'sets', ic: 'star', n: 'Набори оформлення', d: 'Збережені вигляди роликів: шрифт, кольори, рухи.', cards: [
+      {t: 'Мої набори', base: '#psList'}, {t: 'Поділитися наборами', base: '#stPresetExp'}, {t: 'Почати з чистого', cls: 'warn3', rows: [['#stLookReset', 'Заводське оформлення', 'Скидає вигляд нових роликів. Збережені набори й готові ролики лишаються']]}]},
+    {k: 'look', ic: 'sliders', n: 'Вигляд програми', d: 'Кольори, розміри й анімації самої програми. На ролики не впливає.', cards: [
+      {t: 'Тема', base: '#stTheme'},
+      {t: 'Розмір', rows: [['#stZoom', 'Масштаб', 'Усе вікно разом. Ще можна Ctrl + плюс і Ctrl + мінус'], ['#stFs', 'Розмір тексту'], ['#stDense', 'Відступи', 'Компактні — більше вміщується на екран']]},
+      {t: 'Рух', rows: [['#stCalm', 'Без анімацій', 'Спокійніше для очей і легше для комп\'ютера'], ['#stSeason', 'Сезонне оформлення', 'Сніжинки взимку, пелюстки навесні, листя восени. Лише на «Головній»']]}]},
+    {k: 'keys', ic: 'keys', n: 'Клавіші й телефон', d: 'Керування з клавіатури і з телефона.', cards: [
+      {t: 'Телефон як пульт', base: '#rmOn'}, {t: 'Гарячі клавіші', base: '#stHk'}]},
+    {k: 'mem', ic: 'chart', n: 'Пам\'ять і місце', d: 'Скільки програма займає і як звільнити.', cards: [
+      {t: 'Оперативна пам\'ять', base: '#stEco'}, {t: 'Місце на диску', base: '#stStore'}, {t: 'Попередні версії роликів', base: '#vspC'}]},
+    {k: 'copy', ic: 'download', n: 'Копії й перенесення', d: 'Щоб нічого не загубилось і легко переїхало на інший комп\'ютер.', cards: [
+      {t: 'Резервні копії', base: '#stBackupNow'}, {t: 'Інший комп\'ютер', base: '#stMoveExp'}]},
+    {k: 'app', ic: 'bolt', n: 'Програма', d: 'Оновлення, запуск і перевірка.', cards: [
+      {t: 'Оновлення', base: '#updCheck'},
+      {t: 'Запуск', rows: [['#stStart', 'Перша сторінка', 'Що відкривається після запуску'], ['#stAuto', 'Запускати разом із Windows']]},
+      {t: 'Чи все гаразд', base: '#stSelf'}, {t: 'Статистика', base: '#stStats'}, {t: 'Про програму', base: '#stAbout'}]},
+  ];
+  // --- каркас
+  const wrap = document.createElement('div'); wrap.className = 'setwrap'; const nav = document.createElement('nav'); nav.className = 'setnav';
+  cards.before(wrap); wrap.append(nav, cards);
+  nav.innerHTML = `<input type="search" class="search" id="setFind" placeholder="Що шукаєш?"><div class="setlinks">${PAGES.map(p => `<button class="setl" data-pg="${p.k}">${icon(p.ic)}<span><b>${p.n}</b><em></em></span></button>`).join('')}</div>`;
+  const head = document.createElement('div'); head.className = 'sethd'; cards.prepend(head);
+  let cur = LS.get('avt_setpage'); if (!PAGES.some(p => p.k === cur)) cur = 'video';
+  const own = () => [...cards.querySelectorAll(':scope > .sec2')], find = $('#setFind');
+  function draw() {
+    const q = find.value.trim().toLowerCase(), P = PAGES.find(p => p.k === cur); let n = 0;
+    own().forEach(c => { const pg = c.dataset.pg || 'app'; let hit = !q && pg === cur;
+      if (q) { const inHead = ((c.querySelector('.sh') || {}).textContent || '').toLowerCase().includes(q), rows = [...c.querySelectorAll('.opt')]; let any = false;
+        rows.forEach(r => { const h = r.textContent.toLowerCase().includes(q); any = any || h; r.classList.toggle('qoff', !inHead && !h); });
+        hit = inHead || any || c.textContent.toLowerCase().includes(q); if (hit && !any && !inHead) rows.forEach(r => r.classList.remove('qoff')); }
+      else c.querySelectorAll('.qoff').forEach(r => r.classList.remove('qoff'));
+      c.classList.toggle('pgoff', !hit); if (hit) n++; });
+    cards.classList.toggle('finding', !!q);
+    setHTML(head, q ? `<h2>${n ? 'Знайдено' : 'Нічого не знайдено'}</h2><p>${n ? 'Натисни на розділ ліворуч, щоб побачити все.' : 'Спробуй інше слово, наприклад «якість» або «папка».'}</p>` : `<h2>${P.n}</h2><p>${P.d}</p>`);
+    nav.querySelectorAll('.setl').forEach(a => a.classList.toggle('on', !q && a.dataset.pg === cur));
+  }
+  function open(k, card) { find.value = ''; cur = k; LS.set('avt_setpage', k); draw(); cards.scrollTop = 0;
+    if (card) { card.scrollIntoView({block: 'nearest'}); card.classList.add('flash'); setTimeout(() => card.classList.remove('flash'), 1100); } }
+  nav.querySelectorAll('.setl').forEach(a => a.onclick = () => open(a.dataset.pg)); find.addEventListener('input', draw);
+  find.addEventListener('keydown', e => { if (e.key === 'Escape') { find.value = ''; draw(); } });
+  window.goSetCard = c => open(c.dataset.pg || 'app', c);
+  window.setIndex = () => [...PAGES.map(p => ({n: p.n, run: () => open(p.k)})), ...own().filter(c => c.dataset.pg).map(c => ({n: PAGES.find(p => p.k === c.dataset.pg).n + ' · ' + c.dataset.nm, run: () => goSetCard(c)}))];
+  // --- розкладаємо те, що створили інші частини програми
+  const byText = t => [...cards.querySelectorAll('.opt, .hint2')].find(e => e.textContent.trim().startsWith(t));
+  const node = s => { if (s[0] === '~') return byText(s.slice(1)); const e = $(s); return e && (e.closest('.opt') || (e.matches('button') ? e.closest('.rowf') : null) || e); };
+  const label = (row, t, h) => { const s = row.querySelector(':scope > span:first-child'); if (s && t) s.innerHTML = `<b class="ol">${esc(t)}</b>${h ? `<small>${esc(h)}</small>` : ''}`; };
+  let ready = false;
+  function arrange() {
+    const old = own();
+    const up = $('#stOpenUpload'), ur = node('#stUpload'); if (up && ur) { up.className = 'b2 small'; up.textContent = 'Відкрити'; const w = up.closest('.rowf'); ur.querySelector('.tg').before(up); if (w && !w.children.length) w.remove(); }
+    const lr = $('#stLookReset'); if (lr && !lr.closest('.opt')) { const r = document.createElement('div'); r.className = 'opt'; r.innerHTML = '<span></span>'; lr.className = 'b2 danger small'; lr.textContent = 'Скинути'; lr.before(r); r.append(lr); }
+    PAGES.forEach(p => p.cards.forEach(d => {
+      let c = d.base && $(d.base) && $(d.base).closest('.sec2');
+      if (!c) { c = document.createElement('div'); c.className = 'sec2'; c.innerHTML = '<div class="sh"></div>'; }
+      c.querySelector('.sh').textContent = d.t; c.dataset.nm = d.t; c.dataset.pg = p.k; c.dataset.pn = p.n; if (d.cls) c.classList.add(d.cls);
+      (d.rows || []).forEach(([s, t, h]) => { const r = node(s); if (!r) return; if (r.classList.contains('opt')) label(r, t, h); c.appendChild(r); });
+      if (c.children.length > 1) cards.appendChild(c); }));
+    old.forEach(c => { if (!c.dataset.pg && !c.querySelector('button,input,select')) c.remove(); });       // порожні старі картки
+    const ab = $('#stAbout'); if (ab && !$('#abNews')) { ab.insertAdjacentHTML('afterend', `<div class="rowf"><button class="b2 small" id="abNews">Що нового</button><button class="b2 small ghost" id="abHelp">Довідка</button></div>`);
+      $('#abNews').onclick = () => window.showNews && showNews(); $('#abHelp').onclick = () => { const h = $$('.navi').find(x => x.dataset.sec === 'secHelp'); if (h) h.click(); }; }
+    ready = true; draw(); values();
+  }
+  // --- під назвою розділу — що там зараз вибрано
+  function values() {
+    const V = {}; const mk = t => t || '';
+    try { V.video = [VQ.opts.q[VQ.cur.q].name, {1080: '1080p', 1440: '2K', 2160: '4K'}[VQ.cur.res], VQ.cur.fps + ' к/с'].filter(Boolean).join(' · '); } catch (e) {}
+    V.files = [(SG.dir || '').split(/[\\/]/).filter(Boolean).pop(), (SG.lib || []).length ? 'пісень: ' + SG.lib.length : ''].filter(Boolean).join(' · ');
+    V.asr = $('#stLearn') ? ($('#stLearn').checked ? 'вчиться на твоїх правках' : 'без навчання') : ''; const ps = cards.querySelectorAll('#psList [data-n], #psList .opt, #psList .vrow').length; V.sets = ps ? 'збережено: ' + ps : 'ще немає';
+    V.look = ({light: 'Світанок', surreal: 'Сюрреалізм'})[curTheme()] || 'Нічне небо'; V.keys = $('#rmOn') && $('#rmOn').checked ? 'пульт увімкнено' : 'пульт вимкнено';
+    V.mem = $('#stEco') && $('#stEco').checked ? 'ощадливий режим' : 'звичайний режим'; V.copy = 'копія раз на тиждень'; V.app = SG.ver ? 'версія ' + SG.ver : '';
+    nav.querySelectorAll('.setl').forEach(a => setText(a.querySelector('em'), mk(V[a.dataset.pg])));
+  }
+  api('/api/lyric_config').then(c => { SG.ver = c.version; values(); }).catch(() => {});
+  cards.addEventListener('change', () => setTimeout(values, 300)); cards.addEventListener('click', e => { if (e.target.closest('.seg2,.skinb,.vqbox,.sw3')) setTimeout(values, 400); });
+  $$('.navi').find(x => x.dataset.sec === 'secSettings').addEventListener('click', () => setTimeout(values, 300));
+  // «Збережено ✓» біля зміненого
+  cards.addEventListener('change', e => { const row = e.target.closest('.opt, .rowf'); if (!row || e.target.id === 'setFind') return;
+    let s = row.querySelector(':scope > .saved3'); if (!s) { s = document.createElement('span'); s.className = 'saved3'; s.textContent = '✓ Збережено'; const f = row.querySelector(':scope > span:first-child'); f ? f.after(s) : row.appendChild(s); }
+    s.classList.remove('on'); void s.offsetWidth; s.classList.add('on'); });
+  // частина карток з'являється після відповіді сервера — чекаємо всіх, але не довше трьох секунд
+  const need = ['#vqSet', '#stLearn', '#updCheck', '#vspC', '#rmOn', '#stHk', '#stLead', '#stOneLen'], t0 = Date.now();
+  (function wait() { if (need.every(s => $(s)) && byText('Рівень гучності') || Date.now() - t0 > 3000) arrange(); else setTimeout(wait, 120); })();
+  new MutationObserver(ms => { if (!ready || !ms.some(m => [...m.addedNodes].some(n => n.classList && n.classList.contains('sec2') && !n.dataset.pg))) return; clearTimeout(arrange._t); arrange._t = setTimeout(arrange, 60); }).observe(cards, {childList: true});
+  draw();
+})();
+
+// ================================================================ шаблони: сховати, розкласти по своїх вкладках
+// Шаблон лежить в одному місці: у загальному списку, у твоїй вкладці або серед схованих. Нічого не видаляється.
+(function () {
+  const box = $('#lkTpl'); if (!box) return;
+  const HID = '-', KEY = 'avt_tpltabs'; let D = {tabs: [], at: {}}, cur = '', org = false; const sel = new Set();
+  try { const x = JSON.parse(LS.get(KEY) || '{}'); D = {tabs: Array.isArray(x.tabs) ? x.tabs : [], at: x.at && typeof x.at === 'object' ? x.at : {}}; } catch (e) {}
+  const save = () => LS.set(KEY, JSON.stringify(D));
+  const keyOf = c => c.dataset.k || 'm:' + ((c.querySelector('.tn b') || {}).textContent || '');
+  const cardsAll = () => [...box.querySelectorAll('.tpl')];
+  const place = k => { const p = D.at[k]; return p === HID || D.tabs.some(t => t.id === p) ? p : ''; };
+  window.tplHidden = k => D.at[k] === HID;
+  const plural = n => n % 10 === 1 && n % 100 !== 11 ? 'шаблон' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? 'шаблони' : 'шаблонів';
+  const nameOf = p => p === HID ? 'Сховані' : p ? D.tabs.find(t => t.id === p).name : 'Усі шаблони';
+  const bar = document.createElement('div'); bar.className = 'tptabs'; const obar = document.createElement('div'); obar.className = 'tporg hidden'; const empty = document.createElement('div'); empty.className = 'tpempty hidden';
+  function mount() { const m = $('#lkMood') || box; if (bar.nextElementSibling !== obar || !bar.isConnected) { m.before(bar); bar.after(obar); box.before(empty); } }
+  function put(keys, p, quiet) {
+    const was = keys.map(k => [k, D.at[k]]); keys.forEach(k => { if (p) D.at[k] = p; else delete D.at[k]; }); save(); sel.clear(); org = false; draw();
+    if (!quiet) toastUndo(`${keys.length === 1 ? 'Шаблон' : keys.length + ' ' + plural(keys.length)} → «${nameOf(p)}»`, () => { was.forEach(([k, v]) => { if (v) D.at[k] = v; else delete D.at[k]; }); save(); draw(); });
+  }
+  function toastUndo(text, undo) { document.querySelectorAll('.tpundo').forEach(x => x.remove()); const t = document.createElement('div'); t.className = 'tpundo'; t.innerHTML = `<span></span><button class="b2 small">Повернути</button>`; t.firstChild.textContent = text;
+    t.lastChild.onclick = () => { t.remove(); undo(); }; document.body.appendChild(t); setTimeout(() => t.remove(), 6000); }
+  // --- назва вкладки вписується прямо в рядку
+  function ask(old, done) { const i = document.createElement('input'); i.className = 'tin2 tpname'; i.maxLength = 24; i.placeholder = 'Назва вкладки'; i.value = old || ''; let end = false;
+    const fin = ok => { if (end) return; end = true; const v = i.value.trim(); i.remove(); done(ok && v ? v : null); };
+    i.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') fin(true); if (e.key === 'Escape') fin(false); }; i.onblur = () => fin(true); return i; }
+  function newTab(keys) { const i = ask('', n => { if (!n) { draw(); return; } const t = {id: 't' + Date.now().toString(36), name: n}; D.tabs.push(t); save(); if (keys && keys.length) put(keys, t.id); else { cur = t.id; draw(); } });
+    const add = bar.querySelector('[data-add]'); add.replaceWith(i); i.focus(); }
+  // --- меню картки
+  let menu = null; const shut = () => { if (menu) { menu.remove(); menu = null; } };
+  function openMenu(keys, x, y) { shut(); const at = keys.length === 1 ? place(keys[0]) : null; menu = document.createElement('div'); menu.className = 'xcm tpmenu';
+    const it = (a, ic, t, dis) => `<button data-p="${esc(a)}"${dis ? ' disabled' : ''}>${icon(ic)} ${esc(t)}</button>`;
+    menu.innerHTML = `<div class="xcmh">Перемістити${keys.length > 1 ? ' вибрані: ' + keys.length : ''}</div>` + (at !== '' ? it('', 'grid', 'До всіх шаблонів') : '') + D.tabs.filter(t => t.id !== at).map(t => it(t.id, 'folder', t.name)).join('') +
+      `<button data-new>${icon('plus')} Нова вкладка…</button>` + (at !== HID ? '<hr>' + it(HID, 'moon', 'Сховати') : '');
+    document.body.appendChild(menu); const r = menu.getBoundingClientRect(); menu.style.left = Math.min(x, innerWidth - r.width - 10) + 'px'; menu.style.top = Math.min(y, innerHeight - r.height - 10) + 'px';
+    menu.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { shut(); put(keys, b.dataset.p); }); menu.querySelector('[data-new]').onclick = () => { shut(); bar.scrollIntoView({block: 'nearest'}); newTab(keys); }; }
+  document.addEventListener('pointerdown', e => { if (menu && !menu.contains(e.target)) shut(); }, true); document.addEventListener('scroll', shut, {capture: true, passive: true});
+  document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (menu) { shut(); e.stopPropagation(); } else if (org) { org = false; sel.clear(); draw(); } }, true);
+  // --- картки: «⋯», правий клік, перетягування на вкладку, вибір кількох
+  let drag = null;
+  function dress(c) { if (c._tp) return; c._tp = true; c.draggable = true;
+    const b = document.createElement('button'); b.className = 'tpm'; b.title = 'Перемістити або сховати'; b.setAttribute('aria-label', b.title); b.textContent = '⋯'; (c.querySelector('.tv') || c).appendChild(b);
+    b.onclick = e => { e.stopPropagation(); const r = b.getBoundingClientRect(); openMenu([keyOf(c)], r.left, r.bottom + 6); };
+    c.addEventListener('dragstart', e => { const k = keyOf(c); drag = org && sel.has(k) ? [...sel] : [k]; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', 'avt-tpl'); TPV.leave(); document.documentElement.classList.add('tpdrag'); });
+    c.addEventListener('dragend', () => { drag = null; document.documentElement.classList.remove('tpdrag'); }); }
+  box.addEventListener('contextmenu', e => { const c = e.target.closest('.tpl'); if (!c) return; e.preventDefault(); const k = keyOf(c); openMenu(org && sel.has(k) ? [...sel] : [k], e.clientX, e.clientY); });
+  box.addEventListener('click', e => { const c = org && e.target.closest('.tpl'); if (!c || e.target.closest('.tpm,.pv')) return; e.stopPropagation(); e.preventDefault(); const k = keyOf(c); sel.has(k) ? sel.delete(k) : sel.add(k); c.classList.toggle('tpsel', sel.has(k)); orgBar(); }, true);
+  function orgBar() { obar.classList.toggle('hidden', !org); if (!org) return; const n = sel.size;
+    obar.innerHTML = `<span>${n ? `Вибрано: <b>${n}</b>` : 'Клікай по шаблонах, які хочеш перенести'}</span><span class="sp"></span><button class="b2 small" data-a="all">Вибрати всі</button><button class="b2 small" data-a="mv" ${n ? '' : 'disabled'}>Перемістити…</button>${cur === HID ? '' : `<button class="b2 small" data-a="hd" ${n ? '' : 'disabled'}>Сховати</button>`}<button class="b2 small accent" data-a="ok">Готово</button>`;
+    const q = a => obar.querySelector(`[data-a=${a}]`); q('all').onclick = () => { cardsAll().filter(c => !c.classList.contains('toff') && !c.classList.contains('hidden')).forEach(c => { sel.add(keyOf(c)); c.classList.add('tpsel'); }); orgBar(); };
+    q('mv').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); openMenu([...sel], r.left, r.bottom + 6); }; if (q('hd')) q('hd').onclick = () => put([...sel], HID); q('ok').onclick = () => { org = false; sel.clear(); draw(); }; }
+  function draw() {
+    if (!box.children.length) return; mount(); const L = cardsAll(), n = {}; L.forEach(c => { dress(c); const p = place(keyOf(c)); n[p] = (n[p] || 0) + 1; });
+    if (cur === HID && !n[HID] || cur && cur !== HID && !D.tabs.some(t => t.id === cur)) cur = '';
+    L.forEach(c => { const k = keyOf(c); c.classList.toggle('toff', place(k) !== cur); c.classList.toggle('tpsel', org && sel.has(k)); }); box.classList.toggle('orging', org);
+    const T = (p, name, cls = '') => `<button class="tptab ${cls}${p === cur ? ' on' : ''}" data-p="${esc(p)}">${esc(name)}<em>${n[p] || 0}</em></button>`;
+    bar.innerHTML = T('', 'Усі шаблони') + D.tabs.map(t => T(t.id, t.name, 'own')).join('') + (n[HID] ? T(HID, 'Сховані') : '') + `<button class="tptab add" data-add title="Створити свою вкладку">${icon('plus')} Вкладка</button><span class="sp"></span>` +
+      (cur && cur !== HID ? `<button class="tpi" data-ren title="Перейменувати вкладку">${icon('pencil')}</button><button class="tpi" data-del title="Прибрати вкладку. Шаблони повернуться до всіх">${icon('trash')}</button>` : '') + `<button class="b2 small${org ? ' accent' : ''}" data-org title="Вибрати кілька шаблонів одразу">Впорядкувати</button>`;
+    bar.querySelectorAll('[data-p]').forEach(b => { b.onclick = () => { cur = b.dataset.p; sel.clear(); draw(); };
+      b.ondragover = e => { if (!drag) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; b.classList.add('over'); }; b.ondragleave = () => b.classList.remove('over'); b.ondrop = e => { e.preventDefault(); e.stopPropagation(); if (drag) put(drag, b.dataset.p); }; });
+    const add = bar.querySelector('[data-add]'); add.onclick = () => newTab(); add.ondragover = e => { if (drag) { e.preventDefault(); add.classList.add('over'); } }; add.ondragleave = () => add.classList.remove('over'); add.ondrop = e => { e.preventDefault(); e.stopPropagation(); const k = drag; if (k) newTab(k); };
+    const ren = bar.querySelector('[data-ren]'); if (ren) { const t = D.tabs.find(x => x.id === cur), b = bar.querySelector(`[data-p="${cur}"]`);
+      ren.onclick = () => { const i = ask(t.name, v => { if (v) { t.name = v; save(); } draw(); }); b.replaceWith(i); i.focus(); i.select(); }; b.ondblclick = ren.onclick;
+      bar.querySelector('[data-del]').onclick = () => { const old = JSON.stringify(D); Object.keys(D.at).forEach(k => { if (D.at[k] === t.id) delete D.at[k]; }); D.tabs = D.tabs.filter(x => x !== t); cur = ''; save(); draw(); toastUndo(`Вкладку «${t.name}» прибрано`, () => { D = JSON.parse(old); save(); draw(); }); }; }
+    bar.querySelector('[data-org]').onclick = () => { org = !org; sel.clear(); draw(); };
+    const none = !n[cur]; empty.classList.toggle('hidden', !none); if (none) empty.innerHTML = cur ? '<b>Тут поки порожньо</b><span>Перетягни сюди шаблон зі списку «Усі шаблони» або натисни на картці ⋯</span>' : '<b>Усі шаблони розкладені по вкладках</b><span>Відкрий потрібну вкладку вгорі</span>';
+    orgBar();
+  }
+  const _rt = renderTemplates; renderTemplates = function (...a) { const r = _rt(...a); draw(); return r; };
+  let t = 0; new MutationObserver(() => { clearTimeout(t); t = setTimeout(draw, 40); }).observe(box, {childList: true});      // «Мої шаблони» дочитуються пізніше
+  draw();
 })();
 
 // ================================================================ старт
