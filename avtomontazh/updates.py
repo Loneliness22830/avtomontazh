@@ -14,7 +14,7 @@ from core import *
 from extras import *
 from rqueue import QUEUE, queue_save
 
-MODULE_VERSION = "95"
+MODULE_VERSION = "96"
 
 REPO = "Loneliness22830/avtomontazh"
 # звідки брати файли: GitHub, а якщо він недоступний — його дзеркало. Вміст однаково звіряється з контрольними сумами

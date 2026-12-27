@@ -3,7 +3,7 @@
 Окремий процес розпізнавання. Тримає моделі в пам'яті між роликами,
 отримує команди (JSON-рядки) через stdin і повідомляє прогрес через stdout.
 """
-MODULE_VERSION = "95"          # має збігатися з версією app.py
+MODULE_VERSION = "96"          # має збігатися з версією app.py
 import json
 import os
 import sys
@@ -250,7 +250,7 @@ def cmd_recognize(cid, a):
     song, start, duration = a["song"], float(a["start"]), float(a["duration"])
     st = Path(song).stat()
     key = hashlib.md5(json.dumps([str(song), st.st_size, st.st_mtime, round(start, 2), round(duration, 2),
-                                  prof, a.get("language", ""), "voc3"]).encode()).hexdigest()
+                                  prof, a.get("language", ""), "voc5"]).encode()).hexdigest()
     E.CACHE_DIR.mkdir(parents=True, exist_ok=True)
     cache = E.CACHE_DIR / f"{key}.words.json"
     # відділений голос кешується окремо від моделі розпізнавання: зміна якості чи мови — без повторного відділення
@@ -303,10 +303,10 @@ def cmd_recognize(cid, a):
                "-vn", "-af", VOICE_FILTER, "-ac", "1", "-ar", "16000", str(audio)])
         env = []
     emit(id=cid, type="stage", stage="recognize", message="Розпізнаю слова…")
-    lyrics = " ".join(E.lyrics_near(a.get("lyrics", ""), start, duration, float(a.get("total") or 0)).split())
+    hint = E.lyrics_hint(a.get("lyrics", ""), start, duration)
     kw = dict(language=a.get("language") or None, word_timestamps=True,
               beam_size=prof["beam"], best_of=1, temperature=[0.0, 0.2, 0.4],
-              condition_on_previous_text=False, initial_prompt=lyrics[:350] or None,
+              condition_on_previous_text=False, initial_prompt=hint or None,
               vad_filter=prof["separate"], vad_parameters={"min_silence_duration_ms": 500, "speech_pad_ms": 150},
               no_speech_threshold=0.75)
     extra = dict(hallucination_silence_threshold=2.0,    # не вигадувати слова у програшах
@@ -314,22 +314,35 @@ def cmd_recognize(cid, a):
     if mixed_lang(a.get("lyrics", "")) and not a.get("language"):
         extra["multilingual"] = True                      # укр. і англ. рядки в одній пісні — мова по кожному шматку
         emit(id=cid, type="progress", v=0.01, message="У тексті дві мови — розпізнаю кожен рядок своєю")
-    try:
-        segments, info = model.transcribe(str(audio), **kw, **extra)
-    except TypeError:                                     # старіша версія faster-whisper
-        extra.pop("multilingual", None)
+    def listen(**over):
+        k2, ex = {**kw, **over}, dict(extra)
         try:
-            segments, info = model.transcribe(str(audio), **kw, **extra)
-        except TypeError:
-            segments, info = model.transcribe(str(audio), **kw)
-    if not a.get("language"):
-        emit(id=cid, type="progress", v=0.02, message=f"Мова пісні: {getattr(info, 'language', '?')}")
-    words = []
-    for seg in segments:
-        for w in seg.words or []:
-            words.append({"text": w.word.strip(), "s": round(w.start, 3), "e": round(w.end, 3),
-                          "p": round(float(getattr(w, "probability", 1.0) or 0), 2)})
-        emit(id=cid, type="progress", v=min(1.0, seg.end / duration), message=seg.text.strip())
+            segments, info = model.transcribe(str(audio), **k2, **ex)
+        except TypeError:                                 # старіша версія faster-whisper
+            ex.pop("multilingual", None)
+            try:
+                segments, info = model.transcribe(str(audio), **k2, **ex)
+            except TypeError:
+                segments, info = model.transcribe(str(audio), **k2)
+        if not a.get("language"):
+            emit(id=cid, type="progress", v=0.02, message=f"Мова пісні: {getattr(info, 'language', '?')}")
+        out = []
+        for seg in segments:
+            for w in seg.words or []:
+                if E.norm(w.word):
+                    out.append({"text": w.word.strip(), "s": round(w.start, 3), "e": round(w.end, 3),
+                                "p": round(float(getattr(w, "probability", 1.0) or 0), 2)})
+            emit(id=cid, type="progress", v=min(1.0, seg.end / duration), message=seg.text.strip()[:120])
+        return out
+    words = listen()
+    # голос є, а слів майже немає — модель збилася. Пробуємо без підказки, потім ще й без вирізання тиші
+    for over in ({"initial_prompt": None}, {"initial_prompt": None, "vad_filter": False, "temperature": [0.2, 0.5, 0.8]}):
+        if not E.heard_badly(words, env, duration):
+            break
+        emit(id=cid, type="stage", stage="recognize", message="Слів почуто замало — слухаю ще раз…")
+        again = listen(**over)
+        if len(again) > len(words) or not E.heard_badly(again, env, duration):
+            words = again
     if not env:
         try:
             env = E.voice_envelope(audio)

@@ -3,7 +3,7 @@
 Рушій автомонтажу (без вікна): розпізнавання пісні, фрази, стилі й анімації тексту,
 монтаж кількох відео з переходами, прев'ю-проксі та фінальний експорт через FFmpeg.
 """
-MODULE_VERSION = "95"          # має збігатися з версією app.py
+MODULE_VERSION = "96"          # має збігатися з версією app.py
 import difflib
 import hashlib
 import json
@@ -411,19 +411,30 @@ def crop_lyrics(text, recognized, song_start=0.0, duration=0.0):
     return "\n".join(out)
 
 
-def lyrics_near(text, start, duration, total=0.0):
-    """Рядки тексту приблизно з того місця пісні, де шматок, — підказка для розпізнавання (без часу LRC)."""
-    times, lines = lrc_times(text), [ln for ln in (text or "").splitlines()]
+def lyrics_hint(text, start, duration):
+    """Підказка для розпізнавання: рядки пісні ПЕРЕД шматком. Модель вважає підказку вже записаним текстом, тому
+    самих рядків шматка в ній бути не повинно — інакше вона вирішує, що їх уже записано, і нічого не чує."""
+    times, lines = lrc_times(text), (text or "").splitlines()
+    clean = lambda ln: " ".join(clean_lyrics_text(ln).split())
     if len(times) >= 3:
-        near = [li for li, t in times.items() if start - 4 <= t <= start + duration]
-        if near:
-            return clean_lyrics_text("\n".join(lines[min(near):max(near) + 1]))
-    clean = clean_lyrics_text(text)
-    if total and start > 20 and len(clean) > 700:
-        ls = clean.splitlines()
-        k = int(len(ls) * max(0.0, start - 10) / total)
-        return "\n".join(ls[max(0, k - 2):])
-    return clean
+        inside = {" ".join(map(norm, clean(lines[li]).split())) for li, t in times.items() if start - 3 <= t <= start + duration + 1}
+        before = [clean(lines[li]) for li, t in sorted(times.items(), key=lambda x: x[1]) if t < start - 3]
+        before = [ln for ln in before if " ".join(map(norm, ln.split())) not in inside]
+        return " ".join(before[-4:])[-300:]
+    return clean(text)[:350]
+
+
+def heard_badly(words, env, duration):
+    """Чи схоже, що розпізнавання збилося: голос звучить, а слів майже немає, або те саме слово повторюється без кінця."""
+    good = [norm(w["text"]) for w in words or [] if norm(w["text"]) and len(norm(w["text"])) <= 30]
+    segs = vocal_segments(env)[0] if env else []
+    voiced = sum(b - a for a, b in segs) if segs else (0.0 if env else float(duration) * 0.5)
+    if voiced < 3:
+        return False
+    if len(good) < max(2, 0.45 * voiced):
+        return True
+    top = max(good.count(x) for x in set(good))
+    return len(good) >= 12 and top > 0.6 * len(good)
 
 
 def align_lyrics(recognized, lyrics, log=print):

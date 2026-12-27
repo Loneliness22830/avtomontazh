@@ -4,7 +4,7 @@ from core import *
 from core import _save_settings
 from library import *
 
-MODULE_VERSION = "95"
+MODULE_VERSION = "96"
 
 
 def run_lyric(req):
@@ -1839,6 +1839,10 @@ def quality_check(p):
             good.append(f"тривалість {dur:.1f} с")
         # у ліричному ролику темний кадр із дрібним текстом — задум шаблону: чорним вважаємо лише зовсім порожній кадр
         lyr = p.get("kind") == "lyric"
+        said = [{"text": w["text"]} for ph in p.get("phrases") or [] for w in ph.get("words") or []]
+        if lyr and E.heard_badly(said, p.get("env") or [], float(p.get("song_duration") or 0)):
+            issues.append({"k": "nowords", "t": "Слів майже немає, хоча голос звучить — натисни «Розпізнати ще раз» або зроби ролик заново" if said
+                           else "У ролику немає слів — зроби його ще раз"})
         r = subprocess.run([E.FFMPEG, "-hide_banner", "-nostats", "-i", str(out),
                             "-vf", f"scale=720:-2,blackdetect=d=0.4:pic_th={'0.99995' if lyr else '0.97'}:pix_th=0.08",
                             "-af", "ebur128=peak=true,silencedetect=n=-45dB:d=1.5", "-f", "null", "-"],

@@ -7,7 +7,7 @@ from library import _draw_sha
 from production import *
 from core import _save_settings
 
-MODULE_VERSION = "95"
+MODULE_VERSION = "96"
 
 
 # ============================================================ кошик ==
@@ -919,6 +919,8 @@ def selftest():
         full = "\n".join(f"[00:{i * 3:02d}.00] {t}" for i, t in enumerate(("раз два три чотири", "ми ідемо додому разом", "небо синє наче море", "ми ідемо додому разом", "кінець нашої довгої пісні")))
         part = E.crop_lyrics(full, [{"text": w} for w in "ми ідемо додому разом кінець нашої довгої пісні".split()], 9, 6)
         assert [bool(x) for x in part.splitlines()] == [False, False, False, True, True], "з тексту пісні береться не та частина"
+        lrc = "\n".join(f"[00:{i * 5:02d}.00] рядок номер {n}" for i, n in enumerate(("один", "два", "три", "чотири", "п'ять", "шість")))
+        assert "чотири" not in E.lyrics_hint(lrc, 15, 10) and "два" in E.lyrics_hint(lrc, 15, 10), "підказка містить рядки самого шматка"
         done.append("engine")
         return "усе гаразд: " + ", ".join(done)
 
