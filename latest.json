@@ -1,8 +1,8 @@
 {
  "app": "avtomontazh",
- "version": "85",
+ "version": "86",
  "date": "2026-12-27",
- "commit": "6775323fa4b3fea99ce00db504daa42f1cef370f",
+ "commit": "94f96c025537965583728abbd9da522f5f47c43a",
  "libs": 1,
  "files": {
   "README.txt": {
@@ -10,31 +10,31 @@
    "size": 2014
   },
   "app.py": {
-   "sha256": "8a2f437b9dbbfced28abe196db8b840e764564dadaaad4b4889a49525e96674e",
+   "sha256": "60d89bb16947cf730ec6a942e37dd3d060a4a25fc3b04fb561c66a7dbc6c40b7",
    "size": 7635
   },
   "build_app.py": {
-   "sha256": "2fb75cb3c7f41cac3543c784276f1635ec7c7670655067d9d50808cb40c3d2f2",
+   "sha256": "002fbf267a0604546495fbf9557b1a6395c8d3fb4d1066db9b64cd94cf704237",
    "size": 22998
   },
   "core.py": {
-   "sha256": "48291119de8d18aac72543e078029106a69e4409e476c55ddbd7d093db655ece",
+   "sha256": "219fd6105b4aecdfedd4532dd8e3289f45ab5d594779dcdbe65445b25768757f",
    "size": 28252
   },
   "desktop.py": {
-   "sha256": "3b9cb1dda57f8b8b035da593f2e43bef5e6ee5aaa80c909829c431798a383c16",
+   "sha256": "6d369f2c5144b7ab9eca4ea69595f417b12f22a2ecc021865bb7627c08f0466d",
    "size": 22664
   },
   "engine.py": {
-   "sha256": "bb369ec3b2f1e21c53b561520d8861fdd93f8c9b78c27ef5bd286ba49d64606b",
+   "sha256": "d6e5aa9379030ab32ed5033af37df45b97142c7dc20bdbea9c4c906855d24494",
    "size": 93134
   },
   "extras.py": {
-   "sha256": "1c2a1df9e1c2ae40d57f99f0bae3bee4e131d3369c09e619bc140e73a1d78542",
+   "sha256": "0b17851c5229d3e99dd21689c1c02b45110557143e008fb24012346ca041c35a",
    "size": 49937
   },
   "falign.py": {
-   "sha256": "0a1bb7268ca7a3b4938a5b0644f970fd1890d8ee39c073fd6bb7be2127c09e7f",
+   "sha256": "863dab4c50550311b37d9fb6e3561fe10bda6f548f0a88e5a058fe8e57ee41d9",
    "size": 4980
   },
   "fonts/AvtAccent-Italic.ttf": {
@@ -122,48 +122,48 @@
    "size": 155033
   },
   "library.py": {
-   "sha256": "cdcefdbdde2fc2cad8e21e37aad16fefa87b3361266bca5a445bc83f93927e82",
-   "size": 16484
+   "sha256": "ffcfd86948a5b598e409ebeaf4f7b869f831d0e6a85f533b76d4429704d47f9d",
+   "size": 17427
   },
   "lyric.py": {
-   "sha256": "d343265f52c4b763aec28b5d898eab9f63a8f384d6b54c1cfd32a0fe57e5bdda",
-   "size": 212657
+   "sha256": "a25ba464463bd51046d226b697be2fa9f2a936294389fa295d412efe35176dca",
+   "size": 214346
   },
   "production.py": {
-   "sha256": "9b26f401ae38a7a68d8190dc1c16c94ac9211e640e1f52c155a90351977a9c3c",
+   "sha256": "f6443f967d56f8897f264c27cabccbe447f02eb88c95b41e431716969c27e1ef",
    "size": 110271
   },
   "qr.py": {
-   "sha256": "b7becda7c08a8b410376a95174933850eddc0c2386bcf324de3c021292b572b2",
+   "sha256": "cf3847de12143871a0c8ad957318700022f0c34ec60e10a574d79d1542f94be5",
    "size": 7995
   },
   "remote.py": {
-   "sha256": "245cac797678be29cfc80cb6119859599109510651e70dcdb17c338e7ea75720",
+   "sha256": "224b52f8dffadcb94020ea94944a3f1a6a28ee59ab449ec37f9df25e6016ed19",
    "size": 13431
   },
   "rqueue.py": {
-   "sha256": "0732260da0dcaab6aafbdca189555d652cddcbc09590a69592a0ebcd34865991",
+   "sha256": "ff6e22632f6b5321896cee4fcab4279d496b1144a9d80eedd2888df71e4b297c",
    "size": 16728
   },
   "server.py": {
-   "sha256": "93b1296627c862fda70f5bdd75e0ffc04093222723974c484b3e021f8598be68",
-   "size": 50613
+   "sha256": "836718466fc77a6c708f6040fb29782b90a9a7a5e5a0722f2893356e9bb707c6",
+   "size": 50662
   },
   "setup_tasks.py": {
-   "sha256": "b4163d7e03104627729f846c412e71c3aba369ecf362a650b341b20296d25b44",
+   "sha256": "7ac71cdf0b2f0206ee1fa0507c83ae1e6253ecf07027f2c0f431b72912f3f310",
    "size": 11463
   },
   "styles.py": {
-   "sha256": "b7c326e25f02571e9b854bf3c9cd66886d11e34148290189256e6a9e4a2c0fa7",
-   "size": 42477
+   "sha256": "3ea4a87ef5602528c83a7f28fdfb5da550bbf754bf42fff800ea13c8e6fbabbb",
+   "size": 55700
   },
   "ui/icon.png": {
    "sha256": "73127b2b41920e37d5b3df84297863290f1127f7f74712bb7cdd551d6fb6597d",
    "size": 134084
   },
   "ui/index.html": {
-   "sha256": "b9b13224e9b3c1e25ea2c2263753e3293775757e70f588cf3ee4ca3124094f97",
-   "size": 1006717
+   "sha256": "c84c986c87254f8e55a6678b0e757e9a127fc1722d3323d94978381bddfe7fd1",
+   "size": 1007979
   },
   "ui/live/LICENSE.txt": {
    "sha256": "aee17c27c1f3adcd54e9898faa6584bf18205299a89a0cec20d95d7a3c3b68af",
@@ -186,11 +186,11 @@
    "size": 13876
   },
   "updates.py": {
-   "sha256": "b61c3fa3e28e78ad69198e2ea87405a683025fa19c0044e9d90fd502a5dd1214",
+   "sha256": "60350cf059d26b8554fa751369e96e47895a30fc925724373cb78e665139cb1e",
    "size": 19656
   },
   "worker.py": {
-   "sha256": "1027edf316acadee97147113862608b6ffef361919c761ecdf51c7bde09ead99",
+   "sha256": "88b2f1bb772ef6a08d1b79585128748b58b820c349aadc626bdf3691e2f8c4a3",
    "size": 20062
   }
  },
@@ -203,6 +203,28 @@
   "version": "75"
  },
  "history": [
+  {
+   "version": "86",
+   "date": "2026-12-27",
+   "news": [
+    [
+     "Новий шаблон «Нотки»",
+     "Ряд нот заповнюється світлом слово за словом, червоне світло дихає разом зі співом."
+    ],
+    [
+     "Новий шаблон «Екран ноутбука»",
+     "Темна кімната, на екрані ноутбука гортаються рядки, той, що звучить, світиться."
+    ],
+    [
+     "Фільтр «Нові» у шаблонах",
+     "14 нових шаблонів в одному місці. Вони вже є і в «Здивуй мене», і в «Підібрати шаблон», а їхні кольори — серед палітр."
+    ],
+    [
+     "Приклади шаблонів з'являються швидше",
+     "Спершу ті, що на екрані; після оновлення програми вони більше не робляться наново без потреби."
+    ]
+   ]
+  },
   {
    "version": "85",
    "date": "2026-12-27",
