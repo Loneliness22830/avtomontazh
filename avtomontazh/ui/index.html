@@ -1026,10 +1026,10 @@ input[type=text],input[type=search],input[type=number],select,.tin2,.sel2,.searc
 .main>.screen.on{animation:scrIn .16s ease-out}
 #sgD:not(.hidden){animation:scrIn .14s ease-out}
 @keyframes shimmer{0%{background-position:-200px 0}100%{background-position:200px 0}}
-.tpl .tv:not(.ld),.hrecent img:not(.ld),.rc img:not(.ld){background:linear-gradient(90deg,var(--el) 0px,var(--el2) 60px,var(--el) 120px) var(--el);background-size:400px 100%;animation:shimmer 1.3s linear infinite}
+.hrecent img:not(.ld),.rc img:not(.ld){background:var(--el)}
 .tpl .tv video{background:transparent}
 .tpl .tv .spin{display:none}
-@media (prefers-reduced-motion:reduce){.main>.screen.on,#sgD:not(.hidden),.tpl .tv,.hrecent img,.rc img{animation:none}}
+@media (prefers-reduced-motion:reduce){.main>.screen.on,#sgD:not(.hidden),.rw.skel *{animation:none}}
 
 /* ---------- Д26: сповіщення праворуч унизу, з іконкою ---------- */
 .toast{left:auto!important;right:20px!important;top:16px!important;bottom:auto!important;transform:translateY(-8px)!important;max-width:420px;
@@ -2323,7 +2323,7 @@ html.asleep *,html.asleep *::before,html.asleep *::after{animation:none!importan
 [data-skin=surreal] .sh{color:#f3c4b1}[data-skin=surreal] .sh :is(.hint2,.dsc3){text-transform:none;letter-spacing:0;color:var(--tx2)}
 [data-skin=surreal] :is(.b2,.btn,.primary,.navi,.setl,.tabs button,.xsi){font-size:14px}[data-skin=surreal] :is(.b2.small,.btn.mini,.edg .btn){font-size:13px}
 /* тло */
-[data-skin=surreal] body::before{filter:brightness(.8)}
+[data-skin=surreal] body::before{background:linear-gradient(rgba(0,0,0,.2),rgba(0,0,0,.2)),var(--sky) center/cover no-repeat}
 [data-skin=surreal] .win{border-radius:16px;border-color:rgba(240,190,170,.34);background:var(--glass),var(--sky) center/cover no-repeat;box-shadow:0 0 0 1px rgba(0,0,0,.4),0 0 44px -10px rgba(235,160,136,.45),0 30px 90px rgba(0,0,0,.6)}
 /* панелі: метал, рожевий обідок, тінь знизу */
 [data-skin=surreal] :is(.sec2,.qcol,.tldock,.honb,.xprev,.nightbox,.sched,.lcol,.xside,.setnav,#sResult .side,.hR .hcard,.hgrid.hlist){box-shadow:inset 0 1px 0 rgba(255,232,222,.16),0 14px 30px -18px rgba(0,0,0,.85);border-color:var(--paneb)!important}
@@ -2386,6 +2386,12 @@ html.asleep *,html.asleep *::before,html.asleep *::after{animation:none!importan
 #edTools .missinfo{grid-column:1/-1;min-width:0;margin-left:0;line-height:1.35}
 #edTools .missinfo:empty{display:none}
 #edTools .missinfo .btn{flex:none;margin-left:auto}
+
+/* v105 плавність: картки шаблонів — картинки; те, що за екраном, не малюється; список гортається окремим шаром */
+.tpl .tv{background:var(--el)}.tpl .tvi,.tpl .tvv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.tpl .tvi:not([src]){visibility:hidden}.tpl .tvv{opacity:0}.tpl .tvv.on{opacity:1}
+.tpl{content-visibility:auto;contain-intrinsic-size:auto 118px auto 262px;transition:none!important}.tpl:hover{transform:none}
+#sgDetails{will-change:transform}
 
 </style>
 </head>
@@ -4348,45 +4354,40 @@ function lookOptions(box, look, onChange, withReset) {
   }
   box.querySelectorAll('.rst').forEach(b => b.onclick = () => onChange(b.dataset.k, SG.factory[b.dataset.k]));
 }
-// --- шаблони: картки з живим прев'ю (ролик-приклад робиться один раз і зберігається)
-SG.tplUrl = {}; SG.tplQueue = null;
-async function loadTplPreviews() {
-  if (SG.tplQueue) return; SG.tplQueue = true;
-  // спершу ті картки, які зараз видно на екрані (і з вибраного фільтра), решта — потім
-  const tried = new Set(), seen = k => { const el = $(`#lkTpl .tpl[data-k="${k}"]`); if (!el || el.classList.contains('hidden')) return 2;
-    const r = el.getBoundingClientRect(); return r.width && r.bottom > 0 && r.top < innerHeight ? 0 : 1; };
-  for (;;) {
-    const left = Object.keys(SG.templates || {}).filter(k => !SG.tplUrl[k] && !tried.has(k)); if (!left.length) break;
-    const k = left.map((x, i) => [seen(x), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1])[0][2]; tried.add(k);
-    try { const r = await api('/api/template_preview', {template: k}); if (r.url) { SG.tplUrl[k] = r.url; setTplVideo(k); } } catch (e) {}
-  }
-  SG.tplQueue = null;
+// --- шаблони: на картці — готова картинка (йде разом із програмою), живий приклад один на всю галерею і лише під мишкою.
+// Раніше відео стояло в кожній картці: десятки декодерів одночасно й смикане гортання
+SG.tplUrl = {}; let tplStill = null, scrollAt = 0;
+document.addEventListener('scroll', () => { scrollAt = performance.now(); }, {capture: true, passive: true});
+async function tplClip(k) { if (!SG.tplUrl[k]) { const r = await api('/api/template_preview', {template: k}); if (r.url) SG.tplUrl[k] = r.url; } return SG.tplUrl[k]; }
+async function tplStills() {
+  if (!tplStill) try { tplStill = await (await fetch('/ui/live/thumbs.json')).json(); } catch (e) { return; }
+  $$('#lkTpl .tvi').forEach(i => { const u = tplStill[i.closest('.tpl').dataset.k]; if (u && !i.src) i.src = u; });
 }
-function setTplVideo(k) {
-  const card = $(`#lkTpl .tpl[data-k="${k}"]`); if (!card || !SG.tplUrl[k]) return;
-  const v = card.querySelector('video'); if (v.getAttribute('src') !== SG.tplUrl[k]) { v.src = SG.tplUrl[k]; v.load(); }
-  card.querySelector('.spin')?.remove();
-  v.currentTime = 3.1;
-}
+const TPV = {v: null, card: null, t: 0,
+  enter(c) { this.leave(); this.card = c; const go = async () => { if (this.card !== c) return;
+      if (performance.now() - scrollAt < 250) { this.t = setTimeout(go, 200); return; }          // картка просто проїжджає під мишкою
+      let u = null; try { u = await tplClip(c.dataset.k); } catch (e) {} if (!u || this.card !== c) return;
+      const v = this.v || (this.v = Object.assign(document.createElement('video'), {muted: true, loop: true, playsInline: true})); v.className = 'tvv'; v.onplaying = () => v.classList.add('on');
+      c.querySelector('.tvi').after(v); v.src = u; v.play().catch(() => {}); };
+    this.t = setTimeout(go, 220); },
+  leave() { clearTimeout(this.t); this.card = null; const v = this.v; if (v && v.parentNode) { v.pause(); v.removeAttribute('src'); v.load(); v.remove(); v.classList.remove('on'); } }};
 function renderTemplates() {
   const box = $('#lkTpl'); if (!box || !SG.templates) return;
   const cur = SG.look.template || 'star';
   if (!box.children.length) {
     for (const [k, t] of Object.entries(SG.templates)) {
       const b = document.createElement('div'); b.className = 'tpl'; b.dataset.k = k; b.tabIndex = 0;
-      b.innerHTML = `<div class="tv"><video muted loop playsinline preload="metadata"></video><i class="spin"></i>
+      b.innerHTML = `<div class="tv"><img class="tvi" alt="" decoding="async">
         <span class="ck">✓</span><button class="pv" title="Переглянути приклад">▶</button></div>
         <div class="tn"><b>${esc(t.name)}</b><span>${esc(t.desc)}</span></div>`;
-      const v = b.querySelector('video');
-      b.addEventListener('mouseenter', () => { if (v.src) v.play().catch(() => {}); });
-      b.addEventListener('mouseleave', () => { v.pause(); });
+      b.addEventListener('mouseenter', () => TPV.enter(b)); b.addEventListener('mouseleave', () => TPV.leave());
       b.onclick = e => { if (e.target.closest('.pv')) return; if ((SG.look.template || 'star') !== k) pickTemplate(k); };
       b.onkeydown = e => { if (e.key === 'Enter') b.click(); };
-      b.querySelector('.pv').onclick = e => { e.stopPropagation();
-        if (SG.tplUrl[k]) playVideo(SG.tplUrl[k], 'Шаблон «' + t.name + '»'); else toast('Приклад ще готується — зачекай кілька секунд'); };
-      box.appendChild(b); setTplVideo(k);
+      b.querySelector('.pv').onclick = async e => { e.stopPropagation(); const pv = e.currentTarget; if (pv.disabled) return; pv.disabled = true;
+        try { const u = SG.tplUrl[k] || (toast('Готую приклад…', 2500), await tplClip(k)); if (u) playVideo(u, 'Шаблон «' + t.name + '»'); } catch (x) { toast(x.message, 5000, true); } pv.disabled = false; };
+      box.appendChild(b);
     }
-    loadTplPreviews();
+    tplStills();
   }
   $$('#lkTpl .tpl').forEach(b => b.classList.toggle('on', b.dataset.k === cur));
 }
@@ -7724,9 +7725,9 @@ function focusMode(on) {
 // --- Д74: «Що нового» після оновлення
 (function () {
   const NEWS = [
-    ['Однакові приспіви не плутаються', 'Програма порівнює весь шматок одразу і враховує час рядків. Другий приспів більше не стає на місце першого.'],
-    ['Чесніша перевірка', 'Якщо слова збилися в купу, ролик не отримує позначку «перевірено» — програма покаже, де саме.'],
-    ['Довгі останні слова', 'Останнє слово фрази тримається, поки його справді співають.'],
+    ['Шаблони гортаються плавно', 'На картках тепер легкі картинки. Живий приклад грає лише під мишкою, а не в десятках карток одразу.'],
+    ['Спокійна сторінка не вантажить комп\'ютер', 'Прибрано невидиме мерехтіння, через яке вкладка «Вигляд» перемальовувалась безперервно.'],
+    ['Плавність у цифрах', 'У налаштуваннях, у картці «Оперативна пам\'ять», видно, скільки кадрів за секунду дає гортання.'],
   ];
   api('/api/lyric_config').then(c => {
     const v = String(c.version || ''), seen = LS.get('avt_seen_ver');
@@ -8492,7 +8493,7 @@ playVideo = function (src, title) {
   document.addEventListener('load', e => { const t = e.target; if (t.tagName === 'IMG' || t.tagName === 'VIDEO') done(t); }, true);
   document.addEventListener('error', e => { const t = e.target; if (t.tagName === 'IMG' || t.tagName === 'VIDEO') done(t); }, true);
   document.addEventListener('loadeddata', e => done(e.target), true);
-  const sweep = root => (root.querySelectorAll ? root : document).querySelectorAll('.rc img:not(.ld), .hrecent img:not(.ld), .tpl .tv:not(.ld)').forEach(el => {
+  const sweep = root => (root.querySelectorAll ? root : document).querySelectorAll('.rc img:not(.ld), .hrecent img:not(.ld)').forEach(el => {
     if (el.tagName === 'IMG' ? (el.complete && el.naturalWidth) || !el.getAttribute('src') : el.readyState >= 2) done(el); });
   let sw = false; new MutationObserver(ms => { if (!sw && ms.some(m => m.addedNodes.length)) { sw = true; setTimeout(() => { sw = false; sweep(document); }, 300); } }).observe(document.body, {childList: true, subtree: true});
   sweep(document);
@@ -10225,31 +10226,19 @@ tlTimeAt = function (clientX) {
 
 // ================================================================ менше пам'яті: зайве не вантажиться і не тримається
 (function () {
-  // --- приклади шаблонів: відео є лише в картках, які видно; список прикладів готується, коли його відкрили
-  const grid = $('#lkTpl'); let near = false;
-  const put = c => { const u = SG.tplUrl[c.dataset.k], v = c.querySelector('video'); if (u && v.getAttribute('src') !== u) { v.src = u; v.currentTime = 3.1; } if (u) c.querySelector('.spin')?.remove(); };
-  const off = c => { const v = c.querySelector('video'); if (v && v.getAttribute('src')) { v.pause(); v.removeAttribute('src'); v.load(); } };
-  const io = new IntersectionObserver(es => es.forEach(e => { const c = e.target; clearTimeout(c._t); c._on = e.isIntersecting; if (e.isIntersecting) put(c); else c._t = setTimeout(() => off(c), 5000); }), {rootMargin: '300px 0px'});
-  setTplVideo = k => { const c = $(`#lkTpl .tpl[data-k="${k}"]`); if (c && c._on) put(c); };
-  const _rt = renderTemplates; renderTemplates = function (...a) { const r = _rt(...a); if (grid) grid.querySelectorAll('.tpl').forEach(c => { if (!c._io) { c._io = true; io.observe(c); } }); return r; };
-  // --- картинка шаблону є відразу (вона йде разом із програмою), відео-приклад підвантажиться потім
-  let still = null; const stills = () => { if (still && grid) grid.querySelectorAll('.tpl').forEach(c => { const u = still[c.dataset.k], v = c.querySelector('video'); if (u && v && !v.poster) { v.poster = u; c.querySelector('.spin')?.remove(); } }); };
-  const _rt2 = renderTemplates; renderTemplates = function (...a) { const r = _rt2(...a); stills(); return r; };
-  const _lp = loadTplPreviews; loadTplPreviews = function () { if (near) return _lp(); };
-  if (grid) new IntersectionObserver(es => { const v = es.some(e => e.isIntersecting); if (v && !near) { near = true; if (!still) fetch('/ui/live/thumbs.json').then(r => r.json()).then(j => { still = j; stills(); }).catch(() => {}); loadTplPreviews(); } else if (!v) near = false; }, {rootMargin: '400px 0px'}).observe(grid);
   // --- вікно згорнуте: віддаємо все, що можна зробити знову за мить
   let zz = false, t = null, vid = null;
   const hidden = () => document.hidden || innerWidth < 90 || innerHeight < 60;
   function sleep() {
     if (zz || !hidden()) return; if ([...document.querySelectorAll('video,audio')].some(m => !m.paused && !m.muted)) { t = setTimeout(sleep, 20000); return; }   // щось грає — не чіпаємо
     zz = true; document.documentElement.classList.add('asleep'); if (!S.dirty) try { LIVE.free(); } catch (e) {}
-    document.querySelectorAll('#lkTpl .tpl').forEach(off);
+    TPV.leave();
     const v = $('#video'); if (v && v.getAttribute('src') && !S.dirty) { vid = {src: v.getAttribute('src'), t: v.currentTime}; v.removeAttribute('src'); v.load(); }
     try { api('/api/idle', {}).catch(() => {}); } catch (e) {}
   }
   function wake() { clearTimeout(t); if (!zz) return; zz = false; document.documentElement.classList.remove('asleep');
     const v = $('#video'); if (vid && v && !v.getAttribute('src')) { const b = vid; v.src = b.src; v.addEventListener('loadedmetadata', () => { v.currentTime = b.t; }, {once: true}); v.load(); } vid = null;
-    document.querySelectorAll('#lkTpl .tpl').forEach(c => { if (c._on) put(c); }); if (typeof drawTL === 'function') setTimeout(drawTL, 60); }
+    if (typeof drawTL === 'function') setTimeout(drawTL, 60); }
   const chk = () => { clearTimeout(t); if (hidden()) t = setTimeout(sleep, 8000); else wake(); };
   addEventListener('resize', chk); document.addEventListener('visibilitychange', chk);
 })();
@@ -10319,6 +10308,27 @@ tlTimeAt = function (clientX) {
 (function () {
   const i = $('#lkImg'), box = i && i.closest('.lkprev'); if (!box) return;
   i.addEventListener('load', () => { if (i.naturalWidth && i.naturalHeight) box.style.aspectRatio = `${i.naturalWidth}/${i.naturalHeight}`; });
+})();
+
+// ================================================================ плавність: справжні цифри з цього комп'ютера
+// Поки сторінка гортається, рахуємо час між кадрами. Нічого не міряється, коли ніхто не гортає.
+(function () {
+  const R = {}; let last = 0, raf = 0, prev = 0, key = '', dirty = false;
+  const where = () => { const s = document.querySelector('.main .screen.on'), id = s ? s.id : '?'; if (id !== 'secSongs') return id;
+    const st = document.querySelector('.steps3 [data-st].on'); return id + (st && !$('#sgD').classList.contains('hidden') ? '/' + st.dataset.st : ''); };
+  const slot = k => R[k] || (R[k] = {n: 0, ms: 0, slow: 0, bad: 0, max: 0, open: 0, opens: 0});
+  function frame(t) {
+    if (prev) { const d = t - prev, r = slot(key); r.n++; r.ms += d; if (d > 34) r.slow++; if (d > 100) r.bad++; if (d > r.max) r.max = Math.round(d); dirty = true; }
+    prev = t; if (performance.now() - last < 160 && !document.hidden) raf = requestAnimationFrame(frame); else { raf = 0; prev = 0; }
+  }
+  document.addEventListener('scroll', () => { last = performance.now(); if (!raf) { key = where(); prev = 0; raf = requestAnimationFrame(frame); } }, {capture: true, passive: true});
+  // від натискання в меню до намальованої сторінки
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.navi[data-sec], .steps3 [data-st], #sgList .rw'); if (!b) return; const t = performance.now();
+    requestAnimationFrame(() => requestAnimationFrame(() => { const r = slot(where()); r.open = Math.max(r.open, Math.round(performance.now() - t)); r.opens++; dirty = true; })); }, true);
+  const send = () => { if (dirty && !document.hidden) { dirty = false; api('/api/smooth', {dpr: devicePixelRatio, w: innerWidth, h: innerHeight, pages: R}).catch(() => {}); line(); } };
+  const line = () => { let n = 0, ms = 0; for (const k in R) { n += R[k].n; ms += R[k].ms; } let el = $('#smRow'); const m = $('#memCard'); if (!m || n < 60) return;
+    if (!el) { el = document.createElement('div'); el.className = 'hint2'; el.id = 'smRow'; el.style.marginTop = '10px'; m.appendChild(el); } setText(el, `Плавність гортання: ${Math.round(n / ms * 1000)} кадрів за секунду`); };
+  setInterval(send, 5000);
 })();
 
 // ================================================================ старт

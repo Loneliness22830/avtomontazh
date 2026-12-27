@@ -8,7 +8,7 @@ from extras import *
 from rqueue import *
 from updates import updates_state, updates_action, work_left
 
-MODULE_VERSION = "104"
+MODULE_VERSION = "105"
 
 
 def _desk():
@@ -419,6 +419,9 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/host/answer":              # що вибрали в діалозі Windows
                 r = self.read_json()
                 HOST["answers"][int(r.get("id") or 0)] = r.get("path") or ""
+                return self.send_json({"ok": True})
+            if u.path == "/api/smooth":                   # плавність гортання на цьому комп'ютері (лише для себе, у теці даних)
+                (E.DATA_DIR / "smooth.json").write_text(json.dumps({"version": APP_VERSION, "t": time.time(), **self.read_json()}), encoding="utf-8")
                 return self.send_json({"ok": True})
             if u.path == "/api/memory":                   # скільки пам'яті займає програма; ощадливий режим
                 r = self.read_json()
