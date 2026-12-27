@@ -2277,6 +2277,11 @@ input[type=date],input[type=time]{border:0;border-radius:var(--pill);background:
 .exv.wait .spin{display:block}.exv.wait video{opacity:.25}.exv span{display:block;text-align:center;margin-top:6px;font-size:12.5px;color:var(--tx2)}.exv span b{color:var(--tx)}
 .exn{margin-top:10px;font-size:12.5px;line-height:1.45;color:var(--tx2)}.exbt{display:flex;justify-content:center;margin-top:12px}.exbt .b2{min-width:150px;justify-content:center;text-align:center}
 .exc.fitex .exf{background:transparent}.exc.fitex .exf video{object-fit:contain}.fmtrow{border-bottom:0!important;min-height:30px!important;margin-top:6px}
+.exv em{font-style:normal;display:block;font-size:12px;opacity:.8}.exf img{width:100%;height:100%;object-fit:cover;display:block}.exv.wait img{opacity:.25}
+.exs{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:10px}.exs button{display:flex;align-items:center;justify-content:center;gap:9px;min-height:64px;padding:8px 12px;border-radius:12px;border:1px solid var(--ln);background:color-mix(in srgb,var(--tx) 5%,transparent);color:var(--tx);font:inherit;font-size:13.5px;cursor:pointer}
+.exs button.on{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 20%,transparent)}.exs button:disabled{opacity:.35;cursor:default}.exs .pl{flex:none;width:0;height:0;border:7px solid transparent;border-left:11px solid currentColor;border-right:0}.exs button.on .pl{width:11px;height:14px;border:solid currentColor;border-width:0 4px}
+.exs .spin{position:absolute;left:50%;top:50%;margin:-9px 0 0 -9px;display:none}.exs.wait .spin{display:block}.exbar{height:4px;border-radius:4px;background:color-mix(in srgb,var(--tx) 14%,transparent);margin-top:12px;overflow:hidden}.exbar i{display:block;height:100%;width:0;background:var(--ac)}
+.exs button span{display:block;text-align:left;line-height:1.3}.exs button span b{display:block;font-size:12.5px}.extx{white-space:pre-wrap;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--tx) 6%,transparent);font-size:13.5px;line-height:1.55}
 
 
 /* ================================================================ v80 СТИЛЬ «СЮРРЕАЛІЗМ»
@@ -7687,9 +7692,9 @@ function focusMode(on) {
 // --- Д74: «Що нового» після оновлення
 (function () {
   const NEWS = [
-    ['Рух слів працює в усіх шаблонах', '«Як з\'являються слова» раніше діяло лише в кількох шаблонах. Тепер проявлення, підскок, виїзд і розмиття є майже всюди.'],
-    ['Приклад для формату кадру', 'Око біля форматів покаже, як та сама пісня виглядає для TikTok, Instagram чи YouTube.'],
-    ['Зрозумілі назви шрифтів', 'Замість «Avt Cond» — «Вузький жирний», «Рукописний», «Геометричний» тощо.'],
+    ['Послухай «до» і «після»', 'Око біля 8D, slowed, тембру, гучності та інших звуків: той самий момент пісні перемикається на ходу.'],
+    ['Порівняй якість на око', 'Збільшений шматок кадру в кожній якості й приблизна вага пів хвилини відео.'],
+    ['Пояснення до розпізнавання й файлів', 'Коротко про те, що дає кожен вибір і що з\'явиться в папці ролика.'],
   ];
   api('/api/lyric_config').then(c => {
     const v = String(c.version || ''), seen = LS.get('avt_seen_ver');
@@ -9983,6 +9988,23 @@ const EX = (function () {
     'Логотип: прозорість': ['logo_op', 1, [[.6, '60%'], [.3, '30%']], 'Менше число — непомітніший логотип.'],
     'Розкладка': ['layout_mode', '', null, 'Чергування дрібних рядків і великих слів.'],
     'Текст по колу над платівкою': ['disc_ring', false, [[true, 'По колу']], 'Рядок вигинається дугою над платівкою.'],
+    'Підсилити голос': ['vboost', 0, [[.3, '30%'], [.6, '60%'], [1, '100%']], 'Голос стає гучнішим за музику. Перший раз — до хвилини: треба відділити голос.', 'snd'],
+    'Відлуння в кінці ролика': ['echo_tail', false, [[true, 'З відлунням']], 'Останні секунди звук розчиняється з луною. Слухай кінець.', 'snd'],
+    'Характер звуку': ['audio_eq', '', null, 'Той самий момент пісні з іншим тембром.', 'snd'],
+    'Гучність': ['volume', 1, [[.6, '60%'], [1.4, '140%'], [2, '200%']], 'Наскільки гучно звучить ролик.', 'snd'],
+    'Рівень гучності': ['loud', null, [[-14, 'Як у соцмережах'], [-16, 'Тихіше'], [-11, 'Гучніше']], 'До — пісня як є, після — вирівняна під стрічку.', 'snd'],
+    '8D-версія звуку': ['eight_d', null, '8d', 'Звук повільно кружляє навколо голови. Слухай у навушниках.', 'snd'],
+    'Ще версія slowed + reverb': ['slowed', false, [[true, 'slowed + reverb']], 'Повільніше, нижче, з відлунням.', 'snd'],
+    'Ще версія sped up': ['spedup', false, [[true, 'sped up']], 'Швидше й вище.', 'snd'],
+    'Ще мінусовка (MP3 без голосу)': ['minus', false, [[true, 'Без голосу']], 'Лише музика. Перший раз — до хвилини: треба відділити голос.', 'snd'],
+    'Зациклити (без стику при повторі)': ['loop', false, [[true, 'Без стику']], 'Як ролик переходить з кінця на початок, коли його крутять по колу. Слухай середину.', 'snd'],
+    'Чернетка 540p (швидко, для перевірки)': ['draft', false, [[true, 'Чернетка']], 'Кадр удвічі менший: робиться швидко, але нечіткий.', 'vq'],
+    'Розпізнавання': ['q', null, [['fast', 'Швидко', 'Мала модель. Коли текст пісні вставлено, її досить: слова вже відомі, треба лише знайти їхній час.'], ['balanced', 'Баланс', 'Більша модель. Для нечіткої вимови, хору або голосу під гучною музикою.'], ['accurate', 'Точно', 'Найбільша модель. Коли тексту немає і слова треба почути самій програмі. Найповільніше.']], 'Як уважно програма слухає пісню.', 'txt'],
+    'Точне вирівнювання тексту': ['align', null, [[0, 'Без нього', 'Програма чує слова й шукає схожі у твоєму тексті. Коли співають нечітко, час слова може бути приблизним.'], [1, 'З ним', 'Програма прикладає до голосу кожну літеру твого тексту. Потрібен повний і правильний текст.']], 'Для пісень, де слова з\'їжджають.', 'txt'],
+    'Мова пісні': ['lang', null, [[0, 'Автоматично', 'Програма сама визначає мову з перших секунд. На короткому шматку чи пісні двома мовами може помилитись.'], [1, 'Вибрана', 'Програма одразу слухає потрібною мовою. Постав, якщо слова розпізнались дивно.']], 'Якою мовою слухати.', 'txt'],
+    'Окремо лише звук': ['mp3', null, [[0, 'Без', '📁 Пісня\n   🎬 Пісня.mp4'], [1, 'З MP3', '📁 Пісня\n   🎬 Пісня.mp4\n   🎵 Пісня.mp3']], 'Що буде в папці ролика.', 'txt'],
+    'Ще формати': ['fmts', null, [[0, 'Без', '📁 Пісня\n   🎬 Пісня.mp4 · 9:16'], [1, 'З форматами', '📁 Пісня\n   🎬 Пісня.mp4 · 9:16\n   🎬 Пісня (1x1).mp4\n   🎬 Пісня (16x9).mp4']], 'Той самий ролик одразу для інших мереж, без нового розпізнавання.', 'txt'],
+    'Опис до ролика': ['desc', null, [[0, 'Приклад', 'Назва пісні — Виконавець\n«рядок із приспіву»\n#музика #lyrics']], 'Текст для публікації лежить поруч із роликом: лишається вставити.', 'txt'],
     'Показувати наступний рядок': ['next_line', false, [[true, 'З підказкою']], 'Під поточним рядком блідо видно наступний.'],
   };
   const label = r => ((r.querySelector('.bgh > span') || r.querySelector('span') || r).textContent || '').replace(/\s+/g, ' ').trim();
@@ -9992,6 +10014,7 @@ const EX = (function () {
   function options(r, d) {
     if (d[2] === 'fonts') { const cur = r.querySelector('select').value, L = ['Avt Tall', 'Avt Cond', 'Avt Round', 'Avt Geo', 'Avt Script', 'Avt Lyric Serif', 'Avt Narrow'].filter(f => (SG.fonts || []).includes(f));
       if (cur && !L.includes(cur)) L.unshift(cur); return L.map(f => [f, typeof fontName === 'function' ? fontName(f) : f]); }
+    if (d[2] === '8d') return [...r.querySelectorAll('select option')].map(o => [o.value, o.textContent]);
     if (d[2] === 'nick') return [[(LK(r).logo_text || '').trim() || '@мій_канал', 'З написом']];
     if (d[0] === 'logo_img') return [[LK(r).logo_img || '*', 'З логотипом']];
     if (d[2]) return d[2];
@@ -9999,17 +10022,34 @@ const EX = (function () {
   }
   // --- вікно
   let P = null, tok = 0;
-  function close() { if (!P) return; tok++; P.el.remove(); P.btn.classList.remove('on'); P = null; }
+  function close() { if (!P) return; stopSnd(); tok++; P.el.remove(); P.btn.classList.remove('on'); P = null; }
   async function clip(val, probe) {
     const {d, r} = P, ed = inEd(r), L = LK(r), b = {key: d[0], off: d[1], val, probe, look: L, format: L.format || 'vertical', style: ed ? S.style : S.wm};
+    if (P.kind === 'vq') { const base = VQ && VQ.cur ? {...VQ.cur} : {}; b.vq = d[0] === 'draft' ? base : {...base, [d[0].slice(3)]: val}; b.draft = d[0] === 'draft' && val; }
     if (ed) { b.pid = S.cur.pid; b.phrases = cleanPhrases(); } else { b.song = SG.sel; b.range = SG.range; b.lyrics = $('#dLyrics') ? $('#dLyrics').value : ''; }
-    return api('/api/setting_example', b);
+    return api(P.kind === 'vq' ? '/api/quality_example' : P.kind === 'snd' ? '/api/sound_example' : '/api/setting_example', b);
   }
   const box = (n) => P.el.querySelector(`.exv[data-n="${n}"]`);
-  function put(n, r) { const b = box(n), v = b.querySelector('video'); v.src = r.url; b.classList.remove('wait'); v.oncanplay = () => { v.oncanplay = null; sync(); }; }
+  function put(n, r) { const b = box(n), v = b.querySelector('video'); b.querySelector('em').textContent = r.cap || '';
+    if (r.img) { v.classList.add('hidden'); let i = b.querySelector('img'); if (!i) { i = new Image(); b.querySelector('.exf').prepend(i); } i.src = r.url; b.classList.remove('wait'); return; } v.src = r.url; b.classList.remove('wait'); v.oncanplay = () => { v.oncanplay = null; sync(); }; }
   function sync() { if (!P) return; const [a, b] = P.el.querySelectorAll('video'); if (a.readyState < 3 || b.readyState < 3) { if (a.readyState >= 3) a.play().catch(() => {}); return; }
     a.currentTime = b.currentTime = 0; a.play().catch(() => {}); b.play().catch(() => {}); }
+  // --- звук: той самий момент, «до» і «після» перемикаються на ходу
+  async function sndPick(i) {
+    const my = ++tok, o = P.opts[i]; P.i = i; P.el.querySelectorAll('.exch button').forEach((x, k) => x.classList.toggle('on', k === i)); btnUi();
+    const e = P.el, bs = e.querySelectorAll('.exs button'); bs.forEach(b => b.disabled = true); e.querySelector('.exs').classList.add('wait'); stopSnd(); bs[1].querySelector('b').textContent = o[1];
+    try { const r = await clip(o[0], o[0]); if (my !== tok || !P) return;
+      P.au = [new Audio(r.a), new Audio(r.b)]; P.k = r.k || 1; P.on = 1; P.au.forEach(a => { a.preload = 'auto'; a.loop = true; }); bs.forEach(b => b.disabled = false); e.querySelector('.exs').classList.remove('wait'); sndGo(1);
+    } catch (x) { if (my !== tok || !P) return; e.querySelector('.exs').classList.remove('wait'); const n = e.querySelector('.exn'); n.textContent = 'Не вдалось: ' + x.message; n.classList.remove('hidden'); } }
+  function stopSnd() { if (P && P.au) P.au.forEach(a => { a.pause(); a.src = ''; }); if (P) P.au = null; }
+  function sndGo(n) { if (!P || !P.au) return; const A = P.au, cur = A[P.on], same = P.on === n && !cur.paused, t = cur.currentTime * (P.on ? P.k : 1);
+    try { if (spPlaying()) spToggle(); } catch (e) {} $('#video') && $('#video').pause(); A.forEach(a => a.pause());
+    if (!same) { if (P.on !== n) A[n].currentTime = Math.max(0, n ? t / P.k : t); P.on = n; A[n].play().catch(() => {}); }
+    const my = P; P.el.querySelectorAll('.exs button').forEach((b, k) => { b.classList.toggle('on', k === n && !same); });
+    const tick = () => { if (P !== my || !P.au) return; const a = P.au[P.on], d = a.duration || 1; P.el.querySelector('.exbar i').style.width = (a.currentTime / d * 100) + '%'; if (!a.paused) requestAnimationFrame(tick); }; tick(); }
   async function pick(i) {
+    if (P.kind === 'snd') return sndPick(i);
+    if (P.kind === 'txt') { P.i = i; P.el.querySelectorAll('.exch button').forEach((x, k) => x.classList.toggle('on', k === i)); P.el.querySelector('.extx').textContent = P.opts[i][2]; btnUi(); place(); return; }
     const my = ++tok, o = P.opts[i]; P.i = i; P.el.querySelectorAll('.exch button').forEach((x, k) => x.classList.toggle('on', k === i));
     P.el.querySelector('.exv[data-n=b] b').textContent = o[1]; box('b').classList.add('wait'); btnUi();
     try {
@@ -10021,8 +10061,8 @@ const EX = (function () {
   }
   // поставити цей варіант просто з вікна — тим самим перемикачем, що й у рядку
   const ctl = r => r.querySelector('input[type=checkbox],select,input[type=range]');
-  function same(o) { const c = ctl(P.r), k = P.d[0]; if (!c) return null; const cur = LK(P.r)[k]; return c.type === 'range' ? Math.abs((+cur || 0) - o[0]) < .001 : c.type === 'checkbox' ? c.checked === o[0] : c.value === String(o[0]); }
-  function btnUi() { const b = P.el.querySelector('[data-set]'), o = P.opts[P.i], s = /^(bg_media|logo_img|logo_text|format)$/.test(P.d[0]) ? null : same(o);
+  function same(o) { const c = ctl(P.r), k = P.d[0]; if (!c) return null; const cur = k === 'volume' ? c.value / 100 : LK(P.r)[k]; return c.type === 'range' ? Math.abs((+cur || 0) - o[0]) < .001 : c.type === 'checkbox' ? c.checked === o[0] : c.value === String(o[0]); }
+  function btnUi() { if (P.kind === 'txt') return; const b = P.el.querySelector('[data-set]'), o = P.opts[P.i], s = /^(bg_media|logo_img|logo_text|format|vq_.*|loud|eight_d)$/.test(P.d[0]) ? null : same(o);
     b.classList.toggle('hidden', s === null); if (s === null) return; b.textContent = s ? (ctl(P.r).type === 'checkbox' ? 'Вимкнути' : 'Повернути як було') : (ctl(P.r).type === 'checkbox' ? 'Увімкнути' : 'Поставити'); b.classList.toggle('accent', !s); }
   function setIt() { const o = P.opts[P.i], c = ctl(P.r), s = same(o), k = P.d[0], v = s ? (SG.factory && k in SG.factory && c.type !== 'checkbox' ? SG.factory[k] : P.d[1]) : o[0], ln = label(P.r), ed = inEd(P.r);
     if (c.type === 'checkbox') c.checked = v; else if (c.type === 'range') c.value = k === 'max_words' || k === 'logo_speed' ? v : Math.round(v * 100); else c.value = v;
@@ -10038,14 +10078,18 @@ const EX = (function () {
     const [t, d] = find(r), opts = options(r, d); if (!opts.length) return;
     const el = document.createElement('div'); el.className = 'exc noic'; el.innerHTML = `<div class="exh"><b>${esc(t)}</b><button class="b2 small ghost" data-x title="Закрити (Esc)" aria-label="Закрити">✕</button></div><p>${esc(d[3])}</p>
       <div class="exch${opts.length < 2 ? ' hidden' : ''}">${opts.map(o => `<button>${esc(o[1])}</button>`).join('')}</div>
-      <div class="exg"><div class="exv wait" data-n="a"><div class="exf"><video muted loop playsinline></video><i class="spin"></i></div><span>До</span></div><div class="exv wait" data-n="b"><div class="exf"><video muted loop playsinline></video><i class="spin"></i></div><span>Після · <b></b></span></div></div>
+      <div class="exg"><div class="exv wait" data-n="a"><div class="exf"><video muted loop playsinline></video><i class="spin"></i></div><span>До<em></em></span></div><div class="exv wait" data-n="b"><div class="exf"><video muted loop playsinline></video><i class="spin"></i></div><span>Після · <b></b><em></em></span></div></div>
       <div class="exn hidden"></div><div class="exbt"><button class="b2" data-set></button></div>`;
-    document.body.appendChild(el); P = {el, r, d, opts, btn, i: 0}; btn.classList.add('on');
+    document.body.appendChild(el); P = {el, r, d, opts, btn, i: 0, kind: d[4] || ''}; btn.classList.add('on');
     const V = $('#video'), k = d[0] === 'format' ? 1 : inEd(r) ? (V.videoWidth / V.videoHeight || 9 / 16) : {classic: 4 / 3, wide: 16 / 9, square: 1, portrait: 4 / 5}[(SG.look || {}).format] || 9 / 16; el.style.setProperty('--ar', k.toFixed(4)); el.classList.toggle('wideex', k >= 1); el.classList.toggle('fitex', d[0] === 'format');
     el.querySelector('[data-x]').onclick = close; el.querySelector('[data-set]').onclick = setIt;
     el.querySelectorAll('.exch button').forEach((x, i) => x.onclick = () => pick(i));
+    if (P.kind === 'snd') { el.classList.add('exsnd'); el.querySelector('.exg').outerHTML = `<div class="exs wait"><button disabled><i class="pl"></i>До</button><button disabled><i class="pl"></i><span>Після<b></b></span></button><i class="spin"></i></div><div class="exbar"><i></i></div>`;
+      el.querySelectorAll('.exs button').forEach((b, n) => b.onclick = () => sndGo(n)); }
+    if (P.kind === 'txt') { el.classList.add('exsnd'); el.querySelector('.exg').outerHTML = '<div class="extx"></div>'; el.querySelector('.exbt').classList.add('hidden'); }
+    if (P.kind === 'vq') { el.classList.add('wideex'); el.style.setProperty('--ar', d[0] === 'vq_fps' ? el.style.getPropertyValue('--ar') : 1); }
     const c = ctl(r), cur = c && c.tagName === 'SELECT' ? opts.findIndex(o => String(o[0]) === c.value) : -1;
-    place(); pick(Math.max(0, cur));
+    place(); pick(P.kind === 'txt' && opts.length === 2 ? 1 : Math.max(0, cur));
   }
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && P) { e.stopPropagation(); close(); } }, true);
   document.addEventListener('pointerdown', e => { if (P && !P.el.contains(e.target) && !e.target.closest('.exb')) close(); }, true);
@@ -10055,7 +10099,14 @@ const EX = (function () {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'exb'; b.title = 'Подивитись: до і після'; b.setAttribute('aria-label', 'Приклад: ' + f[0]); b.innerHTML = EYE;
     b.onclick = e => { e.stopPropagation(); open(r, b); }; const s = r.querySelector('span'); s.insertAdjacentElement('afterend', b); } }
   const _lo = lookOptions; lookOptions = function (box, ...a) { _lo(box, ...a); deco(box); };
-  $$('#lkOpts,#eOpts').forEach(deco);
+  $$('#lkOpts,#eOpts,#sgD .opts2').forEach(deco); { const l = $('#stLoud'); if (l) deco(l.closest('.sec2')); }
+  // --- якість: око біля кожного з трьох рядів
+  const QV = {q: ['Якість', 'normal', 'Збільшений шматок кадру: наскільки чисті краї літер і плавні тіні.'], res: ['Розмір кадру', '1080', 'Той самий шматок кадру: більший кадр — чіткіші дрібні літери.'], fps: ['Кадрів за секунду', 30, 'Більше кадрів — плавніший рух тексту.']};
+  function decoQ() { $$('#vqSong .vqrow,#vqSet .vqrow').forEach(w => { if (w.querySelector('.exb')) return; const k = w.querySelector('.vqseg').dataset.vk, q = QV[k]; if (!q) return;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'exb'; b.title = 'Порівняти'; b.innerHTML = EYE; w.appendChild(b);
+    b.onclick = e => { e.stopPropagation(); const os = [...w.querySelectorAll('.vqseg button')].map(x => [k === 'fps' ? +x.dataset.v : x.dataset.v, x.textContent]).filter(x => String(x[0]) !== String(q[1])); D[q[0]] = ['vq_' + k, q[1], os, q[2], 'vq'];
+      const fake = {closest: s => w.closest(s), querySelector: s => s === 'span' ? {textContent: q[0]} : null, querySelectorAll: () => [], getBoundingClientRect: () => w.getBoundingClientRect(), isConnected: true}; open(fake, b); }; }); }
+  setTimeout(decoQ, 1500); setTimeout(decoQ, 5000);
   // --- формат кадру: око поруч із кнопками форматів
   const FM = [['vertical', 'TikTok 9:16'], ['portrait', 'Instagram 4:5'], ['square', 'Квадрат 1:1'], ['classic', '4:3'], ['wide', 'YouTube 16:9']];
   const fb = $('#lkFormat'); if (fb) { const w = document.createElement('div'); w.className = 'opt fmtrow'; fb.insertAdjacentElement('beforebegin', w); w.innerHTML = '<span>Формат кадру</span>';

@@ -8,7 +8,7 @@ from extras import *
 from rqueue import *
 from updates import updates_state, updates_action, work_left
 
-MODULE_VERSION = "88"
+MODULE_VERSION = "89"
 
 
 def _desk():
@@ -696,6 +696,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(snap_to_voice(self.read_json()))
             if u.path == "/api/setting_example":
                 return self.send_json(setting_example(self.read_json()))
+            if u.path == "/api/sound_example":
+                return self.send_json(sound_example(self.read_json()))
+            if u.path == "/api/quality_example":
+                return self.send_json(quality_example(self.read_json()))
             if u.path == "/api/template_preview":
                 return self.send_json(template_preview(self.read_json()))
             if u.path == "/api/lyric_preview":

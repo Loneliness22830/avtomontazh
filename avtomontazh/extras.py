@@ -7,7 +7,7 @@ from library import _draw_sha
 from production import *
 from core import _save_settings
 
-MODULE_VERSION = "88"
+MODULE_VERSION = "89"
 
 
 # ============================================================ кошик ==
@@ -552,6 +552,136 @@ def setting_example(req):
                 except OSError:
                     pass
     return {"url": f"/media/{register_file(out, 'preview')}", "note": " ".join(notes)}
+
+
+def _ex_song(req):
+    """Пісня й початок шматка для прикладу звуку: (файл, початок, скільки є далі, відділений голос, музика)."""
+    if req.get("pid") in PROJECTS:
+        p = PROJECTS[req["pid"]]
+        a, full = E.song_span(p)
+        return p["song"], a, full, p.get("vocals_wav") or "", p.get("music_wav") or ""
+    s = LIB.get(req.get("song"))
+    if not s:
+        raise ValueError("Спершу вибери пісню")
+    r = [float(x) for x in (req.get("range") or [0, 20])]
+    return s["path"], r[0], max(3.0, min(E.media_duration(s["path"]), r[1]) - r[0]), "", ""
+
+
+def sound_example(req):
+    """Один момент пісні «до» і «після»: ті самі фільтри, що й у готовому ролику. Повертає два файли однакової довжини."""
+    kind, val = str(req.get("key")), req.get("val")
+    song, a, full, voc, mus = _ex_song(req)
+    L = min(10.0, full)
+    if kind in ("vboost", "minus") and not (voc and Path(voc).exists()):
+        with LOCK:
+            if JOB["busy"]:
+                raise ValueError("зараз робиться ролик; спробуй, коли він буде готовий")
+        r = WORKER.call({"cmd": "separate", "song": song, "start": a, "duration": full}, lambda ev: None)
+        voc, mus = r.get("vocals") or "", r.get("music") or ""
+        if not (voc and Path(voc).is_file()):
+            raise ValueError("голос цього шматка відділити не вдалось")
+    # де цікавіше слухати: гучна середина шматка; кінець — для відлуння і зациклення
+    off = 0.0 if kind in ("loop",) else max(0.0, full - L) if kind == "echo_tail" else max(0.0, min(full - L, full * .35))
+    base = {"song": song, "lyric": {}, "volume": 1.0, "loudnorm": True, "loud_i": -14}
+    F = lambda p, tail="": f"[0:a]aresample=44100,{E.audio_chain(p, L, fades=kind == 'echo_tail')}{tail}[a]"
+    A = lambda src, st: ["-ss", f"{st:.3f}", "-t", f"{L:.3f}", "-i", str(src)]
+    main = A(song, a + off)
+    before, after = (main, F(base)), None
+    k = 1.0
+    if kind == "audio_eq":
+        after = (main, F({**base, "audio_eq": val}))
+    elif kind == "echo_tail":
+        after = (main, F({**base, "echo_tail": True}))
+    elif kind == "volume":
+        after = (main, F({**base, "volume": float(val)}))
+    elif kind == "loud":
+        before = (main, F({**base, "loudnorm": False}))
+        after = (main, F({**base, "loud_i": val if val == "off" else float(val), "loudnorm": val != "off"}))
+    elif kind == "vboost":
+        after = (main + A(voc, off), f"[0:a]aresample=44100[m];[1:a]aresample=44100,volume={0.15 + 0.5 * min(1.0, float(val)):.2f}[v];"
+                 f"[m][v]amix=inputs=2:duration=first:normalize=0,{E.audio_chain(base, L, fades=False)}[a]")
+    elif kind == "minus" and not (mus and Path(mus).is_file()):
+        raise ValueError("музику цього шматка відділити не вдалось")
+    elif kind == "minus":
+        after = (A(mus, off), F(base))
+    elif kind == "eight_d":
+        after = (main, F(base, "," + E.eight_d_filter(val, 3.0)))
+    elif kind in ("slowed", "spedup"):
+        v = E.SPEED_VARIANTS[kind]
+        k = v["k"]
+        after = (main, F(base, f",asetrate=44100*{k},aresample=44100{v['fx']},alimiter=limit=0.95:level=false"))
+    elif kind == "loop":                                    # кінець і одразу початок: зі стиком і без
+        x, h = E.LOOP_X, L / 2
+        end = a + full
+        seg = ["-ss", f"{end - h:.3f}", "-t", f"{h + x:.3f}", "-i", str(song), "-ss", f"{a:.3f}", "-t", f"{h:.3f}", "-i", str(song)]
+        ch = E.audio_chain(base, L, fades=False)
+        before = (seg, f"[0:a]aresample=44100,atrim=0:{h:.3f},afade=t=out:st={h - .5:.3f}:d=0.5[e];[1:a]aresample=44100,afade=t=in:d=0.3[s];[e][s]concat=n=2:v=0:a=1,{ch}[a]")
+        after = (seg, f"[0:a]aresample=44100,asplit[p][q];[p]atrim=0:{h:.3f}[e];[q]atrim={h:.3f}:{h + x:.3f},asetpts=PTS-STARTPTS,afade=t=out:d={x}[t];"
+                      f"[1:a]aresample=44100,afade=t=in:d={x}[s0];[s0][t]amix=inputs=2:duration=first:normalize=0[s];[e][s]concat=n=2:v=0:a=1,{ch}[a]")
+    if not after:
+        raise ValueError("Немає прикладу для цього налаштування")
+    d = E.DATA_DIR / "previews" / "exa"
+    d.mkdir(parents=True, exist_ok=True)
+    out = []
+    for args, graph in (before, after):
+        f = d / (hashlib.sha1(json.dumps([args, graph, "2"]).encode()).hexdigest()[:16] + ".m4a")
+        if not f.exists():
+            tmp = f.with_name(f.stem + ".part.m4a")
+            run_ff([E.FFMPEG, "-y", "-v", "error", *args, "-filter_complex", graph, "-map", "[a]", "-ac", "2", "-c:a", "aac", "-b:a", "192k", str(tmp)],
+                   "зробити приклад звуку")
+            os.replace(tmp, f)
+        out.append(f"/media/{register_file(f, 'preview')}")
+    for old in sorted(d.glob("*.m4a"), key=lambda f: f.stat().st_mtime)[:-60]:
+        try:
+            old.unlink()
+        except OSError:
+            pass
+    return {"a": out[0], "b": out[1], "k": k, "len": L}
+
+
+def quality_example(req):
+    """Справжній шматок ролика в цій якості: збільшений фрагмент кадру (картинкою) або рух (коротким відео) і вага 30 секунд."""
+    look = {**lyric_look(), **(req.get("look") or {}), "intro": False, "endcard": False}
+    vq = E.vq_clean(req.get("vq"))
+    song, a, cover = "", 0.0, ""
+    s = LIB.get(req.get("song"))
+    if s and Path(s["path"]).is_file():
+        song, a = s["path"], float((req.get("range") or [0])[0])
+        cov = COVERS / f"{req['song']}.jpg"
+        cover = str(cov) if cov.exists() else ""
+        if E.media_duration(song) - a < 2.2:
+            song = ""
+    motion = req.get("key") == "vq_fps"
+    p = E.new_project()
+    p.update(kind="lyric", song=song, song_name=s["name"] if s else "", song_start=a, song_duration=2.0, clips=[], format=req.get("format") or "vertical",
+             draft=bool(req.get("draft")), loudnorm=False, cover=cover, lyric=look, style=default_style(), phrases=_ex_phrases(req, "", 2.0), vq=vq)
+    d = E.DATA_DIR / "previews" / "exq"
+    h = hashlib.sha1(json.dumps([look, vq, p["phrases"], song, a, p["format"], p["draft"], motion, _draw_sha()], sort_keys=True, default=str).encode()).hexdigest()[:16]
+    out, info = d / (h + (".mp4" if motion else ".jpg")), d / f"{h}.json"
+    with _EX_LOCK:
+        if not (out.exists() and info.exists()):
+            d.mkdir(parents=True, exist_ok=True)
+            wd = Path(tempfile.mkdtemp(prefix="avt_exq_"))
+            v, t0 = wd / "v.mp4", time.time()
+            LY.render_lyric(p, v, wd, encoder="x264", cache_dir=wd / "segs")
+            spent = time.time() - t0
+            if motion:
+                run_ff([E.FFMPEG, "-y", "-v", "error", "-i", str(v), "-an", "-vf", "scale=-2:720", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", str(out)],
+                       "зробити приклад")
+            else:                                          # та сама ділянка кадру, розтягнута однаково — різницю видно оком
+                run_ff([E.FFMPEG, "-y", "-v", "error", "-ss", "1.2", "-i", str(v), "-frames:v", "1",
+                        "-vf", "crop=iw*0.34:iw*0.34:(iw-iw*0.34)*0.42:(ih-iw*0.34)*0.5,scale=560:560:flags=bilinear", "-q:v", "2", str(out)], "зробити приклад")
+            info.write_text(json.dumps({"mb": v.stat().st_size / 2 * 30 / 2 ** 20, "sec": spent}))
+            shutil.rmtree(wd, ignore_errors=True)
+            for old in sorted(d.glob("*.*"), key=lambda f: f.stat().st_mtime)[:-80]:
+                try:
+                    old.unlink()
+                except OSError:
+                    pass
+    j = json.loads(info.read_text())
+    mb = j["mb"]
+    return {"url": f"/media/{register_file(out, 'preview')}", "img": not motion,
+            "cap": f"30 с ≈ {mb:.0f} МБ" if mb >= 10 else f"30 с ≈ {mb:.1f} МБ".replace(".", ",")}
 
 
 # ============================================================ прев'ю 5 с зі звуком ==
