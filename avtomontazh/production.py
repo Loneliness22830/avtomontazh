@@ -4,7 +4,7 @@ from core import *
 from core import _save_settings
 from library import *
 
-MODULE_VERSION = "89"
+MODULE_VERSION = "90"
 
 
 def run_lyric(req):
@@ -976,12 +976,55 @@ def remember_edits(p):
     try:
         sid = song_id(Path(p["song"]))
         ed = song_data(sid).get("edits") or {}
-        ed[edits_key(p)] = {"phrases": p["phrases"], "time": time.time()}
+        ed[edits_key(p)] = {"phrases": p["phrases"], "time": time.time(), **({"auto": p["auto0"]} if p.get("auto0") else {})}
         if len(ed) > 8:                                   # тримаємо останні 8 шматків пісні
             ed = dict(sorted(ed.items(), key=lambda kv: -kv[1].get("time", 0))[:8])
         save_song_data(sid, edits=ed)
     except Exception as e:
         log(f"Не вдалось запам'ятати виправлення: {e}")
+
+
+def merge_edits(saved, auto, fresh):
+    """Твої правки поверх нового розпізнавання. saved — фрази, як їх залишено; auto — де слова тоді поставила програма;
+    fresh — фрази нового розпізнавання. Слова, які ти пересунула чи пересунув, лишаються на місці, решта бере новий час.
+    Поділ на фрази, текст, кольори й усе інше — зі збережених правок."""
+    import difflib
+    out = json.loads(json.dumps(saved))
+    S, A, F = _flat_words(out), [tuple(x) for x in auto], _flat_words(fresh)
+    refs = [(ph, i, w) for ph in out for i, w in enumerate(ph.get("words", [])) if str(w.get("text", "")).strip()]
+
+    def pairs(X):
+        sm = difflib.SequenceMatcher(None, [x[0] for x in S], [x[0] for x in X], autojunk=False)
+        return {b.a + k: X[b.b + k][1] for b in sm.get_matching_blocks() for k in range(b.size)}
+    a, f = pairs(A), pairs(F)
+    moved, shift = 0, {}
+    for n, (_, t) in enumerate(S):
+        if n in a and abs(t - a[n]) > 0.035:
+            moved += 1
+        elif n in a and n in f:
+            shift[n] = f[n] - t
+    t_prev = 0.0
+    for n, (ph, i, w) in enumerate(refs):
+        d = shift.get(n, 0.0)
+        if d:
+            for k in ("s", "e", "show", "hide"):
+                if w.get(k) is not None:
+                    w[k] = round(float(w[k]) + d, 3)
+        if float(w.get("s", 0)) < t_prev:                  # порядок слів важливіший
+            w["s"] = round(t_prev, 3)
+        w["e"] = round(max(float(w.get("e", 0)), float(w["s"]) + 0.05), 3)
+        t_prev = float(w["s"]) + 0.03
+        if i == 0:
+            ph["start"] = round(float(ph["start"]) + d, 3)
+        if w is ph["words"][-1]:
+            ph["end"] = round(float(ph["end"]) + d, 3)
+    for k, ph in enumerate(out):                           # краї фраз: не раніше слів і не поверх наступної фрази
+        if ph.get("words"):
+            ph["start"] = min(float(ph["start"]), float(ph["words"][0]["s"]))
+            ph["end"] = max(float(ph["end"]), float(ph["words"][-1]["s"]) + 0.12)
+        if k and float(out[k - 1]["end"]) > float(ph["start"]):
+            out[k - 1]["end"] = round(max(float(out[k - 1]["start"]) + 0.1, float(ph["start"])), 3)
+    return out, moved, len(shift)
 
 
 def use_saved_edits(p):
@@ -993,6 +1036,12 @@ def use_saved_edits(p):
     except Exception:
         got = None
     if got and got.get("phrases"):
+        p["auto0"] = _flat_words(p.get("phrases") or [])   # де слова поставила б програма зараз
+        if got.get("auto") and p.get("phrases"):
+            p["phrases"], moved, fresh = merge_edits(got["phrases"], got["auto"], p["phrases"])
+            p["used_edits"] = moved or "text"
+            log(f"Взято твої правки: пересунутих слів {moved}, решта {fresh} — з нового розпізнавання.")
+            return True
         p["phrases"] = json.loads(json.dumps(got["phrases"]))
         p["used_edits"] = True
         log("Використано твої попередні виправлення часу слів для цього шматка.")
@@ -1719,6 +1768,7 @@ def apply_learn(p):
         p["learn_bias"] = round(b, 3)
         log(f"Слова зсунуто на {b:+.2f} с — так ти зазвичай їх правиш.")
     p["auto_shown"] = _flat_words(p.get("phrases") or [])
+    p["auto0"] = list(p["auto_shown"])
 
 
 def learn_from_edits(p, new_ph):

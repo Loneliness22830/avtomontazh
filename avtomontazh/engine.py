@@ -3,7 +3,7 @@
 Рушій автомонтажу (без вікна): розпізнавання пісні, фрази, стилі й анімації тексту,
 монтаж кількох відео з переходами, прев'ю-проксі та фінальний експорт через FFmpeg.
 """
-MODULE_VERSION = "89"          # має збігатися з версією app.py
+MODULE_VERSION = "90"          # має збігатися з версією app.py
 import difflib
 import hashlib
 import json
@@ -433,6 +433,77 @@ def vocal_segments(env, hop=ENV_HOP):
 LINE_LEAD = -0.04         # рядок на екрані — на мить раніше за голос: так його встигають прочитати
 
 
+def borrow_repeats(words, env, hop=ENV_HOP):
+    """Рядок, що повторюється (приспів), співають майже однаково. Якщо в одному з повторів слова почуто погано,
+    їхній час береться з того повтору, який почуто чітко: знаходимо, наскільки зсунута та сама мелодія голосу,
+    і переносимо звідти лише невпевнені слова. Чітко почуті слова не чіпаємо."""
+    if not env or not words:
+        return words
+    lines = {}
+    for i, w in enumerate(words):
+        if w.get("line") is not None:
+            lines.setdefault(w["line"], []).append(i)
+    groups = {}
+    for ln, idx in lines.items():
+        key = tuple(norm(words[i]["text"]) for i in idx)
+        if len(key) >= 3:
+            groups.setdefault(key, []).append(idx)
+    sure = lambda w: not w.get("miss") and float(w.get("p") or 1.0) >= 0.5
+    out = [dict(w) for w in words]
+    for g in groups.values():
+        if len(g) < 2:
+            continue
+        rate = lambda idx: sum(sure(words[i]) for i in idx) / len(idx)
+        src = max(g, key=rate)
+        if rate(src) < 0.75:
+            continue
+        for idx in g:
+            weak = [k for k, i in enumerate(idx) if not sure(words[i])]
+            if idx is src or not weak or rate(idx) > rate(src) - 0.2:
+                continue
+            a0, a1 = float(words[src[0]]["s"]), float(words[src[-1]]["e"])
+            k0, k1 = int(a0 / hop), min(len(env), int(a1 / hop))
+            A = env[k0:k1]
+            if len(A) < 40:
+                continue
+            lo = float(words[idx[0] - 1]["e"]) if idx[0] else 0.0
+            hi = float(words[idx[-1] + 1]["s"]) if idx[-1] + 1 < len(words) else len(env) * hop
+            guess = [float(words[i]["s"]) - float(words[j]["s"]) for i, j in zip(idx, src) if sure(words[i]) and sure(words[j])]
+            mid = sorted(guess)[len(guess) // 2] if guess else float(words[idx[0]]["s"]) - a0
+            span = 0.35 if guess else 1.2
+            ma = sum(A) / len(A)
+            da = [x - ma for x in A]
+            na = sum(x * x for x in da) ** 0.5 or 1.0
+            best = (-1.0, 0.0)
+            for st in range(int((a0 + mid - span) / hop), int((a0 + mid + span) / hop) + 1):
+                if st < max(0, int((lo - 0.25) / hop)) or st + len(A) > min(len(env), int((hi + 0.4) / hop) + 1):
+                    continue
+                B = env[st: st + len(A)]
+                mb = sum(B) / len(B)
+                nb = sum((y - mb) ** 2 for y in B) ** 0.5 or 1.0
+                c = sum(x * (y - mb) for x, y in zip(da, B)) / (na * nb)
+                best = max(best, (c, st * hop - a0))
+            if best[0] < 0.75:                             # співають інакше — не вигадуємо
+                continue
+            d = best[1]
+            for k in weak:
+                i, j = idx[k], src[k]
+                if not sure(words[j]):
+                    continue
+                s_, e_ = float(words[j]["s"]) + d, float(words[j]["e"]) + d
+                left = float(out[i - 1]["s"]) + 0.08 if i else 0.0
+                right = float(out[i + 1]["e"]) - 0.05 if i + 1 < len(out) else len(env) * hop
+                s_ = max(left, s_)
+                if s_ >= right - 0.05:
+                    continue
+                if i and float(out[i - 1]["e"]) > s_:
+                    out[i - 1]["e"] = round(s_, 3)
+                if i + 1 < len(out) and float(out[i + 1]["s"]) < e_ and k + 1 not in weak:
+                    e_ = max(s_ + 0.06, float(out[i + 1]["s"]))
+                out[i].update(s=round(s_, 3), e=round(max(e_, s_ + 0.06), 3), borrowed=True)
+    return out
+
+
 def line_onsets(words, env, hop=ENV_HOP, lead=0.0):
     """Розпізнавання ставить початок слова впритул до кінця попереднього, навіть коли між рядками є вдих: «You» нібито
     звучить пів секунди. Кінець слова надійний, тож шукаємо всередині такого задовгого слова паузу й справжній вступ
@@ -513,12 +584,48 @@ def refine_timings(words, env, hop=ENV_HOP):
     if not segs or not words:
         return words
     n = len(env)
+    # тихе, але впевнено почуте слово («And you…» пошепки перед гучним рядком) не дотягує до порога гучності, і раніше
+    # його переносило на наступний гучний спів, на пів секунди далі. Якщо там справді є голос — це окремий відрізок
+    quiet = []
+    for w in words:
+        s, e = float(w["s"]), float(w["e"])
+        if w.get("miss") or float(w.get("p") or 0) < 0.6 or any(a - 0.12 <= s < b for a, b in segs):
+            continue
+        i0, i1 = max(0, int((s - 0.1) / hop)), min(n, int((e + 0.05) / hop))
+        if i1 - i0 < 6:
+            continue
+        k = max(range(i0, i1), key=lambda q: env[q])
+        lo = min(env[max(0, i0 - 25): k + 1])
+        if env[k] < thr["off"] - 9 or env[k] - lo < 6:
+            continue
+        st = k
+        while st > i0 and env[st - 1] > lo + 0.4 * (env[k] - lo):
+            st -= 1
+        nxt = min((a for a, b in segs if a > s), default=n * hop)
+        if nxt - st * hop > 0.12:
+            quiet.append([st * hop, min(max(e, st * hop + 0.1), nxt)])
+    if quiet:
+        merged = []
+        for a, b in sorted(segs + quiet):
+            if merged and a < merged[-1][1]:
+                a = merged[-1][1]
+            if b - a > 0.03:
+                merged.append([a, b])
+        segs = merged
 
-    def seg_after(t):
-        for a, b in segs:
-            if b > t + 0.02:
-                return a, b
-        return None
+    def after_breath(w, a):
+        """Вдих перед словом теж звучить, а між ним і словом — провал. Слово починається після провалу."""
+        s = float(w["s"])
+        if s - a < 0.2 or float(w.get("p") or 0) < 0.6:
+            return a
+        i0, i1 = int(a / hop), min(n, int((s + 0.12) / hop))
+        top = max(env[i0: min(n, int((float(w["e"])) / hop) + 1)] or [-99])
+        k = min(range(i0, i1), key=lambda q: (env[q], -q))
+        if k - i0 < 4 or top - env[k] < 18 or top - max(env[i0:k]) < 7:
+            return a
+        while k < i1 and env[k] < top - 14:
+            k += 1
+        return max(a, min(s + 0.05, k * hop))
 
     # 1) кожне слово — у відрізок голосу; слово в програші переноситься на найближчий спів далі
     placed = []
@@ -548,7 +655,8 @@ def refine_timings(words, env, hop=ENV_HOP):
         a, b = segs[idx]
         G = groups[idx]
         if G[0].get("on") is None and G[0]["s"] - a < 0.6:
-            G[0]["s"] = soft_start(G[0]["text"], a, env, hop, float(G[0]["s"]))
+            a1 = after_breath(G[0], a)
+            G[0]["s"] = soft_start(G[0]["text"], a1, env, hop, float(G[0]["s"])) if a1 == a else a1
         starts = [G[0]["s"]]
         # очікувані початки: від розпізнавання, а якщо слова «злиплись» — пропорційно довжині слів
         exp = [max(starts[0], min(b - 0.05, float(w["s"]))) for w in G]
@@ -690,7 +798,7 @@ def words_to_phrases(words, total, max_words=3, max_chars=24, lyrics="", env=Non
     if lyrics.strip() and words:
         words = clean_words(align_lyrics(words, parse_lyrics(lyrics)), ml)
     # після точного вирівнювання час слів уже точний — не «підправляємо» його за гучністю
-    words = order_words(refine_timings(line_onsets(words, env, lead=lead), env or []) if refine else words)
+    words = order_words(refine_timings(borrow_repeats(line_onsets(words, env, lead=lead), env), env or []) if refine else words)
     chunks = build_chunks(words, max_words, max_chars)
     phrases = []
     for ci, ch in enumerate(chunks):
