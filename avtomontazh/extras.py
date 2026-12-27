@@ -7,7 +7,7 @@ from library import _draw_sha
 from production import *
 from core import _save_settings
 
-MODULE_VERSION = "93"
+MODULE_VERSION = "94"
 
 
 # ============================================================ кошик ==
@@ -145,34 +145,83 @@ def trash_purge(all_=False):
 
 
 # ============================================================ текст пісні з інтернету ==
+_LS_TEMPO = re.compile(r"\b(sped|speed|spedup|slowed|slow|nightcore|пришвидшен\w*|прискорен\w*|сповільнен\w*)\b", re.I)
+_LS_JUNK = re.compile(r"\b(sped|speed|slowed)[ -]?(up|down)?\b|\bspedup\b|\bnightcore\b|\breverb\b|\bofficial\b|\blyrics?\b|\b(audio|video)\b|\s(feat|ft)\.?\s.*$", re.I)
+
+
+def _ls_clean(t):
+    t = re.sub(r"[\(\[].*?[\)\]]", " ", t.replace("_", " "))
+    return re.sub(r"\s+", " ", _LS_JUNK.sub(" ", t)).strip(" -–—.,")
+
+
+def _ls_norm(t):
+    return re.sub(r"[^\w]+", " ", _ls_clean(t or "").lower().replace("’", "").replace("'", "").replace("`", "")).split()
+
+
+def scale_lrc(text, k):
+    """Час рядків LRC, помножений на k: для пришвидшених і сповільнених версій пісні."""
+    def one(m):
+        t = (int(m[1]) * 60 + float(m[2].replace(":", "."))) * k
+        return f"[{int(t // 60):02d}:{t % 60:05.2f}]"
+    return re.sub(r"\[(\d{1,3}):(\d{2}(?:[.:]\d{1,3})?)\]", one, text)
+
+
 def lyrics_search(sid):
-    """Шукає текст пісні на lrclib.net (безкоштовна відкрита база текстів, без реєстрації)."""
+    """Шукає текст пісні на lrclib.net (безкоштовна відкрита база текстів, без реєстрації).
+    Назва файлу буває «виконавець - пісня» і навпаки, тому пробуємо обидва порядки, а потім усю назву разом."""
     import urllib.parse
     s = LIB.get(sid)
     if not s:
         raise ValueError("Пісню не знайдено")
     stem = Path(s["name"]).stem
-    artist, title = (stem.split(" - ", 1) if " - " in stem else ("", stem))
-    title = re.sub(r"\s*[\(\[].*?[\)\]]", "", title).strip() or title
-    q = {"track_name": title}
-    if artist.strip():
-        q["artist_name"] = artist.strip()
-    url = "https://lrclib.net/api/search?" + urllib.parse.urlencode(q)
-    try:
-        with urlopen(Request(url, headers={"User-Agent": f"Avtomontazh/{APP_VERSION} (desktop lyric video app)"}), timeout=12) as r:
-            data = json.loads(r.read().decode("utf-8"))
-    except Exception as e:
-        raise ValueError(f"Не вдалось з'єднатись із базою текстів (lrclib.net): {e}. Перевір інтернет.")
+    parts = [x for x in (_ls_clean(x) for x in stem.split(" - ")) if x]
+    whole = " ".join(parts) or stem
+    tries = [{"track_name": parts[1], "artist_name": parts[0]}, {"track_name": parts[0], "artist_name": parts[1]}] if len(parts) > 1 else [{"track_name": whole}]
+    tries.append({"q": whole})
+    data, seen, err, answered = [], set(), None, False
+    for q in tries:
+        try:
+            with urlopen(Request("https://lrclib.net/api/search?" + urllib.parse.urlencode(q),
+                                 headers={"User-Agent": f"Avtomontazh/{APP_VERSION} (desktop lyric video app)"}), timeout=12) as r:
+                got = json.loads(r.read().decode("utf-8"))
+            answered = True
+        except Exception as e:
+            err = e
+            continue
+        for d in got or []:
+            if d.get("id") not in seen:
+                seen.add(d.get("id"))
+                data.append(d)
+        if len(data) >= 3:
+            break
+    if not answered:
+        raise ValueError(f"Не вдалось з'єднатись із базою текстів (lrclib.net): {err}. Перевір інтернет.")
+    D, tempo, want = float(s.get("duration") or 0), bool(_LS_TEMPO.search(stem)), set(_ls_norm(stem))
     out = []
-    for d in data[:8]:
+    for d in data:
         plain = (d.get("plainLyrics") or "").strip()
         synced = (d.get("syncedLyrics") or "").strip()
         if not plain and synced:
             plain = "\n".join(re.sub(r"^(\[[^\]]*\])+", "", ln).strip() for ln in synced.splitlines())
-        if plain:
-            out.append({"artist": d.get("artistName", ""), "title": d.get("trackName", ""), "album": d.get("albumName", ""),
-                        "duration": d.get("duration") or 0, "lyrics": plain.strip(), "synced": synced})
-    return {"query": f"{artist.strip()} — {title}".strip(" —"), "items": out}
+        if not plain:
+            continue
+        dd = float(d.get("duration") or 0)
+        k = D / dd if D and dd else 1.0
+        note, off = "", abs(D - dd) if D and dd else 9.0
+        other = bool(_LS_TEMPO.search(f"{d.get('trackName') or ''} {d.get('albumName') or ''}"))
+        if synced and off > 2.5:
+            # інша версія пісні: чужий час рядків лише зіпсував би розстановку. Пришвидшену чи сповільнену — перераховуємо
+            if (tempo or other) and 0.6 < k < 1.7:
+                synced, note, off = scale_lrc(synced, k), "час рядків підігнано під твою версію", 2.5
+            else:
+                synced, note = "", "інша тривалість, тому лише текст"
+        have = set(_ls_norm(f"{d.get('artistName') or ''} {d.get('trackName') or ''}"))
+        name = len(want & have) / max(1, len(want | have))
+        out.append((-round(name, 1), off > 2.5, not synced, off,
+                    {"artist": d.get("artistName") or "", "title": d.get("trackName") or "", "album": d.get("albumName") or "",
+                     "duration": dd, "lyrics": plain, "synced": synced, "note": note}))
+    out.sort(key=lambda x: x[:4])
+    return {"query": " — ".join(parts) or stem, "items": [x[4] for x in out[:8]]}
 
 
 # ============================================================ розпізнати один рядок ==

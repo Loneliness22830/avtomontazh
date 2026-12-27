@@ -5318,7 +5318,7 @@ async function recognizeLine(i, btn) {
       <div class="rowf" style="margin-top:12px"><span class="sp"></span><button class="b2">Скасувати</button><button class="b2 accent">Вставити цей текст</button></div></div>`;
     const list = d.querySelector('.lyrlist'), prev = d.querySelector('.lyrprev'); let cur = 0;
     const pick = k => { cur = k; prev.textContent = r.items[k].lyrics; list.querySelectorAll('div').forEach((x, j) => x.classList.toggle('on', j === k)); };
-    r.items.forEach((it, k) => { const x = document.createElement('div'); x.innerHTML = `<b>${esc(it.title)}</b><span>${esc(it.artist)}${it.duration ? ' · ' + fmt0(it.duration) : ''}</span>`; x.onclick = () => pick(k); list.appendChild(x); });
+    r.items.forEach((it, k) => { const x = document.createElement('div'); x.innerHTML = `<b>${esc(it.title)}</b><span>${esc(it.artist)}${it.duration ? ' · ' + fmt0(it.duration) : ''}${it.synced ? ' · є час рядків' : ''}</span>${it.note ? `<span>${esc(it.note)}</span>` : ''}`; x.onclick = () => pick(k); list.appendChild(x); });
     pick(0);
     const [no, yes] = d.querySelectorAll('.rowf button'); no.onclick = () => d.remove(); d.onclick = e => { if (e.target === d) d.remove(); };
     yes.onclick = () => { $('#dLyrics').value = r.items[cur].synced || r.items[cur].lyrics; $('#dLyrics').dispatchEvent(new Event('input')); d.remove(); toast('Текст вставлено — перевір і натисни «Зберегти»'); };
@@ -7714,10 +7714,8 @@ function focusMode(on) {
 // --- Д74: «Що нового» після оновлення
 (function () {
   const NEWS = [
-    ['Більше місця для відео', 'У редакторі на екрані ноутбука відео тепер більше, а рідкісні кнопки сховані за «Ще».'],
-    ['Нова довідка', 'Короткі відповіді за темами й пошук замість довгого списку.'],
-    ['Простіші слова', 'Прибрано технічні терміни, усі кнопки мають однакові значки.'],
-    ['Новий інсталятор', 'Програма одразу встановлюється з усіма 14 новими шаблонами.'],
+    ['Пошук тексту знаходить більше', 'Працює і тоді, коли файл названо «пісня - виконавець», і коли в назві є «Sped Up».'],
+    ['Час рядків під твою версію', 'Для пришвидшених і сповільнених пісень час рядків перераховується. Час від іншої версії більше не збиває слова.'],
   ];
   api('/api/lyric_config').then(c => {
     const v = String(c.version || ''), seen = LS.get('avt_seen_ver');
@@ -9703,7 +9701,7 @@ if ($('#lkOpts') && SG.look) renderLook();
       q('[data-n]').textContent = !n ? 'Без тексту слова візьмуться лише з розпізнавання.' : few ? `Слів: ${n}. Для пісні на ${fmt0(D)} це мало — схоже, тут лише частина тексту.` : `Слів: ${n}${lrc ? ' · є час рядків, він допоможе точності' : ''}.`; q('[data-n]').classList.toggle('warnt', few); };
     ta.oninput = note; note();
     q('[data-web]').onclick = async e => { const b = e.currentTarget, was = b.innerHTML; b.disabled = true; b.innerHTML = '<i class="spin"></i> Шукаю…';
-      try { const r = await api('/api/lyrics_search', {song: sid}); const it = [...(r.items || [])].sort((x, y) => Math.abs((x.duration || 1e6) - D) - Math.abs((y.duration || 1e6) - D) || (y.synced ? 1 : 0) - (x.synced ? 1 : 0))[0];
+      try { const r = await api('/api/lyrics_search', {song: sid}); const it = (r.items || [])[0];
         if (!it) toast(`Текст «${r.query}» не знайдено — встав його вручну`, 6000); else { ta.value = it.synced || it.lyrics; note(); toast(`Вставлено: ${it.artist} — ${it.title}. Перевір, чи це та пісня`, 6000); } }
       catch (x) { toast(x.message, 6000, true); } finally { b.disabled = false; b.innerHTML = was; } };
     const body = () => { const b = lyricBody(); delete b.range; return {...b, song: sid, range: [0, D], full: true, lyrics: ta.value, format: fmt, draft: false, loop: false, extra_formats: [], lyric: {...b.lyric, format: fmt, endcard: q('[data-end]').checked}}; };
