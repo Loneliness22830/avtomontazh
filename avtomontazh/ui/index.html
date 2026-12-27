@@ -2282,6 +2282,7 @@ input[type=date],input[type=time]{border:0;border-radius:var(--pill);background:
 .exs button.on{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 20%,transparent)}.exs button:disabled{opacity:.35;cursor:default}.exs .pl{flex:none;width:0;height:0;border:7px solid transparent;border-left:11px solid currentColor;border-right:0}.exs button.on .pl{width:11px;height:14px;border:solid currentColor;border-width:0 4px}
 .exs .spin{position:absolute;left:50%;top:50%;margin:-9px 0 0 -9px;display:none}.exs.wait .spin{display:block}.exbar{height:4px;border-radius:4px;background:color-mix(in srgb,var(--tx) 14%,transparent);margin-top:12px;overflow:hidden}.exbar i{display:block;height:100%;width:0;background:var(--ac)}
 .exs button span{display:block;text-align:left;line-height:1.3}.exs button span b{display:block;font-size:12.5px}.extx{white-space:pre-wrap;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--tx) 6%,transparent);font-size:13.5px;line-height:1.55}
+.lkmove{display:flex;gap:6px;margin-bottom:12px}.lkmove select{flex:1;min-width:0}.abnav{display:flex;gap:6px;margin-bottom:8px}.abnav select{flex:1;min-width:0}.ab2 figure{width:var(--abw,250px);justify-self:center}.ab2 .accent{justify-content:center;text-align:center}.ab2 .exv{margin-bottom:10px}
 
 
 /* ================================================================ v80 СТИЛЬ «СЮРРЕАЛІЗМ»
@@ -7692,9 +7693,9 @@ function focusMode(on) {
 // --- Д74: «Що нового» після оновлення
 (function () {
   const NEWS = [
-    ['Тихі слова й вдихи більше не збивають час', 'Слово пошепки раніше чекало на гучне, а вдих рахувався за початок слова. Перевірено на семи піснях із твоїх роликів.'],
-    ['Приспів допомагає сам собі', 'Якщо в одному повторі рядок почуто погано, а в іншому чітко, час береться з чіткого.'],
-    ['Твої правки часу живуть розумніше', 'Запам\'ятовуються лише слова, які пересунуто вручну. Решта бере новий, точніший час розпізнавання.'],
+    ['Прилипає до голосу', 'Тягнеш фразу чи її край на шкалі, і вона сама стає на вступ голосу. Зелена лінія показує де. Alt — без прилипання.'],
+    ['Оформлення з іншого ролика', 'У редакторі, «Оформлення як у…»: шаблон, кольори, шрифти й ефекти переходять одним вибором. Є й копіювання.'],
+    ['«A / B» у русі', 'Два шаблони поруч живими роликами на твоєму тексті, стрілками можна гортати.'],
   ];
   api('/api/lyric_config').then(c => {
     const v = String(c.version || ''), seen = LS.get('avt_seen_ver');
@@ -10115,6 +10116,79 @@ const EX = (function () {
   return {close, open, deco, D, find};
 })();
 if ($('#lkOpts') && SG.look) renderLook();
+
+// ================================================================ прилипання до голосу (точніше), перенесення оформлення, два шаблони в русі
+// --- межі голосу: вступ і кінець — різні точки; дрібні розриви й короткі сплески не рахуються
+voiceEdges = function () {
+  const env = S.cur && S.cur.env; if (!env || !env.length) return [];
+  if (S.cur._edges2) return S.cur._edges2;
+  const H = 0.02, srt = [...env].sort((a, b) => a - b), lo = srt[Math.floor(srt.length * .1)], hi = srt[Math.floor(srt.length * .95)], on = lo + Math.max(9, .32 * (hi - lo)), off = on - 4;
+  let seg = [], cur = -1; env.forEach((v, i) => { if (cur < 0 && v >= on) cur = i; else if (cur >= 0 && v < off) { seg.push([cur, i]); cur = -1; } }); if (cur >= 0) seg.push([cur, env.length]);
+  const m = []; for (const s of seg) { const p = m[m.length - 1]; if (p && s[0] - p[1] <= 7) p[1] = s[1]; else m.push([...s]); }
+  const out = []; m.filter(s => s[1] - s[0] >= 3).forEach(([a, b]) => { out.push({t: a * H, k: 'a'}, {t: b * H, k: 'b'}); });
+  for (let i = 5; i < env.length - 5; i++) if (env[i] <= env[i - 1] && env[i] < env[i + 1] && Math.min(Math.max(...env.slice(i - 5, i)), Math.max(...env.slice(i + 1, i + 6))) - env[i] >= 5) out.push({t: i * H, k: 'd'});   // провал між словами
+  return (S.cur._edges2 = out);
+};
+tlTimeAt = function (clientX) {
+  const t = _tlTimeAt0(clientX), d = TL.drag; TL.snapT = null;
+  if (!d || d.kind === 'seek' || ALT || d.t0 == null) return t;
+  const ed = voiceEdges(); if (!ed.length) return t;
+  // край фрази чи слова; коли тягнеш цілком — прилипає початок
+  const whole = !d.edge, start = whole || d.edge === 'a', orig = d.kind === 'p' ? (start ? d.p0.start : d.p0.end) : (start ? d.a0 : d.b0), want = orig + (t - d.t0), tol = 9 / tlPps();
+  let best = null, bw = 0;
+  for (const e of ed) { if (e.k !== 'd' && e.k !== (start ? 'a' : 'b')) continue;
+    const v = start && e.k === 'a' ? Math.max(0, e.t - 0.04) : e.t, q = Math.abs(v - want) * (e.k === 'd' ? 1.8 : 1);   // справжній вступ сильніший за провал; рядок — на мить раніше за голос
+    if (q <= tol && (best == null || q < bw)) { best = v; bw = q; } }
+  if (best == null) return t; TL.snapT = best; return d.t0 + (best - orig);
+};
+{ const _d = drawTL; drawTL = function (...a) { const r = _d(...a);
+  if (TL.drag && TL.snapT != null) { const c = $('#tlCanvas'), g = c.getContext('2d'), dpr = devicePixelRatio || 1, x = TL.snapT * tlPps() - TL.off; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#5ce08a'; g.fillRect(x - 1, 0, 2, c.offsetHeight);
+    g.font = '600 10px Segoe UI, system-ui'; const w = g.measureText('голос').width + 10; g.beginPath(); g.roundRect(x + 4, 1, w, 14, 4); g.fill(); g.fillStyle = '#04240f'; g.fillText('голос', x + 9, 12); }
+  return r; };
+  window.addEventListener('mouseup', () => { if (TL.snapT != null) { TL.snapT = null; setTimeout(drawTL, 0); } }); }
+
+// --- оформлення з іншого ролика: просто в редакторі
+(function () {
+  const th = $('#eThemes'); if (!th) return; const pane = th.parentElement;
+  const el = document.createElement('div'); el.className = 'lkmove'; el.innerHTML = `<select class="fsel" title="Шаблон, кольори, шрифти й ефекти стануть як у вибраному ролику. Текст і час слів лишаться твої"><option value="">Оформлення як у…</option></select><button class="b2 small" data-c title="Запам'ятати оформлення цього ролика">Копіювати</button><button class="b2 small" data-v title="Застосувати скопійоване">Вставити</button>`;
+  pane.prepend(el); const sel = el.querySelector('select'), bv = el.querySelector('[data-v]');
+  const saved = () => { try { return JSON.parse(LS.get('avt_lookclip') || 'null'); } catch (e) { return null; } };
+  const ui = () => { const s = saved(); bv.disabled = !s; bv.title = s ? `Застосувати оформлення з «${s.name}»` : 'Спершу натисни «Копіювати» в іншому ролику'; };
+  function put(look, name) { if (!S.cur || !S.lyricEdit) return; const keep = {}; for (const k of ['max_words', 'format']) if (k in S.lyricEdit) keep[k] = S.lyricEdit[k];
+    const L = {...look}; delete L.format; S.lyricEdit = {...S.lyricEdit, ...L, ...keep}; fillLyricPane(); setDirty(true); schedFrame(); toast(`Оформлення як у «${name}». Щоб записати у відео, натисни «Зберегти відео»`, 5000); }
+  async function list() { if (!S.cur) return; if (typeof OUTS === 'undefined' || !OUTS.length) try { await loadOutputs(); } catch (e) {}
+    const L = (OUTS || []).filter(o => o.editable && o.template && o.template !== 'video' && o.path !== S.cur.path);
+    sel.innerHTML = '<option value="">Оформлення як у…</option>' + L.slice(0, 60).map(o => `<option value="${esc(o.path)}">${esc(o.title)} · ${new Date(o.time * 1000).toLocaleDateString('uk', {day: 'numeric', month: 'short'})} · ${esc((SG.templates[o.template] || {}).name || o.template)}</option>`).join(''); sel.disabled = !L.length; }
+  sel.onchange = async () => { const p = sel.value; if (!p) return; const name = sel.selectedOptions[0].textContent.split(' · ')[0]; sel.value = ''; try { const r = await api('/api/project/look', {path: p, peek: true}); put(r.look, name); } catch (e) { toast(e.message, 6000, true); } };
+  el.querySelector('[data-c]').onclick = () => { if (!S.lyricEdit) return; LS.set('avt_lookclip', JSON.stringify({name: S.cur.title || S.cur.song_name || 'ролик', look: S.lyricEdit})); ui(); toast('Оформлення скопійовано. Відкрий інший ролик і натисни «Вставити»', 4000); };
+  bv.onclick = () => { const s = saved(); if (s) put(s.look, s.name); };
+  const _oe = openEditor; openEditor = function (...a) { const r = _oe(...a); el.classList.toggle('hidden', !S.lyricEdit); ui(); list(); return r; };
+  ui();
+})();
+
+// --- «A / B»: два шаблони поруч — живими роликами з твоєї пісні
+(function () {
+  const b = $('#lkAB'); if (!b) return; b.title = 'Два шаблони поруч: твій текст у русі';
+  b.onclick = () => {
+    if (!SG.sel) { toast('Спершу вибери пісню'); return; }
+    const T = SG.templates || {}, K = Object.keys(T), cur = SG.look.template || 'star', rec = (LS.get('avt_tplrecent') || '').split(',').find(k => T[k] && k !== cur), other = rec || K.find(k => k !== cur) || cur;
+    const ar = {classic: 4 / 3, wide: 16 / 9, square: 1, portrait: .8}[SG.look.format] || 9 / 16, d = document.createElement('div'); d.className = 'player2';
+    const opts = s => K.map(k => `<option value="${k}"${k === s ? ' selected' : ''}>${esc(T[k].name)}</option>`).join('');
+    d.innerHTML = `<div class="pbox abbox"><div class="rowf"><b>Два шаблони поруч</b><span class="sp"></span><button class="b2 small ghost" data-x title="Закрити (Esc)">✕</button></div>
+      <div class="ab2">${[cur, other].map(k => `<figure><div class="abnav"><button class="b2 small ghost" data-n="-1" title="Попередній шаблон">‹</button><select class="fsel">${opts(k)}</select><button class="b2 small ghost" data-n="1" title="Наступний шаблон">›</button></div>
+        <div class="exv wait"><div class="exf" style="--ar:${ar}"><video muted loop playsinline></video><i class="spin"></i></div></div><button class="b2 small accent">Вибрати цей</button></figure>`).join('')}</div>
+      <div class="hint2">Перші рядки твого тексту. Кожен шаблон — зі своїми кольорами й шрифтами.</div></div>`;
+    document.body.appendChild(d); d.querySelector('.abbox').style.setProperty('--abw', ar >= 1 ? '380px' : '250px');
+    const key = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }, close = () => { d.remove(); document.removeEventListener('keydown', key, true); }; document.addEventListener('keydown', key, true);
+    d.onclick = e => { if (e.target === d || e.target.closest('[data-x]')) close(); };
+    const V = [...d.querySelectorAll('video')], sync = () => { if (V.every(v => v.readyState >= 3)) V.forEach(v => { v.currentTime = 0; v.play().catch(() => {}); }); };
+    d.querySelectorAll('figure').forEach((f, i) => { const s = f.querySelector('select'), w = f.querySelector('.exv'); let tok = 0;
+      const go = async () => { const my = ++tok; w.classList.add('wait'); try { const r = await api('/api/setting_example', {key: 'template', off: s.value, val: s.value, song: SG.sel, range: SG.range, lyrics: $('#dLyrics').value, look: SG.look, format: SG.look.format || 'vertical', style: S.wm});
+          if (my !== tok) return; V[i].src = r.url; w.classList.remove('wait'); V[i].oncanplay = () => { V[i].oncanplay = null; V[i].play().catch(() => {}); sync(); }; } catch (e) { w.classList.remove('wait'); toast(e.message, 5000, true); } };
+      s.onchange = go; go(); f.querySelectorAll('[data-n]').forEach(x => x.onclick = () => { s.selectedIndex = (s.selectedIndex + +x.dataset.n + K.length) % K.length; go(); });
+      f.querySelector('.accent').onclick = () => { pickTemplate(s.value); close(); }; });
+  };
+})();
 
 // ================================================================ старт
 (async () => {

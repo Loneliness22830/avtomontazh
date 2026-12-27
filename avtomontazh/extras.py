@@ -7,7 +7,7 @@ from library import _draw_sha
 from production import *
 from core import _save_settings
 
-MODULE_VERSION = "90"
+MODULE_VERSION = "91"
 
 
 # ============================================================ кошик ==
@@ -502,6 +502,9 @@ def setting_example(req):
 
     def build(lk, v):
         lk = {**lk, key: v} if key != "format" else dict(lk)
+        if key == "template" and v in LY.TEMPLATES:        # два шаблони поруч: кожен зі своїм оформленням
+            lk.update({k: x for k, x in LY.TEMPLATES[v]["look"].items() if k not in ("intro",)}, font_big="", font_small="", custom=False)
+            lk.pop("custom", None)
         if key == "bg_media" and not v:
             lk["bg_list"], lk["bg_media"] = [], ""
         elif key == "bg_media":

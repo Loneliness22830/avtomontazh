@@ -8,7 +8,7 @@ from extras import *
 from rqueue import *
 from updates import updates_state, updates_action, work_left
 
-MODULE_VERSION = "90"
+MODULE_VERSION = "91"
 
 
 def _desk():
@@ -521,13 +521,16 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/project/gif":                 # Н96: GIF-прев'ю
                 return self.send_json(make_gif(self.read_json()))
             if u.path == "/api/project/look":                # Н91: взяти оформлення з готового ролика
-                pf = project_file(self.read_json().get("path", ""))
+                rq = self.read_json()
+                pf = project_file(rq.get("path", ""))
                 if not pf.exists():
                     raise ValueError("У цього ролика немає файлу проєкту — оформлення не взяти")
                 lk = json.loads(pf.read_text(encoding="utf-8")).get("lyric") or {}
                 look = {k: v for k, v in lk.items() if (k in LY.LYRIC_DEFAULTS or k == "format") and not k.startswith("_")}
                 if not look:
                     raise ValueError("Це не лірик-відео — оформлення не взяти")
+                if rq.get("peek"):                          # лише подивитись (редактор), налаштування нових роликів не чіпаємо
+                    return self.send_json({"ok": True, "look": look})
                 set_setting("lyric", look)
                 return self.send_json({"ok": True, "look": lyric_look()})
             if u.path == "/api/project/undo":                # Н82: повернути попередню версію
