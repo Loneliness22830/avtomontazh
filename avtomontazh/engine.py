@@ -3,7 +3,7 @@
 Рушій автомонтажу (без вікна): розпізнавання пісні, фрази, стилі й анімації тексту,
 монтаж кількох відео з переходами, прев'ю-проксі та фінальний експорт через FFmpeg.
 """
-MODULE_VERSION = "96"          # має збігатися з версією app.py
+MODULE_VERSION = "97"          # має збігатися з версією app.py
 import difflib
 import hashlib
 import json
@@ -383,6 +383,16 @@ def crop_lyrics(text, recognized, song_start=0.0, duration=0.0):
     while fwd > 0 and j1 < m and ok[j1]:
         j1 += 1
         fwd -= 1
+    if len(times) >= 3 and duration:                      # рядок є в шматку за часом бази, хоч розпізнавання його не почуло
+        while j1 < m and ok[j1] and times.get(toks[j1]["line"], 1e9) < song_start + duration - 1.0:
+            j1 += 1
+        while j0 > 0 and ok[j0 - 1] and times.get(toks[j0 - 1]["line"], -1e9) >= song_start - 0.1:
+            j0 -= 1
+        t0, t1 = times.get(toks[j0]["line"]), times.get(toks[j1 - 1]["line"])
+        while t0 is not None and t0 >= song_start - 0.1 and j0 > 0 and toks[j0 - 1]["line"] == toks[j0]["line"]:
+            j0 -= 1                                      # рядок починається вже в шматку — беремо його цілим
+        while t1 is not None and t1 < song_start + duration - 1.0 and j1 < m and toks[j1]["line"] == toks[j1 - 1]["line"]:
+            j1 += 1
     keep = {}
     for t in toks[j0:j1]:
         keep[t["line"]] = keep.get(t["line"], 0) + 1
@@ -433,6 +443,9 @@ def heard_badly(words, env, duration):
         return False
     if len(good) < max(2, 0.45 * voiced):
         return True
+    ps = sorted(float(w.get("p", 1.0)) for w in words if norm(w["text"]))
+    if len(ps) >= 6 and ps[int(len(ps) * 0.6)] < 0.12:       # модель сама не вірить більшості слів
+        return True
     top = max(good.count(x) for x in set(good))
     return len(good) >= 12 and top > 0.6 * len(good)
 
@@ -477,6 +490,21 @@ def align_lyrics(recognized, lyrics, log=print):
         return recognized
     log(f"Збіг тексту пісні зі співом: {ratio:.0%}")
     first, last = known[0], known[-1]
+    # початок першого й кінець останнього рядка, яких розпізнавання не розчуло: слова мають бути на екрані
+    k = first
+    while k > 0 and lyrics[k - 1]["line"] == lyrics[first]["line"] and first - k < 8:
+        k -= 1
+    room = times[first][0]
+    if k < first and room > 0.12 * (first - k):
+        d = min(0.34, room / (first - k))
+        for i in range(first - 1, k - 1, -1):
+            times[i] = (times[i + 1][0] - d, times[i + 1][0])
+        first = k
+    k, d = last, 0.3
+    while k + 1 < len(lyrics) and lyrics[k + 1]["line"] == lyrics[last]["line"] and k - last < 8:
+        times[k + 1] = (times[k][1], times[k][1] + d)
+        k += 1
+    last = k
     out = []
     for i in range(first, last + 1):
         if times[i] is None:
@@ -918,15 +946,91 @@ def resplit(phrases, max_words, max_chars=26):
     return out
 
 
-def words_to_phrases(words, total, max_words=3, max_chars=24, lyrics="", env=None, refine=True, lead=0.0):
+def lrc_repair(words, text, song_start, total, seen=None, log=print):
+    """Рядки, які розпізнавання почуло не там (або майже наосліп), ставимо на час із бази текстів. Спершу міряємо
+    на добре почутих рядках, наскільки база зсунута відносно голосу; якщо вона з голосом не дружить — не чіпаємо нічого.
+    Слова рядка розкладаються до початку наступного; точні початки далі знаходить refine_timings за голосом."""
+    times = lrc_times(text)
+    if len(times) < 3 or not words:
+        return words
+    G = {}
+    for w in words:
+        if w.get("line") is not None:
+            G.setdefault(w["line"], []).append(w)
+    st = {li: ws[0]["s"] for li, ws in G.items()}         # де рядок починається за голосом (seen — ті самі слова після уточнення)
+    for w in reversed(seen or []):
+        if w.get("line") in st:
+            st[w["line"]] = float(w["s"])
+    good = lambda ws: sum(1 for w in ws if not w.get("miss") and float(w.get("p", 1.0)) >= 0.3) / len(ws)
+    rel = {li: times[li] - song_start for li in G if li in times}
+    if len(rel) < 3:
+        return words
+    ds = sorted(rel[li] - st[li] for li in rel if good(G[li]) >= 0.6 and abs(rel[li] - st[li]) < 3)
+    if len(ds) < 2:
+        shift, spread = 0.0, 0.3 if not ds else 1.0
+    else:
+        shift = ds[len(ds) // 2]
+        spread = sorted(abs(d - shift) for d in ds)[len(ds) // 2]
+    if spread > 0.45 or abs(shift) > 2:
+        return words
+    lost = {}                                             # рядки, яких розпізнавання не почуло зовсім
+    for t in parse_lyrics(text):
+        if t["line"] in times and t["line"] not in G:
+            lost.setdefault(t["line"], []).append(t)
+    for li, ts in lost.items():
+        r = times[li] - song_start
+        if -0.1 <= r - shift <= total - 0.8:
+            G[li] = [{**t, "s": r - shift, "e": r - shift + 0.1, "p": 0.3} for t in ts]
+            rel[li], st[li] = r, r - shift + 99
+            words = list(words) + G[li]
+    order = sorted(rel, key=lambda li: rel[li])
+    bad = [li for li in order if abs(rel[li] - shift - st[li]) > (0.2 if G[li][0].get("miss") else 0.45 if good(G[li]) < 0.4 else max(0.5, min(0.9, 4 * spread)))]
+    if not bad or len(bad) > 0.7 * len(order):
+        return words
+    pace = sorted((ws[-1]["e"] - ws[0]["s"]) / sum(len(norm(w["text"])) + 2 for w in ws) for li, ws in G.items() if li not in bad)
+    pace = pace[len(pace) // 2] if pace else 0.07
+    for li in bad:
+        k, ws = order.index(li), G[li]
+        a = max(0.0, rel[li] - shift)
+        nxt = order[k + 1] if k + 1 < len(order) else None
+        b = total - 0.05 if nxt is None else (rel[nxt] - shift if nxt in bad else min(rel[nxt] - shift + 0.3, st[nxt]))
+        wt = [len(norm(w["text"])) + 2 for w in ws]
+        b = max(a + 0.12 * len(ws), min(b, a + 1.3 * pace * sum(wt)))
+        t = a
+        for w, x in zip(ws, wt):
+            d = (b - a) * x / sum(wt)
+            w["s"], w["e"] = round(t, 3), round(t + d, 3)
+            w["p"] = max(0.3, min(0.49, float(w.get("p", 1.0))))
+            t += d
+        ws[0]["at"] = round(a, 3)
+    out = sorted(words, key=lambda w: (w["line"] if w.get("line") is not None else -1, 0)) if all(w.get("line") is not None for w in words) else words
+    for x, y in zip(out, out[1:]):                        # сусідні рядки не налазять один на одного
+        if x["e"] > y["s"]:
+            x["e"] = round(max(x["s"] + 0.05, y["s"]), 3)
+    log(f"За часом рядків із бази поставлено рядків: {len(bad)} (розпізнавання почуло їх не там).")
+    return out
+
+
+def words_to_phrases(words, total, max_words=3, max_chars=24, lyrics="", env=None, refine=True, lead=0.0, song_start=None):
     """Слова з розпізнавання -> список фраз для редагування."""
     # з точною гучністю голосу (env) довгі слова не підрізаємо навмання — межі уточнить refine_timings
     ml = 30.0 if env else 1.2
     words = clean_words(words, ml)
     if lyrics.strip() and words:
         words = clean_words(align_lyrics(words, parse_lyrics(lyrics)), ml)
+        if song_start is not None:
+            seen = refine_timings(line_onsets(words, env, lead=lead), env or []) if refine else words
+            words = lrc_repair(words, lyrics, float(song_start), float(total), seen)
     # після точного вирівнювання час слів уже точний — не «підправляємо» його за гучністю
     words = order_words(refine_timings(borrow_repeats(line_onsets(words, env, lead=lead), env), env or []) if refine else words)
+    for i, w in enumerate(words):                         # рядок стоїть за базою: уточнення за гучністю може зсунути його лише трохи
+        at = w.pop("at", None)
+        if at is not None and abs(w["s"] - at) > 0.25:
+            nx = words[i + 1]["s"] if i + 1 < len(words) else total
+            w["s"] = round(min(at, max(0.0, nx - 0.1)), 3)
+            w["e"] = round(max(w["s"] + 0.08, min(w["e"], nx)), 3)
+            if i and words[i - 1]["e"] > w["s"]:
+                words[i - 1]["e"] = round(max(words[i - 1]["s"] + 0.05, w["s"]), 3)
     chunks = build_chunks(words, max_words, max_chars)
     phrases = []
     for ci, ch in enumerate(chunks):
@@ -995,14 +1099,17 @@ def apply_lrc(phrases, text, song_start, total):
     ds = sorted(times[li] - song_start - float(phrases[idx[0]]["words"][0]["s"]) for li, idx in groups if li in times)
     ds = [d for d in ds if abs(d) < 3.0]
     shift = ds[len(ds) // 2] if len(ds) >= 3 else 0.0
+    dev = sorted(abs(d - shift) for d in ds)
+    tight = len(ds) >= 4 and dev[len(dev) // 2] < 0.35    # база збігається з голосом майже всюди: їй можна вірити й там, де розпізнавання схибило
     fixed = 0
     for gi, (li, idx) in enumerate(groups):
         if li not in times:
             continue
         first = phrases[idx[0]]
-        if not (first["words"][0].get("miss") or float(first["words"][0].get("p", 1.0)) < 0.5) and len(ds) >= 3:
-            continue                                     # початок рядка почуто чітко — голосу віримо більше, ніж базі
         t = times[li] - song_start - shift
+        sure = not (first["words"][0].get("miss") or float(first["words"][0].get("p", 1.0)) < 0.5)
+        if sure and len(ds) >= 3 and abs(t - float(first["words"][0]["s"])) < (0.9 if tight else 9):
+            continue                                     # початок рядка почуто чітко — голосу віримо більше, ніж базі
         if not (0 <= t < total):
             continue
         d = t - float(first["words"][0]["s"])
@@ -1383,12 +1490,13 @@ def line_range(text, a, b, total, chorus=False):
     i0, stop = min(range(n), key=lambda i: abs(L[i][0] - a)), None
     if chorus:
         best = None
+        same = lambda x, y: x == y or (min(len(x), len(y)) >= 8 and difflib.SequenceMatcher(None, x, y, autojunk=False).ratio() >= 0.8)
         for i in range(n):
             for j in range(i + 1, n):
                 k = 0
-                while j + k < n and i + k < j and L[i + k][1] == L[j + k][1] and k < 8:
+                while j + k < n and i + k < j and same(L[i + k][1], L[j + k][1]) and k < 8:
                     k += 1
-                if k >= 2 and not (i and j and L[i - 1][1] == L[j - 1][1] and i - 1 >= 0):
+                if k >= 2 and not (i and j and same(L[i - 1][1], L[j - 1][1])):
                     for s0 in (i, j):
                         key = (min(k, 4), -abs(L[s0][0] - a))
                         if best is None or key > best[0]:

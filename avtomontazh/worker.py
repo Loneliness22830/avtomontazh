@@ -3,7 +3,7 @@
 Окремий процес розпізнавання. Тримає моделі в пам'яті між роликами,
 отримує команди (JSON-рядки) через stdin і повідомляє прогрес через stdout.
 """
-MODULE_VERSION = "96"          # має збігатися з версією app.py
+MODULE_VERSION = "97"          # має збігатися з версією app.py
 import json
 import os
 import sys
@@ -341,7 +341,8 @@ def cmd_recognize(cid, a):
             break
         emit(id=cid, type="stage", stage="recognize", message="Слів почуто замало — слухаю ще раз…")
         again = listen(**over)
-        if len(again) > len(words) or not E.heard_badly(again, env, duration):
+        worth = lambda ws: sum(max(0.05, min(1.0, w["p"])) for w in ws if len(E.norm(w["text"])) <= 30)
+        if worth(again) > worth(words):
             words = again
     if not env:
         try:

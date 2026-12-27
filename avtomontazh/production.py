@@ -4,7 +4,7 @@ from core import *
 from core import _save_settings
 from library import *
 
-MODULE_VERSION = "96"
+MODULE_VERSION = "97"
 
 
 def run_lyric(req):
@@ -844,7 +844,8 @@ def recognize_into(p, visible=lambda: True):
     p["_recog_s"] = round(time.time() - p.pop("_t_recog0", time.time()), 1)
     if p.get("kind") == "lyric":                   # ліричне відео: фрази по рядках пісні, до N слів
         mw = int((p.get("lyric") or {}).get("max_words", LY.LYRIC_DEFAULTS["max_words"]))
-        p["phrases"] = E.words_to_phrases(p["words"], p["song_duration"], mw, 26, part, env=p["env"], refine=not aligned, lead=learn_state()["lead"])
+        p["phrases"] = E.words_to_phrases(p["words"], p["song_duration"], mw, 26, part, env=p["env"], refine=not aligned, lead=learn_state()["lead"],
+                                         song_start=float(p.get("song_start") or 0))
         n = E.apply_lrc(p["phrases"], part, float(p.get("song_start") or 0), float(p["song_duration"]))
         if n:
             log(f"За часом рядків з LRC виправлено фраз: {n}.")
