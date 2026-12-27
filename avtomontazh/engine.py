@@ -3,7 +3,7 @@
 Рушій автомонтажу (без вікна): розпізнавання пісні, фрази, стилі й анімації тексту,
 монтаж кількох відео з переходами, прев'ю-проксі та фінальний експорт через FFmpeg.
 """
-MODULE_VERSION = "99"          # має збігатися з версією app.py
+MODULE_VERSION = "100"          # має збігатися з версією app.py
 import difflib
 import hashlib
 import json
@@ -432,6 +432,20 @@ def lyrics_hint(text, start, duration):
         before = [ln for ln in before if " ".join(map(norm, ln.split())) not in inside]
         return " ".join(before[-4:])[-300:]
     return clean(text)[:350]
+
+
+def silent_holes(words, env, duration, need=3.0):
+    """Місця, де голос звучить, а жодного слова не записано: [(початок, кінець)]. Модель часом кидає пісню на пів дорозі
+    або пропускає повтор приспіву."""
+    segs = vocal_segments(env)[0] if env else []
+    if not segs:
+        return []
+    marks = [(0.0, 0.0)] + sorted((float(w["s"]), min(float(w["e"]), float(w["s"]) + 1.5)) for w in words if norm(w["text"])) + [(float(duration), float(duration))]
+    out = []
+    for (_, a), (b, _) in zip(marks, marks[1:]):
+        if b - a >= need and sum(max(0.0, min(b, y) - max(a, x)) for x, y in segs) >= need:
+            out.append((a, b))
+    return out
 
 
 def heard_badly(words, env, duration):
@@ -1052,7 +1066,7 @@ def snap_heads(words, env, total):
     переносимо туди. Слова за ним, які опинилися раніше, зсуваються слідом."""
     ons = voice_onsets(env)
     for i, w in enumerate(words):
-        t = w.pop("exp", None)
+        t, wide = w.pop("exp", None), w.pop("expw", 0.5)
         if t is None or not ons:
             continue
         s0 = float(w["s"])
@@ -1060,7 +1074,7 @@ def snap_heads(words, env, total):
             continue                                       # почуто чітко, і база не заперечує
         if any(-0.1 <= o - s0 <= 0.13 for o in ons):
             continue
-        c = [o for o in ons if abs(o - t) <= 0.6 and abs(o - s0) <= 1.3]
+        c = [o for o in ons if -0.25 <= o - t <= wide and abs(o - s0) <= 1.3]
         if not c:
             continue
         o = max(0.0, min(c, key=lambda x: abs(x - t)) + LINE_LEAD)
@@ -1120,6 +1134,7 @@ def lrc_repair(words, text, song_start, total, seen=None, log=print):
             words = list(words) + G[li]
     for li in rel:
         G[li][0]["exp"] = rel[li] - shift
+        G[li][0]["expw"] = max(0.3, min(0.6, 0.25 + 2.5 * spread))      # чим точніша база в цій пісні, тим вужче шукаємо вступ
     order = sorted(rel, key=lambda li: rel[li])
     bad = [li for li in order if abs(rel[li] - shift - st[li]) > (0.2 if G[li][0].get("miss") else 0.45 if good(G[li]) < 0.4 else max(0.5, min(0.9, 4 * spread)))]
     if not bad or len(bad) > 0.7 * len(order):
@@ -1174,6 +1189,7 @@ def words_to_phrases(words, total, max_words=3, max_chars=24, lyrics="", env=Non
     for w in words:
         w.pop("placed", None)
         w.pop("exp", None)
+        w.pop("expw", None)
     chunks = build_chunks(words, max_words, max_chars)
     phrases = []
     for ci, ch in enumerate(chunks):
