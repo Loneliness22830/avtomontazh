@@ -3,7 +3,7 @@
 Рушій автомонтажу (без вікна): розпізнавання пісні, фрази, стилі й анімації тексту,
 монтаж кількох відео з переходами, прев'ю-проксі та фінальний експорт через FFmpeg.
 """
-MODULE_VERSION = "101"          # має збігатися з версією app.py
+MODULE_VERSION = "102"          # має збігатися з версією app.py
 import difflib
 import hashlib
 import json
@@ -378,6 +378,9 @@ def crop_lyrics(text, recognized, song_start=0.0, duration=0.0):
     # слова, почуті на краях, але не впізнані: добираємо стільки ж слів тексту
     back, fwd = i0, n - i1
     while back > 0 and j0 > 0 and ok[j0 - 1]:
+        head_t = times.get(toks[j0]["line"]) if toks[j0 - 1]["line"] != toks[j0]["line"] else None
+        if head_t is not None and duration and head_t - song_start < 1.0:
+            break                                         # шматок починається цим рядком: хвіст попереднього на екрані не потрібен
         j0 -= 1
         back -= 1
     while fwd > 0 and j1 < m and ok[j1]:
@@ -388,6 +391,11 @@ def crop_lyrics(text, recognized, song_start=0.0, duration=0.0):
             j1 += 1
         while j0 > 0 and ok[j0 - 1] and times.get(toks[j0 - 1]["line"], -1e9) >= song_start - 0.1:
             j0 -= 1
+        k = j0                                             # хвіст попереднього рядка в першу секунду лише заважає: починаємо з цілого рядка
+        while k < j1 and toks[k]["line"] == toks[j0]["line"]:
+            k += 1
+        if k < j1 and times.get(toks[j0]["line"], 1e9) < song_start - 0.1 and times.get(toks[k]["line"], 1e9) - song_start < 1.0:
+            j0 = k
         t0, t1 = times.get(toks[j0]["line"]), times.get(toks[j1 - 1]["line"])
         while t0 is not None and t0 >= song_start - 0.1 and j0 > 0 and toks[j0 - 1]["line"] == toks[j0]["line"]:
             j0 -= 1                                      # рядок починається вже в шматку — беремо його цілим
@@ -419,6 +427,27 @@ def crop_lyrics(text, recognized, song_start=0.0, duration=0.0):
                 ws = ws[:keep[li]]
             out.append(head + " ".join(ws) + (" //" + tr if tr else ""))
     return "\n".join(out)
+
+
+def lyrics_inside(text, start, duration):
+    """Рядки, які звучать у шматку (за часом LRC); без часу — увесь текст."""
+    times, lines = lrc_times(text), (text or "").splitlines()
+    if len(times) >= 3 and duration:
+        near = [li for li, t in times.items() if start - 3 <= t <= start + duration]
+        if near:
+            return clean_lyrics_text("\n".join(lines[min(near):max(near) + 1]))
+    return clean_lyrics_text(text)
+
+
+def lyrics_language(text):
+    """Мова тексту за літерами: uk, ru або порожньо, якщо певності немає чи рядки різними мовами."""
+    t = (text or "").lower()
+    cyr = len(re.findall(r"[а-яіїєґё]", t))
+    lat = len(re.findall(r"[a-z]", t))
+    if cyr < 25 or lat > 0.08 * cyr:
+        return ""
+    uk, ru = len(re.findall(r"[іїєґ]", t)), len(re.findall(r"[ыэъё]", t))
+    return "uk" if uk >= 3 and uk > 4 * ru else "ru" if ru >= 3 and ru > 4 * uk else ""
 
 
 def lyrics_hint(text, start, duration):
@@ -1172,14 +1201,20 @@ def words_to_phrases(words, total, max_words=3, max_chars=24, lyrics="", env=Non
     # з точною гучністю голосу (env) довгі слова не підрізаємо навмання — межі уточнить refine_timings
     ml = 30.0 if env else 1.2
     words = clean_words(words, ml)
+    raw, lead0 = [(float(w["s"]), float(w["e"])) for w in words], None
     if lyrics.strip() and words:
         rel = {li: t - float(song_start) for li, t in lrc_times(lyrics).items()} if song_start is not None else {}
         words = clean_words(align_lyrics(words, parse_lyrics(lyrics), rel=rel if len(rel) >= 3 else None, total=float(total)), ml)
+        lead0 = float(words[0]["s"]) if words and not words[0].get("miss") else None
         if song_start is not None:
             seen = refine_timings(line_onsets(words, env, lead=lead), env or []) if refine else words
             words = lrc_repair(words, lyrics, float(song_start), float(total), seen)
     # після точного вирівнювання час слів уже точний — не «підправляємо» його за гучністю
     words = order_words(refine_timings(borrow_repeats(line_onsets(words, env, lead=lead), env), env or []) if refine else words)
+    # перед першим словом звучить хвіст попереднього рядка (його на екрані немає): слово не має починатися на ньому
+    if lyrics.strip() and words and lead0 is not None and words[0]["s"] < lead0 - 0.15 and any(a < lead0 - 0.1 for a, _ in raw):
+        words[0]["s"] = round(max(0.0, lead0 + LINE_LEAD), 3)
+        words[0]["e"] = round(max(words[0]["e"], words[0]["s"] + 0.08), 3)
     for i, w in enumerate(words):                         # рядок стоїть за базою: уточнення за гучністю може зсунути його лише трохи
         at = w.pop("at", None)
         if at is not None and abs(w["s"] - at) > 0.25:

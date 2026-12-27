@@ -3,9 +3,10 @@
 Окремий процес розпізнавання. Тримає моделі в пам'яті між роликами,
 отримує команди (JSON-рядки) через stdin і повідомляє прогрес через stdout.
 """
-MODULE_VERSION = "101"          # має збігатися з версією app.py
+MODULE_VERSION = "102"          # має збігатися з версією app.py
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -250,7 +251,7 @@ def cmd_recognize(cid, a):
     song, start, duration = a["song"], float(a["start"]), float(a["duration"])
     st = Path(song).stat()
     key = hashlib.md5(json.dumps([str(song), st.st_size, st.st_mtime, round(start, 2), round(duration, 2),
-                                  prof, a.get("language", ""), "voc7"]).encode()).hexdigest()
+                                  prof, a.get("language", ""), "voc8"]).encode()).hexdigest()
     E.CACHE_DIR.mkdir(parents=True, exist_ok=True)
     cache = E.CACHE_DIR / f"{key}.words.json"
     # відділений голос кешується окремо від моделі розпізнавання: зміна якості чи мови — без повторного відділення
@@ -304,28 +305,30 @@ def cmd_recognize(cid, a):
         env = []
     emit(id=cid, type="stage", stage="recognize", message="Розпізнаю слова…")
     hint = E.lyrics_hint(a.get("lyrics", ""), start, duration)
-    kw = dict(language=a.get("language") or None, word_timestamps=True,
+    inside = E.lyrics_inside(a.get("lyrics", ""), start, duration)     # мову видно з тексту: модель не вгадує її сама
+    a = {**a, "language": a.get("language") or E.lyrics_language(inside)}
+    kw = dict(language=a["language"] or None, word_timestamps=True,
               beam_size=prof["beam"], best_of=1, temperature=[0.0, 0.2, 0.4],
               condition_on_previous_text=False, initial_prompt=hint or None,
               vad_filter=prof["separate"], vad_parameters={"min_silence_duration_ms": 500, "speech_pad_ms": 150},
               no_speech_threshold=0.75)
     extra = dict(hallucination_silence_threshold=2.0,    # не вигадувати слова у програшах
                  language_detection_segments=4)           # мову визначати по кількох шматках, а не по першому
-    if mixed_lang(a.get("lyrics", "")) and not a.get("language"):
+    if mixed_lang(inside) and not a.get("language"):
         extra["multilingual"] = True                      # укр. і англ. рядки в одній пісні — мова по кожному шматку
         emit(id=cid, type="progress", v=0.01, message="У тексті дві мови — розпізнаю кожен рядок своєю")
     lang = []
 
     def listen(src=None, **over):
-        k2, ex = {**kw, **over}, dict(extra)
+        k2 = {**kw, **extra, **over}
         try:
-            segments, info = model.transcribe(str(src or audio), **k2, **ex)
+            segments, info = model.transcribe(str(src or audio), **k2)
         except TypeError:                                 # старіша версія faster-whisper
-            ex.pop("multilingual", None)
+            k2.pop("multilingual", None)
             try:
-                segments, info = model.transcribe(str(src or audio), **k2, **ex)
-            except TypeError:
                 segments, info = model.transcribe(str(src or audio), **k2)
+            except TypeError:
+                segments, info = model.transcribe(str(src or audio), **{**kw, **{k: v for k, v in over.items() if k != "multilingual"}})
         lang.append(getattr(info, "language", None))
         if not a.get("language"):
             emit(id=cid, type="progress", v=0.02, message=f"Мова пісні: {lang[-1] or '?'}")
@@ -355,7 +358,11 @@ def cmd_recognize(cid, a):
         try:
             E.run([E.FFMPEG, "-y", "-v", "error", "-ss", f"{a1:.3f}", "-t", f"{b1 - a1:.3f}", "-i", str(audio), "-ac", "1", "-ar", "16000", str(part)])
             # мова — та сама, що в усьому шматку: короткий уривок модель інакше «чує» англійською і перекладає
-            own = {} if extra.get("multilingual") else {"language": a.get("language") or lang[0]}
+            heard = "".join(w["text"] for w in words)
+            cyr = len(re.findall(r"[а-яіїєґё]", heard.lower())) > 0.6 * max(1, len(E.norm(heard)))
+            own = {"language": a.get("language") or ("uk" if cyr and lang[0] not in ("uk", "ru", "be", "bg", "sr", "mk") else lang[0])}
+            if extra.get("multilingual"):
+                own["multilingual"] = False
             more = listen(part, initial_prompt=None, vad_filter=False, **own)
             more = [{**w, "s": round(w["s"] + a1, 3), "e": round(w["e"] + a1, 3)} for w in more if len(E.norm(w["text"])) <= 30]
             more = [w for w in more if a0 - 0.1 <= w["s"] < b0 - 0.05]
