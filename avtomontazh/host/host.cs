@@ -254,7 +254,7 @@ class App : ApplicationContext
     public int ExitCode;
     public bool Quitting;
     public Color Back = Color.FromArgb(20, 29, 63), Cap = Color.FromArgb(24, 39, 79);
-    public bool Dark = true;
+    public bool Dark = true, Own;
     readonly Control ui = new Control();
     readonly NotifyIcon ni = new NotifyIcon();
     readonly JavaScriptSerializer js = new JavaScriptSerializer();
@@ -476,7 +476,9 @@ class App : ApplicationContext
         {
             Dark = name != "light";
             Cap = ColorTranslator.FromHtml(cap);
-            Back = Dark ? Color.FromArgb(20, 29, 63) : Color.FromArgb(237, 242, 255);
+            // заставка — в кольорі вибраного стилю; для «Нічного неба» і «Світанку» — як була
+            Own = cap != "#18274f" && cap != "#91b5ed";
+            Back = Own ? Cap : Dark ? Color.FromArgb(20, 29, 63) : Color.FromArgb(237, 242, 255);
             if (save) File.WriteAllText(Path.Combine(Data, "window_theme.txt"), name + ":" + cap);
             if (win != null) win.Paint2();
         }
@@ -535,6 +537,7 @@ class SplashPanel : Panel
         int cx = ClientSize.Width / 2, cy = ClientSize.Height / 2;
         if (logo != null) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.DrawImage(logo, new Rectangle(cx - P(36), cy - P(104), P(72), P(72))); }
         Color main = app.Dark ? Color.FromArgb(242, 245, 255) : Color.FromArgb(23, 32, 74), dim = app.Dark ? Color.FromArgb(150, 165, 210) : Color.FromArgb(96, 110, 160);
+        if (app.Own) { main = app.Dark ? Color.FromArgb(247, 243, 238) : Color.FromArgb(28, 24, 40); dim = Color.FromArgb(170, main); }
         using (StringFormat f = new StringFormat())
         using (Font f1 = new Font("Segoe UI Semibold", 20f))
         using (Font f2 = new Font("Segoe UI", 10.5f))
@@ -546,9 +549,9 @@ class SplashPanel : Panel
             g.DrawString(text, f2, b2, new PointF(cx, cy + P(32)), f);
         }
         Rectangle r = Bar();
-        using (Brush t = new SolidBrush(Color.FromArgb(46, 130, 150, 230))) g.FillRectangle(t, r);
+        using (Brush t = new SolidBrush(app.Own ? Color.FromArgb(40, main) : Color.FromArgb(46, 130, 150, 230))) g.FillRectangle(t, r);
         int w = P(70), x = (tick * P(9)) % (r.Width + w) - w, x0 = Math.Max(0, x), x1 = Math.Min(r.Width, x + w);
-        if (x1 > x0) using (Brush t = new SolidBrush(Color.FromArgb(94, 120, 255))) g.FillRectangle(t, r.X + x0, r.Y, x1 - x0, r.Height);
+        if (x1 > x0) using (Brush t = new SolidBrush(app.Own ? Color.FromArgb(210, main) : Color.FromArgb(94, 120, 255))) g.FillRectangle(t, r.X + x0, r.Y, x1 - x0, r.Height);
     }
 
     protected override void Dispose(bool d) { if (d) { anim.Dispose(); if (logo != null) logo.Dispose(); } base.Dispose(d); }

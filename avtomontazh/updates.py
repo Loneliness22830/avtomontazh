@@ -14,7 +14,7 @@ from core import *
 from extras import *
 from rqueue import QUEUE, queue_save
 
-MODULE_VERSION = "113"
+MODULE_VERSION = "114"
 
 REPO = "Loneliness22830/avtomontazh"
 # звідки брати файли: GitHub, а якщо він недоступний — його дзеркало. Вміст однаково звіряється з контрольними сумами
@@ -81,11 +81,11 @@ def _ctx(again=False):
     return _CTX[0]
 
 
-def _get(url, limit, on=None, timeout=15):
+def _get(url, limit, on=None, timeout=15, accept=""):
     """Завантажує в пам'ять. on(байтів) — для відсотків і скасування."""
     from urllib.error import URLError
     import ssl
-    req = Request(url, headers={"User-Agent": f"Avtomontazh/{APP_VERSION}", "Cache-Control": "no-cache"})
+    req = Request(url, headers={"User-Agent": f"Avtomontazh/{APP_VERSION}", "Cache-Control": "no-cache", **({"Accept": accept} if accept else {})})
     for again in (False, True):
         try:
             r = urlopen(req, timeout=timeout, context=_ctx(again) if url.startswith("https") else None)
@@ -201,6 +201,18 @@ def changed_files(m):
     return out
 
 
+def _head():
+    """Найсвіжіший стан проєкту. Файл за назвою гілки GitHub тримає в кеші до 5 хвилин (а дзеркало — до 12 годин), тож щойно
+    викладену версію не було видно; за точним номером стану завжди віддається те, що треба. Не вийшло — питаємо по-старому."""
+    if os.environ.get("AVT_UPDATE_URL"):
+        return ""
+    try:
+        h = _get(f"https://api.github.com/repos/{REPO}/commits/main", 4096, timeout=8, accept="application/vnd.github.sha").decode("ascii").strip()
+        return h if re.fullmatch(r"[0-9a-f]{40}", h) else ""
+    except Exception:
+        return ""
+
+
 def check_updates(force=False):
     """Зчитує latest.json. Повертає True, якщо вийшла новіша версія."""
     with _LK:
@@ -208,7 +220,7 @@ def check_updates(force=False):
             return False
         UPS["checking"] = True
     try:
-        raw = _from("main", "latest.json", 2 ** 20, lambda b: json.loads(b.decode("utf-8")), tries=2 if force else 1)
+        raw = _from(_head() or "main", "latest.json", 2 ** 20, lambda b: json.loads(b.decode("utf-8")), tries=2 if force else 1)
         m = _clean(json.loads(raw.decode("utf-8")))
         m["bytes"] = sum(f["size"] for f in changed_files(m).values()) if ver_key(m["version"]) > ver_key(APP_VERSION) else 0
         old = (_load().get("latest") or {}).get("version")

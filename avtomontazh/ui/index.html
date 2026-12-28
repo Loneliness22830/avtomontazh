@@ -5,6 +5,12 @@
 <title>Автомонтаж</title>
 <link rel="icon" href="/ui/icon.png">
 <!--UISTATE-->
+<script>
+// вибраний стиль — ще до першого кадру (назви й основа — ті самі, що в SKINS нижче)
+(function () { var t = window.__TH; if (!t) { try { t = localStorage.getItem('avt_theme'); } catch (e) {} }
+  var B = {poster: 'light', cassette: 'dark', console: 'dark', sorbet: 'light', mono: 'dark', velvet: 'dark', surreal: 'dark'}, H = document.documentElement;
+  if (B[t]) { H.dataset.skin = t; H.dataset.theme = B[t]; if (t !== 'surreal') H.dataset.flat = '1'; } else if (t === 'light') H.dataset.theme = 'light'; })();
+</script>
 <style>
 :root{
   --bg:#0e1014; --card:#161920; --card2:#1c2029; --line:#272c37; --line2:#343a47;
@@ -7920,10 +7926,8 @@ function focusMode(on) {
 // --- Д74: «Що нового» після оновлення
 (function () {
   const NEWS = [
-    ['Вкладка «Готове» для пісень', 'Пісню, яка вже не потрібна для роликів, перенеси туди кнопкою ✓. За 7 днів вона зникне зі списку; строк можна змінити, а пісню — повернути. Самі файли не видаляються'],
-    ['П\'ять нових стилів програми', '«Касета», «Пульт», «Морозиво», «Чорне й біле» та «Оксамит». У кожного свої кольори, шрифт заголовків і форма кнопок. Вибрати: «Налаштування» → «Вигляд програми»'],
-    ['Швидке перемикання стилю', 'Кнопка вгорі перемикає стилі по колу й показує назву'],
-    ['Написи читаються в кожному стилі', 'Шкала часу й хвилі одразу беруть кольори нового стилю, а текст на них лишається чітким'],
+    ['Стиль видно одразу', 'Під час запуску більше не миготить початковий вигляд: і заставка, і вікно з першої миті у вибраному стилі. Заставка зміниться після повного закриття програми'],
+    ['Нову версію видно відразу', 'Кнопка «Перевірити оновлення» показує щойно викладену версію, а не за кілька хвилин'],
   ];
   api('/api/lyric_config').then(c => {
     const v = String(c.build || c.version || ''), seen = LS.get('avt_seen_ver');
@@ -10756,7 +10760,7 @@ tlTimeAt = function (clientX) {
     for (const [k, n] of S.cfg.presets8d) $('#a8dP').add(new Option(n, k));
     try { $('#aLang').value = localStorage.getItem('avt_lang') || ''; } catch (e) {}
     $('#selLang').value = $('#aLang').value; renderLook(); audioUi(); } catch (e) {}
-  try { setTheme(localStorage.getItem('avt_theme') || curTheme()); } catch (e) {}
+  try { setTheme(window.__TH || localStorage.getItem('avt_theme') || curTheme()); } catch (e) {}
   $('#stAbout').textContent = 'Автомонтаж · ліричні ролики з тексту пісні та монтаж на відео';
   loadLibrary(); loadOutputs();
   renderInput();

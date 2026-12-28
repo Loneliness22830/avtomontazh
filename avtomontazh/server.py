@@ -8,7 +8,7 @@ from extras import *
 from rqueue import *
 from updates import updates_state, updates_action, work_left
 
-MODULE_VERSION = "113"
+MODULE_VERSION = "114"
 
 
 def _desk():
@@ -779,7 +779,8 @@ class Handler(BaseHTTPRequestHandler):
     def send_page(self):
         """Головна сторінка; у неї вкладаємо все, що вікно запам'ятало раніше (див. ui/state0.js)."""
         st = json.dumps(ui_state(), ensure_ascii=False).replace("</", "<\\/").replace("\u2028", " ").replace("\u2029", " ")
-        data = (UI_DIR / "index.html").read_text(encoding="utf-8").replace("<!--UISTATE-->", f"<script>window.__UIS={st}</script>", 1).encode("utf-8")
+        th = re.sub(r"[^a-z]", "", str((load_settings().get("ui") or {}).get("theme") or ""))      # вибраний стиль — одразу в сторінку: без миготіння початкового
+        data = (UI_DIR / "index.html").read_text(encoding="utf-8").replace("<!--UISTATE-->", f"<script>window.__UIS={st};window.__TH={json.dumps(th)}</script>", 1).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))

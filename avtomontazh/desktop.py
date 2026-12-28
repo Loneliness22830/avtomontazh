@@ -13,7 +13,7 @@ from server import *
 from updates import update_watch
 from core import _old_logs
 
-MODULE_VERSION = "113"
+MODULE_VERSION = "114"
 
 
 # ============================================================== window ==

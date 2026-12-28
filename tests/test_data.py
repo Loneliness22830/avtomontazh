@@ -83,6 +83,14 @@ class Data(unittest.TestCase):
         r = L.scan_library(); self.assertEqual(names(r, "songs"), ["a", "b", "c"]); self.assertEqual(L.song_data(ids["a"])["lyrics"], "текст")
         self.assertTrue((d / "b.mp3").exists())
 
+    def test_style_is_in_page_from_first_frame(self):
+        import re
+        ui = (APP / "ui/index.html").read_text(encoding="utf-8")
+        head = dict(re.findall(r"(\w+): '(dark|light)'", re.search(r"var B = \{(.*?)\}", ui)[1]))
+        skins = dict(re.findall(r"^  (\w+): \{n: '[^']+', base: '(\w+)'", ui, re.M))
+        self.assertEqual(head, skins)
+        self.assertLess(ui.index("var B = {"), ui.index("<style>"))
+
     def test_version(self):
         self.assertEqual(len({core.APP_VERSION} | {m.MODULE_VERSION for m in (core, L, P, X, Q, U, S)}), 1)
         import app
