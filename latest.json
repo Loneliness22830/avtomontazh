@@ -1,8 +1,8 @@
 {
  "app": "avtomontazh",
- "version": "111",
- "date": "2026-12-27",
- "commit": "cbb75a321f7e83daaf5b6af8f9f3dba215f878c8",
+ "version": "112",
+ "date": "2026-12-28",
+ "commit": "bbb80641121393783ba91411ca9741c1c1bd4093",
  "libs": 1,
  "files": {
   "README.txt": {
@@ -10,31 +10,31 @@
    "size": 2014
   },
   "app.py": {
-   "sha256": "44da462fdfc743b48024d619576f3a975c96f587c3dd3820533ca93f2d2e4415",
-   "size": 7636
+   "sha256": "f9ce1dc393fcb59d52b87fb70eb8f128974cf11064232c01068181ff968141c8",
+   "size": 7749
   },
   "build_app.py": {
-   "sha256": "db222c8ad80aae11c17cb18cda14b33f1937941b2103f4c1f63b3d07e07cd460",
-   "size": 22999
+   "sha256": "eb8b59601ed5058c63501439fe09eb9b8a90abe62db947cac7fb45ab45ae460d",
+   "size": 23006
   },
   "core.py": {
-   "sha256": "102cd79a5d05c05410b35adc929718ba82bfe9bcc7ccea02b62cfb4e2ed57666",
-   "size": 28904
+   "sha256": "b8daca70905312ef0a3a8672389f6e901717bfff4f489a178a42737a4b00f79c",
+   "size": 30037
   },
   "desktop.py": {
-   "sha256": "5eaa35912d7036cbfdcbe43abe4d68b651b10ea1608f8646c831e117b1fe9cea",
+   "sha256": "82d165b4b90f630492da1716571c13c4b29074d13a8bec87a922c218e5a30b1e",
    "size": 22824
   },
   "engine.py": {
-   "sha256": "eae24bfac09a7d310e9d39d11dee046bd3fe636656f48c2be76d473f26b396c7",
-   "size": 138553
+   "sha256": "a0f5f8d2778b6938a91cb193d15726c665d0b8a85ce9142f2b50b4c587379bcb",
+   "size": 139459
   },
   "extras.py": {
-   "sha256": "740df8e7301bd4d3950f982ece31040a9eebc176b83c040649e5253e7eba8327",
-   "size": 79936
+   "sha256": "265b205813f4ca8e82fa93e8e26cef96a217a14b85db28063f0a03d71268fbd2",
+   "size": 80730
   },
   "falign.py": {
-   "sha256": "ba40c97446e60ad3e30be72bb8bd282682b459efbe2f508ebe87fb6d2ac9ad01",
+   "sha256": "4dce37deb2467ad046fa43cbf0a57cfdd8b1be598fc72abba9bdade8033b7b22",
    "size": 4981
   },
   "fonts/AvtAccent-Italic.ttf": {
@@ -121,49 +121,53 @@
    "sha256": "d143d2af14eb1174bbec652ce6d24cc64e42ab4becb4de4e26b28bbbb95bc7bd",
    "size": 155033
   },
+  "laptop.py": {
+   "sha256": "c08371778c89c1c668acb3e4654ca067e182a2dfc4ecddbea3bd26ab9020b3a5",
+   "size": 20518
+  },
   "library.py": {
-   "sha256": "a8badc4e4faebe317539634c2aaf1ae1012330f003fd75d60f2cdf964eec9996",
-   "size": 18241
+   "sha256": "13427081e3c4a453e311ac2f544b92b515ed3ddac8b9ae32fef316d7b74d9227",
+   "size": 20387
   },
   "lyric.py": {
-   "sha256": "2d8d716245a62008610fe4f2878985c43b75fc088c5b9fb9a73ec29e5fe751f5",
-   "size": 219967
+   "sha256": "34ab5f353361ce3805fd390901eb36b2f6c10e9add658534651b13e141ff36ab",
+   "size": 221813
   },
   "production.py": {
-   "sha256": "c25ad8949f473548d84b1f5897ddc5b4f2e2cb79a7d634796322c7ffa7be7577",
-   "size": 116790
+   "sha256": "295b9beb1864513d73a8fa3119a079eb26e9466b610259d6c8f7a43e8649acf6",
+   "size": 118679
   },
   "qr.py": {
-   "sha256": "a8592b01ef94bb606d8d66a558ae308249b5b5ef431266b601e032de4eea4054",
+   "sha256": "21d09be89a89013808ac23338a3758de7123c67d471a060e86f56122d0b75d28",
    "size": 7996
   },
   "remote.py": {
-   "sha256": "71b08175d7b8d929900e2d0501eb62c305b5a731420b2f8a6207786b5a32dc2e",
-   "size": 13432
+   "sha256": "d68fc2cde280de9a81f14a11cc676a9518732a28c5d76c321967b0fd8b75c466",
+   "size": 13606
   },
   "rqueue.py": {
-   "sha256": "daff9c264a2c4c7f0a337a1368c4f572d7d66ec5ee2cb4ffcfd9bd50328fd8be",
-   "size": 16657
+   "sha256": "6c13af5341ff228eef40dfe79d25795ce90eada93a004ed0382c45acf02b01c3",
+   "size": 16923
   },
   "server.py": {
-   "sha256": "0020fd77097ed2e5d3f49501f03ffab43e6601c6be6aec511316c599559e15bf",
-   "size": 53721
+   "sha256": "a3c39946483a239891ac5d3192d3a1a6d8be2624fb134975be29d8e63dcea4e7",
+   "size": 54170
   },
   "setup_tasks.py": {
-   "sha256": "d8ebcc558ed843a725a2b95a3cd64d943e553780e3f4929575c129a3c17ea598",
-   "size": 11464
+   "sha256": "ff3a2b869d391463d48867a9e6e2bbc6b436347ce484f4e00ad9e7729fcb4fd2",
+   "size": 11460
   },
   "styles.py": {
-   "sha256": "ccfe0c5d0ddcea9eb8498e15d3ae9e68a2ff25ad497969d5c6716add9e63f5ba",
-   "size": 55701
+   "sha256": "9210368baec666d541d8f39635da9c3d87fce451f5fbb27bf756d35f62239056",
+   "size": 56688
   },
   "ui/icon.png": {
    "sha256": "73127b2b41920e37d5b3df84297863290f1127f7f74712bb7cdd551d6fb6597d",
    "size": 134084
   },
   "ui/index.html": {
-   "sha256": "a84c5617319fc5f729f90896452cd75d92b53d1e6df300bad5ac67bd48e00119",
-   "size": 1103532
+   "sha256": "2eba6645b6308063b196d0dce5744afad5c771569cceaaae0c3820fb8170789d",
+   "size": 1118403
   },
   "ui/live/LICENSE.txt": {
    "sha256": "aee17c27c1f3adcd54e9898faa6584bf18205299a89a0cec20d95d7a3c3b68af",
@@ -190,11 +194,11 @@
    "size": 62695
   },
   "updates.py": {
-   "sha256": "c0b31e1826d2238cf564772b9665b161eefc761fa6099b82ff7ed9c7266cf2d7",
-   "size": 19657
+   "sha256": "45933b7f4ce7b9dc209835fca6507f80ceb72e296b1a15c95e6b12d5fb281eb4",
+   "size": 20068
   },
   "worker.py": {
-   "sha256": "763854fef0c20cbb0b7956a7ed4a3610dfc53a63be0cee87421a7d20d329aa2a",
+   "sha256": "009defdb1282e19fe2f24694cc4e1a272e39001e7a5cc6e0a7e2a8d0178a0adf",
    "size": 23191
   }
  },
@@ -207,6 +211,45 @@
   "version": "111"
  },
  "history": [
+  {
+   "version": "112",
+   "name": "1.0.0",
+   "date": "2026-12-28",
+   "news": [
+    [
+     "Новий вигляд «Афіша»",
+     "Стиль програми, схожий на концертний плакат: великі заголовки, рівні кольори, легкий для слабкого ноутбука. Увімкнути: «Налаштування» → «Вигляд програми»."
+    ],
+    [
+     "Шаблон «Екран ноутбука» намальовано заново",
+     "Ноутбук тепер об'ємний, знятий упритул під кутом, з підсвіченими клавішами. На екрані обкладинка пісні, а рядки гортаються вгору зі шлейфом."
+    ],
+    [
+     "Тексти пісень захищені",
+     "Якщо файл із текстом пошкодився або його тримає антивірус, текст більше не стирається, а береться з резервної копії."
+    ],
+    [
+     "Резервні копії відновлюються всі",
+     "Раніше найстаршу копію відновити не вдавалось."
+    ],
+    [
+     "Черга бере потрібне",
+     "«Усі пісні з текстом» більше не додає пісень зі старої папки, а текст, змінений під час очікування, не затирається."
+    ],
+    [
+     "Зручно у вузькому вікні",
+     "Меню, «Налаштування», список пісень і редактор вміщаються на пів екрана й на ноутбуці зі збільшеним масштабом."
+    ],
+    [
+     "Швидший список роликів",
+     "Ролики без мініатюр більше не гальмують «Готові ролики»."
+    ],
+    [
+     "Версія 1.0.0",
+     "Номери версій тепер звичні: 1.0.0, 1.0.1 і далі."
+    ]
+   ]
+  },
   {
    "version": "111",
    "date": "2026-12-27",
@@ -727,5 +770,6 @@
     ]
    ]
   }
- ]
+ ],
+ "name": "1.0.0"
 }
