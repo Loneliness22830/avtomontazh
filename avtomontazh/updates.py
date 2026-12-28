@@ -14,7 +14,7 @@ from core import *
 from extras import *
 from rqueue import QUEUE, queue_save
 
-MODULE_VERSION = "111"
+MODULE_VERSION = "112"
 
 REPO = "Loneliness22830/avtomontazh"
 # звідки брати файли: GitHub, а якщо він недоступний — його дзеркало. Вміст однаково звіряється з контрольними сумами
@@ -155,6 +155,12 @@ def _net_text(e):
 
 
 # ============================================================ перевірка ==
+def _name(x):
+    """Назва версії для людини («1.0.0»); у старих записах її немає — тоді це сам номер збірки."""
+    n = str(x.get("name") or "")
+    return n if re.fullmatch(r"\d+(\.\d+){0,3}", n) else str(x.get("version", ""))[:12]
+
+
 def _clean(m):
     """latest.json: беремо лише те, що очікуємо, і в очікуваному вигляді."""
     if m.get("app") != "avtomontazh" or not re.fullmatch(r"\d+(\.\d+){0,2}", str(m.get("version", ""))):
@@ -170,14 +176,14 @@ def _clean(m):
         raise UpdateError("Список файлів оновлення неповний — спробуй пізніше.")
     hist = []
     for h in (m.get("history") or [])[:30]:
-        hist.append({"version": str(h.get("version", ""))[:12], "date": str(h.get("date", ""))[:10],
+        hist.append({"version": str(h.get("version", ""))[:12], "name": _name(h), "date": str(h.get("date", ""))[:10],
                      "news": [[str(a)[:120], str(b)[:600]] for a, b in (h.get("news") or [])[:12]]})
     s = m.get("setup") or {}
     setup = None
     if re.fullmatch(r"[0-9a-f]{40}", str(s.get("commit", ""))) and re.fullmatch(r"[0-9a-f]{64}", str(s.get("sha256", ""))) \
             and re.fullmatch(r"[\w./-]+\.exe", str(s.get("path", ""))) and ".." not in s["path"]:
         setup = {"commit": s["commit"], "path": s["path"], "sha256": s["sha256"], "size": int(s.get("size") or 0)}
-    return {"version": str(m["version"]), "date": str(m.get("date", ""))[:10], "commit": m["commit"], "libs": int(m.get("libs") or 1),
+    return {"version": str(m["version"]), "name": _name(m), "date": str(m.get("date", ""))[:10], "commit": m["commit"], "libs": int(m.get("libs") or 1),
             "files": files, "remove": [r for r in (m.get("remove") or []) if upd_path_ok(r)][:200], "history": hist, "setup": setup}
 
 
@@ -210,7 +216,7 @@ def check_updates(force=False):
         UPS["error"] = ""
         new = ver_key(m["version"]) > ver_key(APP_VERSION)
         if new and old != m["version"]:
-            log(f"Вийшла версія {m['version']} (зараз {APP_VERSION}).")
+            log(f"Вийшла версія {_name(m)} (зараз {APP_NAME}).")
         return new
     except Exception as e:
         UPS["error"] = _net_text(e)
@@ -235,7 +241,7 @@ def update_watch():
             if check_updates() and not first and not HOST["window"]:
                 v = _load()["latest"]["version"]        # вікно закрите, програма біля годинника — підказка Windows
                 if v != told and v != d.get("skip"):
-                    told, TRAY["balloon"] = v, f"Вийшла версія {v}. Відкрий програму, щоб оновити."
+                    told, TRAY["balloon"] = v, f"Вийшла версія {_name(_load()['latest'])}. Відкрий програму, щоб оновити."
             first = False
         time.sleep(300)
 
@@ -245,14 +251,14 @@ def _register_version():
     f = E.APP_DIR / "installed.txt"
     try:
         t = f.read_text(encoding="utf-8").splitlines() if f.exists() else []
-        if t and t[0] != f"Автомонтаж {APP_VERSION}":
-            f.write_text("\n".join([f"Автомонтаж {APP_VERSION}"] + t[1:]) + "\n", encoding="utf-8")
+        if t and t[0] != f"Автомонтаж {APP_NAME}":
+            f.write_text("\n".join([f"Автомонтаж {APP_NAME}"] + t[1:]) + "\n", encoding="utf-8")
         if os.name == "nt":
             import winreg
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Avtomontazh", 0,
                                 winreg.KEY_READ | winreg.KEY_SET_VALUE) as k:
-                if Path(winreg.QueryValueEx(k, "InstallLocation")[0]) == E.APP_DIR and winreg.QueryValueEx(k, "DisplayVersion")[0] != APP_VERSION:
-                    winreg.SetValueEx(k, "DisplayVersion", 0, winreg.REG_SZ, APP_VERSION)
+                if Path(winreg.QueryValueEx(k, "InstallLocation")[0]) == E.APP_DIR and winreg.QueryValueEx(k, "DisplayVersion")[0] != APP_NAME:
+                    winreg.SetValueEx(k, "DisplayVersion", 0, winreg.REG_SZ, APP_NAME)
     except OSError:
         pass
 
@@ -267,14 +273,14 @@ def updates_state():
     d = _load()
     m = d.get("latest")
     new = bool(m) and ver_key(m["version"]) > ver_key(APP_VERSION)
-    out = {"current": APP_VERSION, "auto": bool(d.get("auto", True)), "last": d.get("last") or 0, "checking": UPS["checking"],
+    out = {"current": APP_NAME, "build": APP_VERSION, "auto": bool(d.get("auto", True)), "last": d.get("last") or 0, "checking": UPS["checking"],
            "problem": UPS["error"], "available": new, "job": {k: v for k, v in UPJ.items() if k != "cancel"}, "busy": work_left(),
            "can_rollback": (PREV_DIR / "version.txt").exists(), "failed": d.get("failed")}
     if new:
-        out.update(version=m["version"], date=m["date"], skipped=d.get("skip") == m["version"],
+        out.update(version=m.get("name") or m["version"], date=m["date"], skipped=d.get("skip") == m["version"],
                    later=float(d.get("later") or 0) > time.time(), need_setup=m["libs"] > LIBS,
                    bytes=(m["setup"] or {}).get("size", 0) if m["libs"] > LIBS else m.get("bytes", 0),
-                   news=[h for h in m["history"] if ver_key(h["version"]) > ver_key(APP_VERSION)][:8])
+                   news=[{**h, "version": h.get("name") or h["version"]} for h in m["history"] if ver_key(h["version"]) > ver_key(APP_VERSION)][:8])
     return out
 
 
@@ -365,11 +371,11 @@ def _install(m):
                 f.result()
         _wait_work()
         UPJ["state"], UPJ["msg"] = "put", ""
-        r = install_files({rel: (d / rel).read_bytes() for rel in todo}, m["remove"], f"Оновлення {m['version']}")
+        r = install_files({rel: (d / rel).read_bytes() for rel in todo}, m["remove"], f"Оновлення {_name(m)}")
         _save(later=0, failed=None)
         shutil.rmtree(UPD_DIR, ignore_errors=True)
         UPJ.update(state="done", msg=f"{r['count']}")
-        log(f"Версію {m['version']} поставлено, перезапускаюсь.")
+        log(f"Версію {_name(m)} поставлено, перезапускаюсь.")
         time.sleep(1.2)                                  # вікно встигає показати «Готово»
         queue_save(restart=True)
         restart_app()
@@ -379,7 +385,7 @@ def _install(m):
         log("Оновлення скасовано.")
     except Exception as e:
         QUEUE["hold"] = False
-        log(f"Оновлення до {m['version']} не вдалось: {type(e).__name__}: {e}")
+        log(f"Оновлення до {_name(m)} не вдалось: {type(e).__name__}: {e}")
         UPJ.update(state="error", msg=str(e) if isinstance(e, (UpdateError, ValueError)) else _net_text(e) if not isinstance(e, PermissionError)
                    else f"Windows не дала замінити файл {Path(str(e.filename or '')).name}. Програма працює як раніше — закрий її повністю, відкрий і спробуй ще раз.")
 

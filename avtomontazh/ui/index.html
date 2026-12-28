@@ -2374,7 +2374,7 @@ html.asleep *,html.asleep *::before,html.asleep *::after{animation:none!importan
 [data-skin=surreal] :is(.toast,.gpop,.pbox,.ntf){border:1px solid rgba(240,190,170,.42)!important;border-radius:12px!important}
 [data-skin=surreal] .htag{color:#f3c4b1!important}[data-skin=surreal] :is(.linkb,.hds a){color:#f3c4b1}
 [data-skin=surreal] .home .hero{min-height:74px}
-[data-skin=surreal] #stAccRow{display:none!important}
+[data-skin] #stAccRow{display:none!important}
 .skinb{display:flex;gap:10px;flex-wrap:wrap}.skinb button{width:132px;padding:0 0 8px;border:0;border-radius:12px;overflow:hidden;background:var(--chip);color:var(--tx);font:inherit;font-size:13px;cursor:pointer;box-shadow:inset 0 0 0 1px var(--ln2)}
 .skinb button i{display:block;height:66px;margin-bottom:7px;background:center/cover}.skinb button.on{box-shadow:0 0 0 2px var(--ac),0 8px 22px -10px var(--ac)}
 .skinb [data-v=dark] i{background-image:var(--im-n)}.skinb [data-v=light] i{background-image:var(--im-d)}.skinb [data-v=surreal] i{background-image:var(--im-s)}
@@ -2458,6 +2458,124 @@ html.asleep *,html.asleep *::before,html.asleep *::after{animation:none!importan
 .lyl:hover{opacity:1;background:var(--hover)}.lyl time{flex:none;width:36px;font-size:12px;font-variant-numeric:tabular-nums;color:var(--tx2)}.lyl span{flex:1}.lyl em{display:none;font-style:normal;font-size:12px;color:var(--tx2)}
 .lyl.in{opacity:1;color:var(--tx);font-weight:600;border-left-color:var(--ac);background:color-mix(in srgb,var(--ac) 15%,transparent)}.lyl.part em{display:inline}
 
+/* ================================================================ СТИЛЬ «АФІША»
+   Концертний плакат: пласкі кольорові поля, великі вузькі заголовки, рівні краї. Без скла, світіння й картинок на тлі —
+   тож це ще й найлегший стиль для слабкого ноутбука. Жовтий — де ти зараз, червоний — дія, синій — перебіг. */
+@font-face{font-family:"AvtPoster";src:url(/font/AvtCond-Black.ttf);font-display:swap}
+[data-skin=poster]{
+  --ink:#1c1230; --yolk:#ffc93c; --cob:#2743d9; --ver:#d8341f;
+  --wbg:#e6e2ee; --el:#ffffff; --el2:#eeebf4; --tx:#1c1230; --tx2:#5a5170; --dim:#7b7291;
+  --ln:rgba(28,18,48,.12); --ln2:rgba(28,18,48,.24); --hover:rgba(28,18,48,.06); --sel:#ffe6a1;
+  --ac2:var(--cob); --red:#a4123f; --org:#9a5b00; --grn:#12734a; --wave-off:#c9c2d8; --segon:#ffffff;
+  --chip:#f3f0f8; --chip2:#e9e5f1; --chipb:rgba(28,18,48,.16);
+  --pane:#f8f6fb; --paneb:rgba(28,18,48,.14); --pop:#ffffff; --popc:#ffffff; --solid:#ffffff;
+  --glass:#e6e2ee; --side:#1c1230; --sky:linear-gradient(#e6e2ee,#e6e2ee); --blur:var(--sky);
+  --glow:linear-gradient(var(--yolk),var(--yolk)); --gt:linear-gradient(var(--ink),var(--ink)); --onac:#ffffff;
+  --shadow:0 14px 34px rgba(28,18,48,.20); --pill:8px; --r-card:10px;
+}
+[data-skin=poster] body::before{background:var(--ink)}
+[data-skin=poster] .win{border:0;border-radius:12px;background:var(--wbg);box-shadow:none}
+[data-skin=poster] :is(.b2,.btn,.iconbtn,.navi,.sec2,.hcard,.tldock,.seg2,.seg,.steps3,.rw,.tpl,.qcol,.xside,.setnav,.lcol,.makebar,#sResult .side,.navnew,.search,select,input,textarea){backdrop-filter:none!important}
+/* заголовки */
+[data-skin=poster] :is(.gt,.dtitle b,.sethd h2,.home .hero .gt,.empty2 b){font-family:"AvtPoster","Arial Narrow",sans-serif!important;font-weight:400!important;letter-spacing:.005em;text-transform:none;line-height:1.02}
+[data-skin=poster] .home .hero .gt{font-size:46px}
+[data-skin=poster] :is(.gt,.dtitle b){font-size:32px;-webkit-text-fill-color:var(--ink);background:none!important}
+[data-skin=poster] .sethd h2{font-size:32px}
+/* бічне меню */
+[data-skin=poster] .nav{background:var(--ink)!important;border-right:0;color:#efeaf8;--tx:#f5f1fc;--tx2:#b9afd0;--ln:rgba(255,255,255,.14);--hover:rgba(255,255,255,.08);--chip:rgba(255,255,255,.08);--chipb:transparent}
+[data-skin=poster] .brand2 b{color:#fff;font-family:"AvtPoster","Arial Narrow",sans-serif;font-weight:400;font-size:21px}
+[data-skin=poster] .logo2{background:var(--ver)!important;border-radius:8px!important;box-shadow:none!important}
+[data-skin=poster] .navi{border-radius:8px!important;color:#d9d1ea;font-weight:500}
+[data-skin=poster] .navi .ni{background:transparent!important;box-shadow:none!important;border-radius:8px!important;color:inherit}
+[data-skin=poster] .navi:hover{background:rgba(255,255,255,.08)}
+[data-skin=poster] .navi.on{background:var(--yolk)!important;color:var(--ink)!important;font-weight:700;box-shadow:none!important}
+[data-skin=poster] .navi.on :is(.ni,.nl,em,.cnt,.ic){color:var(--ink)!important}
+[data-skin=poster] .navpill{display:none!important}
+[data-skin=poster] .navnew{background:var(--ver)!important;color:#fff!important;border-radius:8px!important;box-shadow:none!important;font-weight:700}
+[data-skin=poster] .navnew :is(.nl,.ic){color:#fff!important}[data-skin=poster] .navnew:hover{background:#ee4a33!important}
+[data-skin=poster] .navmenu{--tx:#1c1230;--tx2:#5a5170;--chip:#f3f0f8}
+/* картки */
+[data-skin=poster] :is(.sec2,.qcol,.tldock,.honb,.xprev,.nightbox,.sched,.lcol,.xside,.setnav,#sResult .side,.hR .hcard,.hgrid.hlist){background:var(--pane)!important;border:0!important;border-radius:10px!important;box-shadow:none!important}
+[data-skin=poster] :is(#secSettings,#sgDetails) .sec2{background:var(--pane)!important}[data-skin=poster] #lkTpl .tpl{background:#fff!important}
+[data-skin=poster] :is(.hcard,.rw,.rw .cov,.hrecent img,.hlist .hcont img,.rimg,.chal,.hbadge,.hnext,.htip,.hstreak,.phc,.tpl,.hic,#sResult .vwrap,.toast,.gpop,.pbox,.ntf,.wizpop){border-radius:8px!important}
+[data-skin=poster] .hnote::before,[data-skin=poster] .hnote::after{display:none!important}[data-skin=poster] .hnote .hh{color:var(--ink)!important;text-shadow:none!important}
+[data-skin=poster] .hic{background:var(--ink)!important;color:var(--yolk)!important;box-shadow:none!important}[data-skin=poster] .hic .ic{color:var(--yolk)!important}
+[data-skin=poster] .hyc{background:var(--cob)!important;border:0!important;color:#fff!important;--tx:#fff;--tx2:#dfe4ff}
+[data-skin=poster] .htag{color:var(--ink)!important}
+/* кнопки */
+[data-skin=poster] :is(.b2,.btn,.iconbtn,.rb,.gctl button):where(:not(.accent):not(.primary):not(.navnew):not(.surpb):not(.linkb)){background:#fff!important;color:var(--tx)!important;box-shadow:inset 0 0 0 1.5px var(--ln2)!important}
+[data-skin=poster] :is(.b2,.btn,.iconbtn,.rb):where(:not(.accent):not(.primary):not(.navnew):not(.surpb):not(.linkb)):hover{box-shadow:inset 0 0 0 1.5px var(--ink)!important}
+[data-skin=poster] .nav :is(.b2,.chan):where(:not(.navnew)){background:rgba(255,255,255,.08)!important;color:#efeaf8!important;box-shadow:none!important}
+[data-skin=poster] .navmenu .b2{background:#f3f0f8!important;color:var(--ink)!important}
+[data-skin=poster] :is(.b2.accent,.btn.primary,.primary,.pbtn,.surpb){background:var(--ver)!important;color:#fff!important;box-shadow:none!important;font-weight:700;border-radius:8px!important}
+[data-skin=poster] .pbtn{border-radius:50%!important}
+[data-skin=poster] :is(.b2.accent,.btn.primary,.primary,.pbtn,.surpb):hover{background:#ee4a33!important;filter:none}
+[data-skin=poster] :is(.b2.accent,.btn.primary,.primary,.surpb) .ic{color:#fff!important}
+[data-skin=poster] :is(.b2,.btn).danger{color:var(--red)!important}
+[data-skin=poster] :is(.b2,.btn):disabled{opacity:.45}
+[data-skin=poster] :is(button,a,input,select,textarea):focus-visible{outline:3px solid var(--cob)!important;outline-offset:2px}
+/* перемикачі, вкладки, кроки */
+[data-skin=poster] :is(.seg2,.seg,.xviews,.steps3,.tabs){background:var(--el2)!important;box-shadow:none!important;border:0!important;border-radius:9px!important}
+[data-skin=poster] :is(.seg2 button,.seg button,.xviews button,.steps3 [data-st],.tabs button){border-radius:7px!important;color:var(--tx2)}
+[data-skin=poster] :is(.seg2 button.on,.seg button.on,.xviews button.on,.steps3 [data-st].on,.tabs button.on){background:var(--ink)!important;color:#fff!important;box-shadow:none!important}
+[data-skin=poster] :is(.seg2 button.on,.xviews button.on,.steps3 [data-st].on) :is(em,.ic,span){color:#fff!important}
+[data-skin=poster] .steps3 [data-st].on i{background:var(--yolk)!important;color:var(--ink)!important}
+[data-skin=poster] :is(.setl.on,.xsi.on){background:var(--yolk)!important;color:var(--ink)!important;box-shadow:none}[data-skin=poster] .setl.on :is(b,em){color:var(--ink)!important}[data-skin=poster] :is(.setl,.xsi){border-radius:8px!important}
+[data-skin=poster] .rw.on{background:var(--yolk)!important;box-shadow:none!important}[data-skin=poster] .rw.on :is(.tt span,.rt .tm){color:var(--ink)!important}[data-skin=poster] .rw.on .oneclk{color:var(--ink)}
+[data-skin=poster] .tpl.on{box-shadow:0 0 0 3px var(--ver)!important}
+[data-skin=poster] :is(input[type=text],input[type=search],input[type=number],input[type=time],input[type=date],select,textarea,.search,.fsel,.sel2,.tin,.tin2,.ta2,.pathrow,.xcrumb){background:#fff!important;color:var(--tx)!important;border-color:transparent!important;border-radius:8px!important;box-shadow:inset 0 0 0 1.5px var(--ln2)!important}
+[data-skin=poster] :is(input,textarea,select):focus{box-shadow:inset 0 0 0 2px var(--cob)!important}
+[data-skin=poster] :is(.tg i,.sw i){background:#c6bed6;box-shadow:none}[data-skin=poster] :is(.tg,.sw) input:checked+i{background:var(--cob)!important;box-shadow:none}
+[data-skin=poster] input[type=range]{accent-color:var(--cob)}
+[data-skin=poster] :is(.pbar3,.apb,.qbar,.bar,.hbar){background:var(--el2)}[data-skin=poster] :is(.pbar3 i,.apb i,.qbar i,.bar i,.updbar u,.hbar i){background:var(--cob)!important;box-shadow:none!important}
+[data-skin=poster] :is(.pbar3 em,.hbar em){background:var(--ink)!important;color:#fff!important;border-radius:5px;box-shadow:none}
+[data-skin=poster] :is(.hstat,.cnt2){background:#fff!important;box-shadow:none!important;border-radius:8px!important}
+[data-skin=poster] .makebar{background:var(--ink)!important;border:0!important;border-radius:10px!important;color:#fff;box-shadow:0 10px 26px rgba(28,18,48,.28)!important;--tx:#fff;--tx2:#c9c0dd}
+[data-skin=poster] .makebar .b2:where(:not(.accent)){background:rgba(255,255,255,.12)!important;color:#fff!important;box-shadow:none!important}
+[data-skin=poster] :is(.toast,.gpop,.pbox,.ntf,.navmenu,.wizpop,.cpal>div,.tpop,.xcm){background:#fff!important;border:0!important;box-shadow:0 0 0 1.5px var(--ink),0 18px 40px rgba(28,18,48,.28)!important}
+[data-skin=poster] .tip3{background:var(--ink)!important;color:#fff!important;border:0!important;border-radius:6px!important;box-shadow:none!important}
+[data-skin=poster] .welcome{background:var(--yolk)}
+[data-skin=poster] :is(.gava,.av){background:var(--cob)!important;color:#fff!important;box-shadow:none!important;border-radius:8px!important}
+[data-skin=poster] .seasoncv i{color:var(--cob)}
+[data-skin=poster] .empty2::before{filter:none;opacity:.5}
+[data-skin=poster] .tptab.on{background:var(--ink)!important;color:#fff!important;border-color:var(--ink)!important}[data-skin=poster] .tptab.on :is(em,span,b){color:#fff!important}
+[data-theme=light] .missinfo{color:#a4123f}[data-theme=light] .chip.miss{color:#7a1022}[data-theme=light] .qcbox.ok b{color:#12734a}[data-theme=light] .qcbox.warn b{color:#8a5200}[data-skin=poster] :is(#missNote,.missbar,.dbar) :is(span,b){color:var(--red)}
+[data-skin=poster] .makebar{--org:#ffc93c}[data-skin=poster] .makebar b{color:#fff}
+[data-skin=poster][data-season=xmas] .brand2 b+*{margin-left:6px}
+.skinb [data-v=poster] i{background:linear-gradient(90deg,#1c1230 0 30%,transparent 30%),linear-gradient(180deg,transparent 0 16px,#d8341f 16px 34px,transparent 34px) 52px 0/54px 66px no-repeat,linear-gradient(180deg,transparent 0 42px,#ffc93c 42px 54px,transparent 54px),#e6e2ee}
+/* ---------- вузьке вікно (пів екрана, ноутбук зі збільшеним масштабом Windows) ---------- */
+@media (max-width:820px){
+  .win{grid-template-columns:196px minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+  .win.navmini{grid-template-columns:76px minmax(0,1fr)}
+  .nav{flex-direction:column;overflow:hidden auto;border-right:1px solid var(--ln);border-bottom:0}
+  .brand2{display:flex}
+}
+@container main (max-width:820px){#secSongs .split{grid-template-columns:minmax(230px,36%) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}}
+@container main (max-width:760px){
+  #secSettings .setwrap{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:10px}
+  #secSettings .setnav{display:flex;margin:0;padding:10px;gap:8px;overflow:visible}
+  #secSettings .setnav .search{margin:0}
+  #secSettings .setnav .setlinks{flex-direction:row;overflow:auto hidden;gap:6px;scrollbar-width:thin}
+  #secSettings .setl{flex:none;min-height:38px;padding:6px 12px}
+  #secSettings .vqrow{flex-wrap:wrap}
+}
+/* панель редактора не вилазить за свою картку: коли тісно, кнопки гортаються вбік, а «Ще» завжди видно */
+@container main (max-width:1160px){
+  #sResult .tldock{position:relative}
+  #sResult .edbar{position:static;flex-wrap:nowrap;overflow:auto hidden;scrollbar-width:none}
+  #sResult .edbar>*{flex:none}#sResult .edbar .edg{flex-wrap:nowrap}#sResult .edbar>.sp{flex:1 0 0}
+  #sResult .edbar .edg:not(.edg-o) .fsel{max-width:84px}#sResult .edbar .edg-o .fsel{max-width:150px}
+  #sResult .edbar>.edmore{position:sticky;right:0;z-index:2;background:var(--chip);backdrop-filter:blur(14px)}
+}
+@media (min-height:881px){@container main (max-width:1160px){#sResult .edbar{flex-wrap:wrap;overflow:visible;row-gap:6px}}}      /* високе вікно: місце є, усі кнопки на виду */
+/* вузький список пісень: дії над піснею лежать поверх часу і не забирають місце в назви */
+@container main (max-width:900px){
+  #sgList .rw .oneclk,#sgList .rw .fav{position:absolute;top:50%;translate:0 -50%;right:10px}
+  #sgList .rw .oneclk{right:40px}
+  #sgList .rw:hover .rt{visibility:hidden}
+  #sgList .rw.on:not(:hover) .oneclk,#sgList .rw:not(:hover) .fav{opacity:0;pointer-events:none}
+}
+@container main (max-width:640px){#secSettings .sec2 .opt{flex-wrap:wrap}#secSettings .sec2 .opt>span:first-child{flex:1 1 220px}}
 </style>
 </head>
 <body>
@@ -2587,7 +2705,7 @@ html.asleep *,html.asleep *::before,html.asleep *::after{animation:none!importan
           <div class="rowf"><button class="b2 ghost" id="stOpenOut">Відкрити папку</button></div>
           <div class="hint2">Кожен ролик — в окремій папці разом з 8D-версією і MP3.</div></div>
         <div class="sec2"><div class="sh">Вигляд програми</div>
-          <div class="skinb" id="stTheme"><button data-v="dark" class="on"><i></i>Нічне небо</button><button data-v="light"><i></i>Світанок</button><button data-v="surreal"><i></i>Сюрреалізм</button></div></div>
+          <div class="skinb" id="stTheme"><button data-v="poster"><i></i>Афіша</button><button data-v="dark" class="on"><i></i>Нічне небо</button><button data-v="light"><i></i>Світанок</button><button data-v="surreal"><i></i>Сюрреалізм</button></div></div>
         <div class="sec2"><div class="sh">Оформлення ліричних роликів</div>
           <div class="hint2">Тема кольорів, заставка, краплі й інше змінюються в розділі «Пісні» → «Оформлення» і одразу запам'ятовуються.</div>
           <div class="rowf"><button class="b2 danger" id="stLookReset">Повернути заводське оформлення</button></div></div>
@@ -4142,10 +4260,11 @@ function markNav(id) {
   const sec = NAV_OF[id] || (id === 'sResult' ? (S.from === 'songs' ? 'secSongs' : 'sInput') : id);
   $$('.navi').forEach(b => b.classList.toggle('on', b.dataset.sec === sec));
 }
+const SKINS = {surreal: 'dark', poster: 'light'};                       // стилі з власним виглядом і на якій темі вони стоять
 function curTheme() { const d = document.documentElement.dataset; return d.skin || d.theme || 'dark'; }
 function setTheme(t) {
-  const H = document.documentElement, sk = t === 'surreal'; if (sk) H.dataset.skin = t; else delete H.dataset.skin;
-  H.dataset.theme = sk ? 'dark' : t; setSeg('stTheme', t);
+  const H = document.documentElement, sk = SKINS[t]; if (sk) H.dataset.skin = t; else delete H.dataset.skin;
+  H.dataset.theme = sk || t; setSeg('stTheme', t);
   try { localStorage.setItem('avt_theme', t); } catch (e) {}
 }
 // підтвердження небезпечної дії в тому ж рядку: «Точно? [Так] [Ні]»
@@ -7142,8 +7261,11 @@ function icon(name, cls = '') { return `<svg class="ic ${cls}" viewBox="0 0 24 2
   nav.insertAdjacentHTML('beforeend', `<div class="navfoot"><button class="b2" id="navColl" title="Згорнути меню">${icon('chev')}</button><span class="sp"></span>
     <button class="b2" id="navMore" title="Ще">${icon('more')}</button></div>`);
   const qc = $('#qConf'); $('.navfoot').before(qc);
-  if (LS.get('avt_navmini') === '1') win.classList.add('navmini');
-  $('#navColl').onclick = () => { const on = win.classList.toggle('navmini'); LS.set('avt_navmini', on ? '1' : '0'); $('#navColl').title = on ? 'Розгорнути меню' : 'Згорнути меню'; };
+  // вузьке вікно: меню саме згортається до значків, а вибір людини для широкого вікна не змінюється
+  const thin = matchMedia('(max-width:900px)');
+  const fitNav = () => { const on = thin.matches || LS.get('avt_navmini') === '1'; win.classList.toggle('navmini', on); $('#navColl').title = on ? 'Розгорнути меню' : 'Згорнути меню'; };
+  fitNav(); thin.addEventListener('change', fitNav);
+  $('#navColl').onclick = () => { const on = win.classList.toggle('navmini'); if (!thin.matches) LS.set('avt_navmini', on ? '1' : '0'); $('#navColl').title = on ? 'Розгорнути меню' : 'Згорнути меню'; };
   $('#navMore').onclick = e => {
     e.stopPropagation(); const old = $('.navmenu'); if (old) { old.remove(); return; }
     const m = document.createElement('div'); m.className = 'navmenu';
@@ -7570,7 +7692,7 @@ function welcome() {
     H.classList.toggle('ui-dense', P.dense === 'dense');
     H.classList.toggle('ui-calm', P.calm);
     H.dataset.fs = P.fs;
-    const a = H.dataset.skin === 'surreal' ? ['#eeb39d', '#eeb39d'] : ACCENTS[P.acc] || ACCENTS.blue, dark = (H.dataset.theme || 'dark') !== 'light';
+    const a = H.dataset.skin === 'surreal' ? ['#eeb39d', '#eeb39d'] : H.dataset.skin === 'poster' ? ['#d8341f', '#d8341f'] : ACCENTS[P.acc] || ACCENTS.blue, dark = (H.dataset.theme || 'dark') !== 'light';
     H.style.setProperty('--ac', dark ? a[0] : a[1]); H.style.setProperty('--ac-h', dark ? a[0] : a[1]);
     H.style.setProperty('--ac-soft', (dark ? a[0] : a[1]) + '29');
   }
@@ -7673,6 +7795,7 @@ toTrash = async function (path, after) {
     L.push({k: 'Перейти', n: 'Головна', run: () => goHome()}); nav('secSongs', 'Пісні'); nav('secReady', 'Готові ролики'); nav('secQueue', 'Черга'); nav('secSettings', 'Налаштування'); nav('secHelp', 'Довідка');
     L.push({k: 'Дія', n: 'Світла тема', run: () => { setTheme('light'); api('/api/ui', {theme: 'light'}).catch(() => {}); }});
     L.push({k: 'Дія', n: 'Стиль «Сюрреалізм»', run: () => { setTheme('surreal'); api('/api/ui', {theme: 'surreal'}).catch(() => {}); }});
+    L.push({k: 'Дія', n: 'Стиль «Афіша»', run: () => { setTheme('poster'); api('/api/ui', {theme: 'poster'}).catch(() => {}); }});
     L.push({k: 'Дія', n: 'Темна тема', run: () => { setTheme('dark'); api('/api/ui', {theme: 'dark'}).catch(() => {}); }});
     L.push({k: 'Дія', n: 'Вибрати папку з піснями', run: () => pickSongsDir()});
     L.push({k: 'Дія', n: 'Відкрити папку з роликами', run: () => api('/api/open_folder', {path: S.cfg ? S.cfg.out_dir : ''})});
@@ -7757,17 +7880,21 @@ function focusMode(on) {
 // --- Д74: «Що нового» після оновлення
 (function () {
   const NEWS = [
-    ['Текст пісні з\'являється сам', 'Відкрий пісню без тексту: програма знайде його в інтернеті за назвою й виконавцем. Вимкнути можна в «Налаштування» → «Розпізнавання»'],
-    ['Видно, що піде в ролик', 'У кроці «Текст» підсвічені рядки, які звучать у вибраному шматку. Решта пісні лишається блідою'],
-    ['Лише слова зі шматка', 'Слова з-за меж вибраного шматка більше не потрапляють у кінець ролика'],
-    ['Рівні межі', 'Якщо перший чи останній рядок обривається, його вирівнює кнопка «Вирівняти по рядках»'],
+    ['Новий вигляд «Афіша»', 'Стиль програми, схожий на концертний плакат: великі заголовки, рівні кольори, легкий для слабкого ноутбука. Увімкнути: «Налаштування» → «Вигляд програми»'],
+    ['Шаблон «Екран ноутбука» намальовано заново', 'Ноутбук тепер об\'ємний, знятий упритул під кутом, з підсвіченими клавішами. На екрані обкладинка пісні, а рядки гортаються вгору зі шлейфом'],
+    ['Тексти пісень захищені', 'Якщо файл із текстом пошкодився або його тримає антивірус, текст більше не стирається, а береться з резервної копії'],
+    ['Резервні копії відновлюються всі', 'Раніше найстаршу копію відновити не вдавалось'],
+    ['Черга бере потрібне', '«Усі пісні з текстом» більше не додає пісень зі старої папки, а текст, змінений під час очікування, не затирається'],
+    ['Зручно у вузькому вікні', 'Меню, «Налаштування», список пісень і редактор вміщаються на пів екрана й на ноутбуці зі збільшеним масштабом'],
+    ['Швидший список роликів', 'Ролики без мініатюр більше не гальмують «Готові ролики»'],
+    ['Версія 1.0.0', 'Номери версій тепер звичні: 1.0.0, 1.0.1 і далі'],
   ];
   api('/api/lyric_config').then(c => {
-    const v = String(c.version || ''), seen = LS.get('avt_seen_ver');
+    const v = String(c.build || c.version || ''), seen = LS.get('avt_seen_ver');
     const fresh = LS.get('avt_wizard') !== '1' && LS.get('avt_welcome') !== '1';    // перший запуск — показуємо вітання, не новини
     if (fresh || (seen && +seen >= +v)) { if (!seen || +seen < +v) LS.set('avt_seen_ver', v); return; }
     LS.set('avt_seen_ver', v);
-    setTimeout(() => showNews(v), 1200);
+    setTimeout(() => showNews(c.version), 1200);
   }).catch(() => {});
   function showNews(v) {
     const o = document.createElement('div'); o.className = 'player2';
@@ -8098,9 +8225,9 @@ function focusMode(on) {
   const foot = nav.querySelector('.navfoot');
   if (foot) {
     foot.insertAdjacentHTML('beforebegin', `<button class="chan" id="navChan" title="Мій канал — напис на роликах змінюється в «Налаштуваннях»"><span class="av"></span><span class="ct"><b></b><em></em></span></button>`);
-    foot.querySelector('.sp').insertAdjacentHTML('afterend', `<button class="b2" id="navTheme" title="Наступний стиль: нічне небо → світанок → сюрреалізм"></button>`);
+    foot.querySelector('.sp').insertAdjacentHTML('afterend', `<button class="b2" id="navTheme" title="Наступний стиль: нічне небо → світанок → сюрреалізм → афіша"></button>`);
     const th = () => { const l = isLight(); $('#navTheme').innerHTML = l ? icon('moon') : '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>'; };
-    $('#navTheme').onclick = () => { const c = curTheme(), t = c === 'dark' ? 'light' : c === 'light' ? 'surreal' : 'dark'; setTheme(t); api('/api/ui', {theme: t}).catch(() => {}); th(); };
+    $('#navTheme').onclick = () => { const c = curTheme(), t = {dark: 'light', light: 'surreal', surreal: 'poster'}[c] || 'dark'; setTheme(t); api('/api/ui', {theme: t}).catch(() => {}); th(); };
     th(); new MutationObserver(th).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
     const chan = () => { const t = ((S.wm && S.wm.wm_on && S.wm.wm_text) || '').trim() || 'Мій канал';
       $('#navChan .av').textContent = t.replace(/^@/, '').trim().slice(0, 1).toUpperCase() || 'М';
@@ -9481,7 +9608,7 @@ function tapApply(phrases, taps, mode, D) {
 // ================================================================ v73: окрема програма — рамка вікна в колір теми, пам'ять
 (function () {
   const COL = {dark: '#18274f', light: '#91b5ed'};
-  const say = () => hostSay('theme:' + (isLight() ? 'light:' + COL.light : 'dark:' + (curTheme() === 'surreal' ? '#1c2024' : COL.dark)));
+  const say = () => hostSay('theme:' + (curTheme() === 'poster' ? 'light:#e6e2ee' : isLight() ? 'light:' + COL.light : 'dark:' + (curTheme() === 'surreal' ? '#1c2024' : COL.dark)));
   const _st = setTheme; setTheme = function (t) { const r = _st(t); say(); return r; }; say();
   requestAnimationFrame(() => setTimeout(() => hostSay('ready'), 60));
 })();
@@ -10401,7 +10528,7 @@ tlTimeAt = function (clientX) {
     try { V.video = [VQ.opts.q[VQ.cur.q].name, {1080: '1080p', 1440: '2K', 2160: '4K'}[VQ.cur.res], VQ.cur.fps + ' к/с'].filter(Boolean).join(' · '); } catch (e) {}
     V.files = [(SG.dir || '').split(/[\\/]/).filter(Boolean).pop(), (SG.lib || []).length ? 'пісень: ' + SG.lib.length : ''].filter(Boolean).join(' · ');
     V.asr = $('#stLearn') ? ($('#stLearn').checked ? 'вчиться на твоїх правках' : 'без навчання') : ''; const ps = cards.querySelectorAll('#psList [data-n], #psList .opt, #psList .vrow').length; V.sets = ps ? 'збережено: ' + ps : 'ще немає';
-    V.look = ({light: 'Світанок', surreal: 'Сюрреалізм'})[curTheme()] || 'Нічне небо'; V.keys = $('#rmOn') && $('#rmOn').checked ? 'пульт увімкнено' : 'пульт вимкнено';
+    V.look = ({light: 'Світанок', surreal: 'Сюрреалізм', poster: 'Афіша'})[curTheme()] || 'Нічне небо'; V.keys = $('#rmOn') && $('#rmOn').checked ? 'пульт увімкнено' : 'пульт вимкнено';
     V.mem = $('#stEco') && $('#stEco').checked ? 'ощадливий режим' : 'звичайний режим'; V.copy = 'копія раз на тиждень'; V.app = SG.ver ? 'версія ' + SG.ver : '';
     nav.querySelectorAll('.setl').forEach(a => setText(a.querySelector('em'), mk(V[a.dataset.pg])));
   }

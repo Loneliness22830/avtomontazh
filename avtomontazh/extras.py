@@ -7,7 +7,7 @@ from library import _draw_sha
 from production import *
 from core import _save_settings
 
-MODULE_VERSION = "111"
+MODULE_VERSION = "112"
 
 
 # ============================================================ кошик ==
@@ -404,7 +404,7 @@ def run_accuracy(req):
             all_pred += [(t, s_ + off * 1000) for t, s_ in pred]
         total = E.compare_timings(all_ref, all_pred)
         hist = load_settings().get("accuracy") or []
-        hist.insert(0, {"time": time.time(), "version": APP_VERSION, "quality": quality + ("+align" if req.get("align") else ""), **total})
+        hist.insert(0, {"time": time.time(), "version": APP_NAME, "quality": quality + ("+align" if req.get("align") else ""), **total})
         set_setting("accuracy", hist[:20])
         set_job(busy=False, stage="done", progress=1.0, result={"mode": "accuracy", "rows": rows, "total": total, "history": hist[:20]})
     except Cancelled:
@@ -864,7 +864,7 @@ def selftest():
     def versions():
         if FILE_WARNINGS:
             raise RuntimeError(" ".join(FILE_WARNINGS))
-        return f"версія {APP_VERSION}, усі файли однієї версії"
+        return f"версія {APP_NAME}, усі файли однієї версії"
 
     def ffmpeg():
         out = subprocess.run([E.FFMPEG, "-version"], capture_output=True, text=True, creationflags=E.NO_WINDOW).stdout.split("\n")[0]
@@ -1103,7 +1103,7 @@ def memory_info():
 
 # ============================================================ оновлення з архіву ==
 UPD_FILES = ("app.py", "core.py", "library.py", "production.py", "extras.py", "rqueue.py", "server.py", "desktop.py",
-             "engine.py", "lyric.py", "styles.py", "worker.py", "falign.py", "remote.py", "qr.py", "updates.py", "ui/index.html")
+             "engine.py", "lyric.py", "styles.py", "laptop.py", "worker.py", "falign.py", "remote.py", "qr.py", "updates.py", "ui/index.html")
 UPD_EXT = {".cs", ".dll", ".manifest", ".bat", ".py", ".html", ".ttf", ".otf", ".png", ".ico", ".txt", ".md", ".json", ".css", ".js"}
 PREV_DIR = E.DATA_DIR / "попередня версія"
 
@@ -1178,9 +1178,9 @@ def install_files(files, remove=(), what="Оновлення"):
             shutil.copy2(E.APP_DIR / rel, PREV_DIR / rel)
     if fresh:
         (PREV_DIR / "new_files.txt").write_text("\n".join(fresh) + "\n", encoding="utf-8")
-    (PREV_DIR / "version.txt").write_text(APP_VERSION, encoding="utf-8")
+    (PREV_DIR / "version.txt").write_text(APP_NAME, encoding="utf-8")
     flag = E.DATA_DIR / "after_update.txt"
-    flag.write_text(APP_VERSION, encoding="utf-8")       # ще до заміни: якщо нова версія не запуститься — app.py поверне стару
+    flag.write_text(APP_NAME, encoding="utf-8")       # ще до заміни: якщо нова версія не запуститься — app.py поверне стару
     try:
         for rel, data in files.items():
             _put(E.APP_DIR / rel, data)
@@ -1194,7 +1194,7 @@ def install_files(files, remove=(), what="Оновлення"):
         raise
     if {"host/host.cs", "host/app.manifest"} & set(files):
         _host_new()
-    log(f"{what}: замінено {len(files)} файлів із {total} (попередня версія {APP_VERSION} збережена).")
+    log(f"{what}: замінено {len(files)} файлів із {total} (попередня версія {APP_NAME} збережена).")
     return {"ok": True, "count": len(files), "files": sorted(files)}
 
 
@@ -1212,8 +1212,8 @@ def check_after_update():
         flag.unlink(missing_ok=True)
         items = selftest()
         bad = [i for i in items if not i["ok"]]
-        AFTER_UPDATE.update(version=APP_VERSION, old=old, ok=not bad, bad=bad, items=items)
-        log(f"Самоперевірка після оновлення {old} → {APP_VERSION}: " + ("усе працює" if not bad else
+        AFTER_UPDATE.update(version=APP_NAME, old=old, ok=not bad, bad=bad, items=items)
+        log(f"Самоперевірка після оновлення {old} → {APP_NAME}: " + ("усе працює" if not bad else
             "проблеми: " + "; ".join(f"{i['name']}: {i['msg']}" for i in bad)))
     except Exception as e:
         log(f"Самоперевірка після оновлення не вдалась: {e}")
@@ -1284,7 +1284,8 @@ def make_backup():
             z.write(UI_STATE_FILE, "ui_state.json")
         if SONG_DATA.exists():
             for f in SONG_DATA.glob("*.json"):
-                z.write(f, "songs/" + f.name)
+                if not f.name.endswith(".tmp.json"):
+                    z.write(f, "songs/" + f.name)
     for old in sorted(BACKUPS.glob("*.zip"))[:-6]:
         old.unlink(missing_ok=True)
     return out
@@ -1387,15 +1388,27 @@ def restore_backup(name):
     f = BACKUPS / Path(name).name
     if not f.exists():
         raise ValueError("Такої копії немає")
-    make_backup()                                      # спершу зберігаємо поточний стан — щоб можна було повернутись
-    with zipfile.ZipFile(f) as z:
-        for n in z.namelist():
+    try:                                               # спершу читаємо копію цілком: make_backup() видаляє найстарішу — а це може бути саме вона
+        with zipfile.ZipFile(f) as z:
+            data = {n: z.read(n) for n in z.namelist()}
+        json.loads(data.get("settings.json", b"{}").decode("utf-8"))
+    except (zipfile.BadZipFile, ValueError, OSError):
+        raise ValueError("Ця копія пошкоджена — вибери іншу")
+    make_backup()                                      # поточний стан зберігаємо — щоб можна було повернутись
+    if True:
+        for n in data:
             if n == "settings.json":
                 with SETTINGS_LOCK:
-                    _save_settings(json.loads(z.read(n).decode("utf-8")))
+                    _save_settings(json.loads(data[n].decode("utf-8")))
+            elif n == "ui_state.json":
+                try:
+                    ui_state_put(json.loads(data[n].decode("utf-8")).get("d") or {})
+                except (ValueError, AttributeError):
+                    pass
             elif n.startswith("songs/") and n.endswith(".json"):
                 SONG_DATA.mkdir(parents=True, exist_ok=True)
-                (SONG_DATA / Path(n).name).write_bytes(z.read(n))
+                with SONG_LOCK:
+                    write_safely(SONG_DATA / Path(n).name, data[n].decode("utf-8"))
 
 
 def set_autostart(req):

@@ -1,0 +1,98 @@
+# -*- coding: utf-8 -*-
+"""Перевірки того, що не має губитись: тексти, налаштування, проєкти, резервні копії, черга, оновлення.
+Запуск: python tests/test_data.py  (нейромережі й Windows не потрібні, потрібен лише FFmpeg)."""
+import json, os, sys, tempfile, threading, time, unittest
+from pathlib import Path
+TMP = Path(tempfile.mkdtemp(prefix="avttest_"))
+os.environ.update(LOCALAPPDATA=str(TMP / "data"), AVT_OUT_DIR=str(TMP / "out"), AVT_NO_WINDOW="1", AVT_FAKE_ASR="1", AVT_NO_RESTART="1")
+APP = Path(os.environ.get("AVT_TEST_APP") or Path(__file__).resolve().parent.parent / "avtomontazh")
+sys.path.insert(0, str(APP)); sys.dont_write_bytecode = True
+import core, library as L, production as P, extras as X, rqueue as Q, updates as U, server as S      # noqa: E402
+core.E.DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+
+class Data(unittest.TestCase):
+    def test_locked_song_is_not_wiped(self):
+        L.save_song_data("aa", lyrics="мій текст")
+        real, n = Path.read_text, [0]
+        def busy(self, *a, **k):
+            if self.name == "aa.json" and n[0] < 3:
+                n[0] += 1; raise PermissionError("зайнято")
+            return real(self, *a, **k)
+        Path.read_text = busy
+        try: L.save_song_data("aa", opened=1)
+        finally: Path.read_text = real
+        self.assertEqual(L.song_data("aa").get("lyrics"), "мій текст")
+
+    def test_broken_song_comes_back_from_backup(self):
+        L.save_song_data("bb", lyrics="цінний текст"); X.make_backup()
+        (L.SONG_DATA / "bb.json").write_text('{"lyrics": "цін', encoding="utf-8")
+        L.save_song_data("bb", opened=1)
+        self.assertEqual(L.song_data("bb").get("lyrics"), "цінний текст")
+
+    def test_oldest_backup_can_be_restored(self):
+        X.BACKUPS.mkdir(parents=True, exist_ok=True)
+        for f in X.BACKUPS.glob("*.zip"): f.unlink()
+        core.set_setting("probe", "старе"); core.ui_state_put({"avt_x": "старе"})
+        first = X.make_backup(); first = first.rename(first.with_name("копія 2020-01-01 00-00.zip"))
+        for i in range(2, 7): (X.BACKUPS / f"копія 2020-01-0{i} 00-00.zip").write_bytes(first.read_bytes())
+        core.set_setting("probe", "нове"); core.ui_state_put({"avt_x": "нове"})
+        X.restore_backup(first.name)
+        self.assertEqual(core.load_settings()["probe"], "старе")
+        self.assertEqual(core.ui_state()["d"]["avt_x"], "старе")
+
+    def test_project_survives_crash_and_broken_file_is_explained(self):
+        out = TMP / "out" / "a.mp4"; out.parent.mkdir(exist_ok=True)
+        p = {"kind": "lyric", "output": str(out), "song": str(out), "phrases": [], "song_duration": 5}
+        P.save_project(p); good = L.project_file(out).read_text(encoding="utf-8")
+        real = os.replace
+        def boom(*a): raise OSError("вимкнулось світло")
+        os.replace = boom
+        try: P.save_project({**p, "phrases": [1]})
+        finally: os.replace = real
+        self.assertEqual(L.project_file(out).read_text(encoding="utf-8"), good)
+        L.project_file(out).write_text(good[:20], encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "NO_PROJECT"): P.open_project(str(out))
+
+    def test_queue_all_skips_songs_from_old_folder(self):
+        a, b = TMP / "s1", TMP / "s2"
+        for d in (a, b):
+            d.mkdir(); (d / f"{d.name}.mp3").write_bytes(b"x"); (d / f"{d.name}.txt").write_text("раз два", encoding="utf-8")
+        for d in (a, b):
+            core.set_setting("songs_dir", str(d)); L.scan_library()
+        got, real = [], Q.queue_add
+        for s in L.LIB.values(): L.save_song_data(s["id"], range=[0, 5])
+        Q.queue_add = lambda r: got.append(L.LIB[r["req"]["song"]]["name"])
+        try: Q.queue_add_all({})
+        finally: Q.queue_add = real
+        self.assertEqual(got, ["s2.mp3"])
+
+    def test_version(self):
+        self.assertEqual(len({core.APP_VERSION} | {m.MODULE_VERSION for m in (core, L, P, X, Q, U, S)}), 1)
+        import app
+        self.assertEqual(app.APP_NAME, core.APP_NAME)
+        base = {"app": "avtomontazh", "commit": "a" * 40, "files": {"app.py": {"sha256": "b" * 64, "size": 1}}}
+        m = U._clean({**base, "version": "999", "name": "1.0.1", "history": [{"version": "999", "name": "1.0.1", "news": []}]})
+        U._save(latest=m)
+        s = U.updates_state()
+        self.assertTrue(s["available"]); self.assertEqual((s["current"], s["version"], s["news"][0]["version"]), (core.APP_NAME, "1.0.1", "1.0.1"))
+        self.assertEqual(U._clean({**base, "version": "113"})["name"], "113")
+
+    def test_media_range_past_end(self):
+        import http.client
+        f = TMP / "v.mp4"; f.write_bytes(b"0" * 100)
+        srv = S.QuietServer(("127.0.0.1", 0), S.Handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
+        fid = core.register_file(f, "result"); port = srv.server_address[1]
+        def get(r):
+            c = http.client.HTTPConnection("127.0.0.1", port, timeout=5); c.request("GET", f"/media/{fid}", headers={"Range": r})
+            x = c.getresponse(); return x.status, len(x.read())
+        self.assertEqual(get("bytes=0-9"), (206, 10)); self.assertEqual(get("bytes=90-"), (206, 10)); self.assertEqual(get("bytes=500-"), (416, 0))
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=5); c.request("POST", "/api/ping", "{}")
+        self.assertEqual(json.loads(c.getresponse().read())["version"], core.APP_NAME)
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=5); c.request("POST", "/api/ping", "{}", {"Origin": "http://evil.example"})
+        self.assertEqual(c.getresponse().status, 403)
+        srv.shutdown()
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=1)

@@ -8,9 +8,9 @@ import mimetypes
 from core import *
 from production import list_outputs
 from rqueue import QUEUE, queue_state, queue_save, ensure_queue_runner
-from server import Handler
+from server import Handler, QuietServer
 
-MODULE_VERSION = "111"
+MODULE_VERSION = "112"
 REMOTE = {"server": None, "port": 0, "token": "", "ip": ""}
 
 
@@ -51,7 +51,7 @@ def start_remote():
     srv = None
     for p in (want, want + 1, want + 2, 0):
         try:
-            srv = ThreadingHTTPServer(("0.0.0.0", p), RemoteHandler)
+            srv = QuietServer(("0.0.0.0", p), RemoteHandler)
             break
         except OSError:
             continue
@@ -97,7 +97,7 @@ class RemoteHandler(Handler):
             ck = self.headers.get("Cookie") or ""
             m = re.search(r"avt_k=([\w-]+)", ck)
             k = m.group(1) if m else ""
-        return bool(REMOTE["token"]) and secrets.compare_digest(k, REMOTE["token"])
+        return bool(REMOTE["token"]) and secrets.compare_digest(k.encode("utf-8", "replace"), REMOTE["token"].encode())
 
     def do_GET(self):
         from urllib.parse import parse_qs
@@ -154,9 +154,10 @@ class RemoteHandler(Handler):
         from urllib.parse import parse_qs
         u = urlparse(self.path)
         n = int(self.headers.get("Content-Length") or 0)
-        self._body = self.rfile.read(n) if n else b""
-        if not self._ok(parse_qs(u.query)):
+        if not self._ok(parse_qs(u.query)) or not 0 <= n <= 65536:       # чуже не читаємо в пам'ять узагалі
+            self.close_connection = True
             return self.send_error(403)
+        self._body = self.rfile.read(n) if n else b""
         if u.path == "/m/queue/start":
             QUEUE["start_at"] = 0
             queue_save()

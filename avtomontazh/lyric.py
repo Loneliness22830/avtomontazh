@@ -9,7 +9,7 @@
   • маленька глянцева зірка-логотип, що обертається, внизу по центру.
 Усе рендериться одним проходом FFmpeg + libass (без покадрового Python).
 """
-MODULE_VERSION = "111"          # має збігатися з версією app.py
+MODULE_VERSION = "112"          # має збігатися з версією app.py
 import math
 import os
 import random
@@ -25,7 +25,6 @@ LYRIC_FONT = "Avt Lyric Serif"            # вбудований шрифт (Not
 THEMES = {
     "night_sand": {"name": "Ніч і пісок", "dark": "#1b2240", "light": "#e6d5b5"},
     "ink_paper":  {"name": "Чорнило й папір", "dark": "#161616", "light": "#eee7db"},
-    "wine_cream": {"name": "Вино й крем", "dark": "#3a1020", "light": "#f0e1cc"},
     "forest":     {"name": "Ліс і льон", "dark": "#14281f", "light": "#e3dbc5"},
     "ocean":      {"name": "Океан і туман", "dark": "#0e2838", "light": "#d8e4e6"},
     "plum":       {"name": "Слива й персик", "dark": "#2a1838", "light": "#f2d9c4"},
@@ -213,7 +212,7 @@ TEMPLATES = {
               "look": {"theme": "note_red", "intro": False, "drops": False, "grunge": False, "flicker": False,
                        "logo": False, "switch_bg": True, "max_words": 5, "sticker": False},
               "small": "Avt Round", "big": "Avt Round", "mix": "notes_phrases", "small_k": 0.050, "vignette": 0.72, "caption": "deco"},
-    "laptop": {"name": "Екран ноутбука", "desc": "Темна кімната, на екрані ноутбука гортаються рядки пісні: той, що звучить, світиться, решта тьмяніє",
+    "laptop": {"name": "Екран ноутбука", "desc": "Нічна кімната, ноутбук упритул і під кутом: на екрані обкладинка пісні й рядки, що гортаються вгору",
                "look": {"theme": "laptop", "intro": False, "drops": False, "grunge": False, "flicker": False,
                         "logo": False, "switch_bg": False, "max_words": 6, "sticker": False},
                "small": "Avt Geo", "big": "Avt Geo", "mix": "laptop_phrases", "grain": 6, "vignette": 0.3, "caption": "none"},
@@ -2703,7 +2702,7 @@ def _bg_graph(info, g, cur, a0, a1):
             ch += {90: ",transpose=2", 180: ",hflip,vflip", 270: ",transpose=1"}.get(it["rot"], "")
             ch += f",scale={W}:{H}:force_original_aspect_ratio=increase:flags=bicubic,crop={W}:{H}"
         else:
-            ch = f"movie={it['f']},format=yuv444p,loop=loop=-1:size=1,setpts=N/{fps}/TB+{b0:.4f}/TB"
+            ch = f"movie={it['f']},format=yuv444p,loop=loop=-1:size=1,setpts=N/{fps}/TB+{max(0.0, b0 - (1 / fps if b0 > t0 else 0)):.4f}/TB"   # фон, що вже йде, — на кадр раніше: через округлення часу перший кадр міг лишитись без нього
             if not info.get("kenburns", True):
                 ch += f",crop={W}:{H}"
             elif not many:                                   # одне фото: повільно «пливе» весь ролик
@@ -3160,6 +3159,33 @@ def _cover_bg(project, st, wd, W, H):
     st.setdefault("kenburns", True)
 
 
+def _laptop_bg(project, st, W, H):
+    """«Екран ноутбука»: ноутбук — готова картинка на весь кадр. Твоє фото (якщо вибране) стає обкладинкою на його екрані."""
+    if st.get("template") != "laptop":
+        return
+    import laptop
+    own = st.get("bg_media") or ""
+    photo = own if own and Path(own).suffix.lower() not in VIDEO_EXT and Path(own).exists() else ""
+    pic = str(laptop.background(E.CACHE_DIR, W, H, photo or _full_cover(project) or project.get("cover") or "", E.FONTS_DIR))
+    st.update(bg_media=pic, _bg_list=[pic], bg_dim=0.0, kenburns=False, bg_anim="", bg_cover=False, grade="")
+
+
+def _full_cover(project):
+    """Обкладинка з файлу пісні в повному розмірі (у бібліотеці лежить мініатюра 96×96 — на екрані ноутбука вона мутна)."""
+    song = project.get("song") or project.get("_cover_song") or ""
+    if not project.get("cover") or not song or not Path(song).is_file():
+        return ""
+    import hashlib
+    dst = E.CACHE_DIR / f"cover_{hashlib.sha1(f'{song}|{Path(song).stat().st_mtime_ns}'.encode()).hexdigest()[:14]}.jpg"
+    if not dst.exists():
+        try:
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            E.run([E.FFMPEG, "-y", "-v", "error", "-i", str(song), "-an", "-frames:v", "1", "-vf", "scale=900:900:force_original_aspect_ratio=increase,crop=900:900", "-q:v", "3", str(dst)])
+        except Exception:
+            return ""
+    return str(dst) if dst.exists() else ""
+
+
 def _text_beats(project, st, start, total):
     """Сильні долі пісні (с від початку шматка) — для «пульсу» тексту."""
     st.pop("_beats", None)
@@ -3208,6 +3234,7 @@ def render_lyric(project, out_path, workdir, encoder="x264", on_progress=None, g
     _text_beats(project, st, start, total)
     _bg_norm(st)
     _cover_bg(project, st, wd, W, H)
+    _laptop_bg(project, st, W, H)
     pol_src = _polaroid_src(project, st)
     _cover_palette(project, st)
     info = write_lyric_ass(project.get("phrases", []), total, W, H, st, wd / "lyric.ass",
@@ -3330,7 +3357,7 @@ def render_lyric(project, out_path, workdir, encoder="x264", on_progress=None, g
 def render_lyric_frame(project, t, out_png, workdir):
     st = {**LYRIC_DEFAULTS, **(project.get("lyric") or {}), "_full": bool(project.get("full"))}
     W, H, _ = LYRIC_FORMATS.get(project.get("format", "vertical"), LYRIC_FORMATS["vertical"])
-    if project.get("small") and st.get("template") not in ("laptop", "comic"):      # для маленької картинки на сторінці досить половини
+    if project.get("small") and st.get("template") not in ("comic",):      # для маленької картинки на сторінці досить половини
         W, H = W // 4 * 2, H // 4 * 2
     start, total = E.song_span(project) if project.get("song") else (0.0, float(project["song_duration"]))
     if project.get("song") and (st.get("sticker", True) or st.get("wave_bar")):
@@ -3339,6 +3366,7 @@ def render_lyric_frame(project, t, out_png, workdir):
     _text_beats(project, st, start, total)
     _bg_norm(st)
     _cover_bg(project, st, Path(workdir), W, H)
+    _laptop_bg(project, st, W, H)
     pol_src = _polaroid_src(project, st)
     _cover_palette(project, st)
     info = write_lyric_ass(project.get("phrases", []), total, W, H, st, Path(workdir) / "lyric.ass",
@@ -3357,7 +3385,7 @@ def render_lyric_frame(project, t, out_png, workdir):
     if info.get("disc"):
         make_disc_png(project.get("cover") or "", Path(workdir) / "disc.png", int(info["disc"]["d"]))
     # кадр малюється одразу в потрібний момент, а не «прокручується» з нуля
-    t = max(0.0, float(t))
+    t = round(max(0.0, float(t)) * 30) / 30
     E.run([E.FFMPEG, "-y", "-v", "error", "-f", "lavfi", "-i", f"color=c={_hex(info['base'])}:s={W}x{H}:r=30:d=0.1",
            "-vf", lyric_vf(info, t, t + 0.1, fonts), "-frames:v", "1", str(Path(out_png).resolve())], cwd=workdir)
 
@@ -3411,6 +3439,7 @@ def scene(project, wd, url):
     _text_beats(project, st, start, total)
     _bg_norm(st)
     _cover_bg(project, st, wd, W, H)
+    _laptop_bg(project, st, W, H)
     pol_src = _polaroid_src(project, st)
     _cover_palette(project, st)
     info = write_lyric_ass(project.get("phrases", []), total, W, H, st, wd / "live.ass",

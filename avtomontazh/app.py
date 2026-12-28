@@ -34,7 +34,8 @@ if os.environ.get("AVT_LOG_FILE"):
     except Exception:
         pass
 
-MODULE_VERSION = "111"
+MODULE_VERSION = "112"
+APP_NAME = "1.0.0"                                   # версія для людини (така сама, як у core.py)
 PARTS = ("core", "library", "production", "extras", "rqueue", "server", "desktop", "remote", "qr", "updates")
 
 
@@ -64,11 +65,11 @@ def _undo_update(err):
             u = json.loads((d / "updates.json").read_text(encoding="utf-8"))
         except Exception:
             u = {}
-        u["failed"] = {"version": MODULE_VERSION, "back": old, "error": err[-1500:]}
+        u["failed"] = {"version": APP_NAME, "back": old, "error": err[-1500:]}
         u["skip"] = MODULE_VERSION                       # цю версію більше не пропонуємо, наступну — так
         (d / "updates.json").write_text(json.dumps(u, ensure_ascii=False, indent=1), encoding="utf-8")
         shutil.rmtree(prev, ignore_errors=True)
-        print(f"Версія {MODULE_VERSION} не запустилась — повернуто версію {old}.\n{err}", file=sys.stderr, flush=True)
+        print(f"Версія {APP_NAME} не запустилась — повернуто версію {old}.\n{err}", file=sys.stderr, flush=True)
         try:                                             # звільняємо позначку «програма вже запущена»
             import ctypes
             m = getattr(sys.modules.get("desktop"), "_MUTEX", [None])[0]

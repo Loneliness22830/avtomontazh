@@ -4,7 +4,7 @@ from core import *
 from core import _save_settings
 from library import *
 
-MODULE_VERSION = "111"
+MODULE_VERSION = "112"
 
 
 def run_lyric(req):
@@ -29,7 +29,11 @@ def run_lyric(req):
         if full:                                          # вибраний для коротких роликів шматок і його текст не чіпаємо
             save_song_data(sid, lyrics_full=lyrics)
         else:
-            save_song_data(sid, lyrics=lyrics, range=[a, b])
+            # ролик із черги: поки він чекав, текст чи шматок могли змінити — новіше не затираємо
+            old = song_data(sid) if req.get("_queued") else {}
+            keep = {**({} if (old.get("lyrics") or "").strip() else {"lyrics": lyrics}), **({} if old.get("range") else {"range": [a, b]})}
+            if keep:
+                save_song_data(sid, **keep)
         p = E.new_project()
         cov = COVERS / f"{sid}.jpg"
         p["cover"] = str(cov) if cov.exists() else ""
@@ -291,6 +295,39 @@ def is_main_video(f):
                 or re.search(r"\((9x16|4x5|1x1|16x9|4x3)\)$", f.stem))
 
 
+_TH = {"todo": [], "bad": set(), "busy": False, "lock": threading.Lock()}
+
+
+def _thumb_later(f, th, st):
+    """Мініатюри для роликів, у яких їх немає, — по одній у фоні. Файл, який не читається, вдруге не пробуємо, поки не зміниться."""
+    key = (str(f), st.st_size, st.st_mtime_ns)
+    with _TH["lock"]:
+        if key in _TH["bad"] or any(x[0] == key for x in _TH["todo"]):
+            return
+        _TH["todo"].append((key, f, th))
+        if _TH["busy"]:
+            return
+        _TH["busy"] = True
+
+    def work():
+        while True:
+            with _TH["lock"]:
+                if not _TH["todo"]:
+                    _TH["busy"] = False
+                    return
+                key, f, th = _TH["todo"][0]
+            try:
+                E.thumbnail(f, th, 300)
+            except Exception:
+                pass
+            with _TH["lock"]:
+                _TH["todo"].pop(0)
+                if not th.exists():
+                    _TH["bad"].add(key)
+            outputs_changed()
+    threading.Thread(target=work, daemon=True).start()
+
+
 def _list_outputs():
     """Усі готові ролики в папці виводу (для розділу «Готові ролики»)."""
     out = []
@@ -302,11 +339,9 @@ def _list_outputs():
                 continue
             st = f.stat()
             th = f.with_suffix(".jpg")
-            if not th.exists():
-                try:
-                    E.thumbnail(f, th, 300)
-                except Exception:
-                    th = None
+            if not th.exists():                           # мініатюру зробить окремий потік: список не має її чекати
+                _thumb_later(f, th, st)
+                th = None
             pf = project_file(f)
             tpl, fmt = _proj_meta(pf)
             out.append({"title": f.stem, "path": str(f), "folder": str(f.parent), "time": st.st_mtime,
@@ -1243,7 +1278,7 @@ def save_project(p):
     try:
         data = {k: v for k, v in p.items() if not k.startswith("_")}
         data["saved_version"] = APP_VERSION
-        project_file(p["output"]).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        write_safely(project_file(p["output"]), json.dumps(data, ensure_ascii=False))
         if p.get("edited"):
             remember_edits(p)
     except Exception as e:
@@ -1258,7 +1293,11 @@ def open_project(path):
     pf = project_file(path)
     if not pf.exists():
         raise ValueError("NO_PROJECT: Файл проєкту цього ролика не знайдено. Можна відновити його з пісні («Відновити для редагування»).")
-    p = json.loads(pf.read_text(encoding="utf-8"))
+    try:
+        p = json.loads(read_patiently(pf))
+        p["phrases"], p["song_duration"]
+    except (ValueError, KeyError, TypeError):
+        raise ValueError("NO_PROJECT: Файл проєкту цього ролика пошкоджений. Можна відновити його з пісні («Відновити для редагування»).")
     if not Path(p.get("song", "")).exists():
         raise ValueError("Пісню для цього ролика не знайдено (її перемістили чи видалили) — редагувати не вийде.")
     p["output"] = str(path)

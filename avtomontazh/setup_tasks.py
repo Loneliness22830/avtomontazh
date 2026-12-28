@@ -7,7 +7,7 @@
 Збирає вікно програми, ставить WebView2 (якщо немає), перевіряє програму, завантажує моделі, робить ярлики.
 Про хід повідомляє рядками «@@{json}»: step (крок), text, p (0–1), warn (не вийшло, але не страшно), error, done.
 """
-MODULE_VERSION = "111"
+MODULE_VERSION = "112"
 import argparse
 import json
 import os
@@ -212,7 +212,7 @@ def carry_fonts(old):
 
 def finish(a):
     tell(step="finish", text="Створюю ярлики…", p=0.2)
-    (APP / "installed.txt").write_text(f"Автомонтаж {MODULE_VERSION}\nВстановлено {time.strftime('%d.%m.%Y %H:%M')}\n", encoding="utf-8")
+    (APP / "installed.txt").write_text(f"Автомонтаж {B.APP_NAME}\nВстановлено {time.strftime('%d.%m.%Y %H:%M')}\n", encoding="utf-8")
     if not B.shortcuts(APP, desktop=a.desktop):
         tell(warn=f"Ярлик не створився. Програму можна відкрити файлом {APP / 'Avtomontazh.exe'}")
     try:

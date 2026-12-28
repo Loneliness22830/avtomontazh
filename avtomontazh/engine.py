@@ -3,7 +3,7 @@
 Рушій автомонтажу (без вікна): розпізнавання пісні, фрази, стилі й анімації тексту,
 монтаж кількох відео з переходами, прев'ю-проксі та фінальний експорт через FFmpeg.
 """
-MODULE_VERSION = "111"          # має збігатися з версією app.py
+MODULE_VERSION = "112"          # має збігатися з версією app.py
 import difflib
 import hashlib
 import json
@@ -1330,6 +1330,25 @@ def lrc_repair(words, text, song_start, total, seen=None, log=print):
     return out
 
 
+def tidy_words(words, total, gap=0.02):
+    """Останній запобіжник: слова йдуть по порядку, вміщаються в ролик і кожне хоч якусь мить видно. Слова, з якими
+    все гаразд, не змінюються."""
+    lim = total - 0.1
+    for w in reversed(words):                             # слово не може починатися пізніше за наступне
+        if w["s"] > lim:
+            w["s"] = round(max(0.0, lim), 3)
+        lim = w["s"] - gap
+    t = 0.0
+    for w in words:
+        if w["s"] < t:
+            w["s"] = round(t, 3)
+        t = w["s"] + gap
+    for w, nx in zip(words, [*words[1:], None]):
+        if w["e"] < w["s"] + 0.05:
+            w["e"] = round(min(w["s"] + 0.1, max(w["s"] + gap, nx["s"] if nx else total)), 3)
+    return words
+
+
 def words_to_phrases(words, total, max_words=3, max_chars=24, lyrics="", env=None, refine=True, lead=0.0, song_start=None):
     """Слова з розпізнавання -> список фраз для редагування."""
     # з точною гучністю голосу (env) довгі слова не підрізаємо навмання — межі уточнить refine_timings
@@ -1372,6 +1391,7 @@ def words_to_phrases(words, total, max_words=3, max_chars=24, lyrics="", env=Non
         w.pop("placed", None)
         w.pop("exp", None)
         w.pop("expw", None)
+    tidy_words(words, float(total))
     chunks = build_chunks(words, max_words, max_chars)
     phrases = []
     for ci, ch in enumerate(chunks):

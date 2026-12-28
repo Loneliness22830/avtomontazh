@@ -2,7 +2,7 @@
 """Автомонтаж — Бібліотека пісень: папки, обкладинки, тексти, шаблони-приклади."""
 from core import *
 
-MODULE_VERSION = "111"
+MODULE_VERSION = "112"
 
 
 # ============================================================ бібліотека пісень з папки
@@ -30,10 +30,37 @@ def song_id(path):
 SONG_LOCK = threading.RLock()
 
 
+def _read_song(sid):
+    """Дані пісні з диска. Файл зайнятий — чекаємо; пошкоджений — беремо з резервної копії, а сам файл відкладаємо, не затираючи."""
+    f = SONG_DATA / f"{sid}.json"
+    try:
+        d = json.loads(read_patiently(f))
+        if isinstance(d, dict):
+            return d
+    except FileNotFoundError:
+        return {}
+    except ValueError:
+        pass
+    d = {}
+    import zipfile
+    for b in sorted((E.DATA_DIR / "backups").glob("*.zip"), reverse=True):
+        try:
+            with zipfile.ZipFile(b) as z:
+                d = json.loads(z.read(f"songs/{sid}.json").decode("utf-8"))
+            break
+        except (KeyError, ValueError, OSError, zipfile.BadZipFile):
+            d = {}
+    safe_replace(f, f.with_suffix(".broken"))
+    if d:
+        write_safely(f, json.dumps(d, ensure_ascii=False, indent=1))
+    log(f"Файл з текстом пісні {sid} пошкоджений — " + ("взято з резервної копії." if d else "резервної копії немає, його відкладено поруч (.broken)."))
+    return d
+
+
 def song_data(sid):
     with SONG_LOCK:
         try:
-            return json.loads((SONG_DATA / f"{sid}.json").read_text(encoding="utf-8"))
+            return _read_song(sid)
         except Exception:
             return {}
 
@@ -41,7 +68,7 @@ def song_data(sid):
 def save_song_data(sid, **kw):
     """Під замком і атомарно: черга й вікно можуть зберігати дані однієї пісні одночасно (текст не загубиться)."""
     with SONG_LOCK:
-        d = song_data(sid)
+        d = _read_song(sid)                             # не прочиталось — краще помилка, ніж порожній запис поверх тексту
         d.update(kw)
         SONG_DATA.mkdir(parents=True, exist_ok=True)
         f = SONG_DATA / f"{sid}.json"
@@ -137,14 +164,20 @@ def _probe_worker():
             list(ex.map(_probe_one, batch))
 
 
+_RETRY = {}
+
+
 def _probe_one(item):
     key, f = item
     if True:                                     # (відступ збережено з попередньої версії)
         info = {"id": song_id(f), "duration": 0.0, "cover": False, "probed": True}
         try:
             info["duration"], info["cover"] = probe_song(f, info["id"])
-        except Exception as e:
+        except Exception as e:                       # диск спав чи файл ще копіювався: не запам'ятовуємо назавжди, спробуємо при наступному огляді
             log(f"Не вдалось прочитати {f.name}: {e}")
+            _RETRY[key] = _RETRY.get(key, 0) + 1
+            if _RETRY[key] < 3:
+                return
         with SCAN["lock"]:
             _lib_cache()[key] = info
             SCAN["done"] += 1
@@ -196,7 +229,7 @@ def scan_library():
                 files.append(f)
                 owner[f] = r
     cache = _lib_cache()
-    found, todo, short = [], [], 0
+    found, todo, short, live = [], [], 0, set()
     all_ = bool(load_settings().get("show_short"))
     for f in files:
         try:
@@ -209,6 +242,7 @@ def scan_library():
             todo.append((key, f))
             info = {"id": song_id(f), "duration": 0.0, "cover": False}
         sid = info["id"]
+        live.add(sid)
         r0 = owner.get(f, root)
         try:
             rel = f.parent.relative_to(r0) if f.parent != r0 else Path("")
@@ -240,6 +274,7 @@ def scan_library():
                       "fav": bool(data.get("fav")), "opened": data.get("opened", 0),
                       "tags": data.get("tags") or [],
                       "lyr": E.clean_lyrics_text(data.get("lyrics") or "")[:600].lower()})     # пошук пісні за рядком
+    SCAN["live"] = live
     with SCAN["lock"]:
         known = {k for k, _ in SCAN["queue"]}
         new = [(k, f) for k, f in todo if k not in known]
@@ -254,6 +289,12 @@ def scan_library():
         log(f"У папці {root} не знайдено аудіофайлів ({', '.join(sorted(SONG_EXT))}).")
     return {"dir": str(root), "songs": found, "scanning": bool(todo), "pending": len(todo),
             "short": short, "show_short": all_, "exts": sorted(SONG_EXT)}
+
+
+def live_songs():
+    """Пісні, які зараз справді є в папках (LIB пам'ятає і ті, що були там раніше, — для вже зроблених роликів)."""
+    live = SCAN.get("live")
+    return {k: v for k, v in list(LIB.items()) if live is None or k in live}
 
 
 def register_cover(sid):
@@ -272,7 +313,11 @@ def song_details(sid):
     s = LIB.get(sid)
     if not s:
         raise ValueError("Пісню не знайдено — онови список")
-    d = save_song_data(sid, opened=time.time())          # «Недавні» — нагорі списку
+    try:
+        d = save_song_data(sid, opened=time.time())      # «Недавні» — нагорі списку
+    except OSError as e:
+        log(f"Дані пісні зайняті іншою програмою: {e}")
+        d = song_data(sid)
     try:
         if not s.get("duration"):                   # ще не дочитана у фоні — дізнаємось зараз
             s["duration"] = E.media_duration(s["path"])
@@ -338,7 +383,7 @@ def _draw_sha():
     global _DRAW_SHA
     if not _DRAW_SHA:
         h = hashlib.sha1()
-        for n in ("lyric.py", "styles.py"):
+        for n in ("lyric.py", "styles.py", "laptop.py"):
             try:
                 h.update(re.sub(r'MODULE_VERSION = "\d+"', "", (E.APP_DIR / n).read_text(encoding="utf-8")).encode())
             except OSError:

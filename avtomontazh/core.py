@@ -4,7 +4,7 @@
 Інші модулі: library (пісні), production (створення ролика), extras (додаткове), rqueue (черга),
 server (запити від вікна), desktop (вікно, трей, запуск). Точка входу — app.py.
 """
-MODULE_VERSION = "111"
+MODULE_VERSION = "112"
 import hashlib
 import json
 import mimetypes
@@ -103,15 +103,16 @@ except Exception:
     _FA = None
     FILE_WARNINGS.append("Не знайдено файл falign.py поруч з app.py — заміни файли з останнього архіву.")
 for _m, _name in ((E, "engine.py"), (LY, "lyric.py"), (ST, "styles.py"), *(((_FA, "falign.py"),) if _FA else ())):
-    if str(getattr(_m, "MODULE_VERSION", "")) != "111":
+    if str(getattr(_m, "MODULE_VERSION", "")) != "112":
         FILE_WARNINGS.append(f"Файл {_name} не тієї версії — заміни його на файл з останнього архіву.")
 try:
-    if 'MODULE_VERSION = "111"' not in (Path(__file__).with_name("worker.py")).read_text(encoding="utf-8"):
+    if 'MODULE_VERSION = "112"' not in (Path(__file__).with_name("worker.py")).read_text(encoding="utf-8"):
         FILE_WARNINGS.append("Файл worker.py не тієї версії — заміни його на файл з останнього архіву.")
 except OSError:
     FILE_WARNINGS.append("Не знайдено файл worker.py поруч з app.py.")
 
-APP_VERSION = os.environ.get("AVT_FAKE_VERSION") or "111"
+APP_VERSION = os.environ.get("AVT_FAKE_VERSION") or "112"      # номер збірки: за ним порівнюються оновлення, лише зростає
+APP_NAME = os.environ.get("AVT_FAKE_NAME") or "1.0.0"          # версія, яку бачить людина
 UI_DIR = E.APP_DIR / "ui"
 SESSION = E.DATA_DIR / "session"
 OUT_DIR = Path(os.environ.get("AVT_OUT_DIR") or (Path.home() / "Videos" / "Avtomontazh"))
@@ -445,7 +446,10 @@ def load_settings():
     with SETTINGS_LOCK:
         for f in (SETTINGS_FILE, SETTINGS_FILE.with_name("settings.bak.json")):
             try:
-                return json.loads(f.read_text(encoding="utf-8"))
+                d = json.loads(read_patiently(f))
+                if not isinstance(d, dict):
+                    raise ValueError("не той вигляд")
+                return d
             except FileNotFoundError:
                 continue
             except Exception:
@@ -462,6 +466,27 @@ def safe_replace(tmp, dst):
             if i == 19:
                 raise
             time.sleep(0.05)
+
+
+def read_patiently(f):
+    """Текст файлу з кількома спробами: у Windows антивірус чи копіювання можуть на мить його тримати."""
+    for i in range(20):
+        try:
+            return Path(f).read_text(encoding="utf-8")
+        except FileNotFoundError:
+            raise
+        except OSError:
+            if i == 19:
+                raise
+            time.sleep(0.05)
+
+
+def write_safely(f, text):
+    """Запис через тимчасовий файл: якщо комп'ютер вимкнеться посеред запису, старий файл лишиться цілим."""
+    f = Path(f)
+    tmp = f.with_name(f.name + ".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    safe_replace(tmp, f)
 
 
 def _save_settings(s):

@@ -9,7 +9,8 @@
 Стара копія не змінюється. Нова збирається поруч, перевіряється і лише тоді стає на місце — якщо щось піде не так,
 усе лишається, як було.
 """
-MODULE_VERSION = "111"
+MODULE_VERSION = "112"
+APP_NAME = "1.0.0"
 import json
 import os
 import shutil
@@ -307,7 +308,7 @@ def register(d):
     """Запис у «Програми та засоби» — щоб програму можна було видалити, як будь-яку іншу."""
     import winreg
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Avtomontazh") as k:
-        for n, v in (("DisplayName", "Автомонтаж"), ("DisplayVersion", MODULE_VERSION), ("Publisher", "Автомонтаж"),
+        for n, v in (("DisplayName", "Автомонтаж"), ("DisplayVersion", APP_NAME), ("Publisher", "Автомонтаж"),
                      ("InstallLocation", str(d)), ("DisplayIcon", str(d / "Avtomontazh.exe")),
                      ("UninstallString", f'"{d / "Avtomontazh.exe"}" --uninstall')):
             winreg.SetValueEx(k, n, 0, winreg.REG_SZ, v)
@@ -388,7 +389,7 @@ def build():
         say("   FFmpeg: " + ("всередині програми" if ff else "лишається той, що встановлений у Windows"))
         say("4/6  Збираю Avtomontazh.exe")
         compile_host(new, new / "Avtomontazh.exe")
-        (new / "installed.txt").write_text(f"Автомонтаж {MODULE_VERSION}\nЗібрано {time.strftime('%d.%m.%Y %H:%M')} з {HERE}\n", encoding="utf-8")
+        (new / "installed.txt").write_text(f"Автомонтаж {APP_NAME}\nЗібрано {time.strftime('%d.%m.%Y %H:%M')} з {HERE}\n", encoding="utf-8")
         say("5/6  Перевіряю зібрану програму (шаблони, відео, розпізнавання)")
         lost = check_libs(new)
         if lost:

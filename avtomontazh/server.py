@@ -8,7 +8,7 @@ from extras import *
 from rqueue import *
 from updates import updates_state, updates_action, work_left
 
-MODULE_VERSION = "111"
+MODULE_VERSION = "112"
 
 
 def _desk():
@@ -133,7 +133,7 @@ class Handler(BaseHTTPRequestHandler):
                                        "resume": {"name": RESUME.get("name"), "time": RESUME.get("time")} if RESUME else None,
                                        "can_rollback": (PREV_DIR / "version.txt").exists(),
                                        "after_update": AFTER_UPDATE or None,
-                                       "version": APP_VERSION,
+                                       "version": APP_NAME, "build": APP_VERSION,
                                        "vq": E.vq_clean(load_settings().get("vq")),
                                        "vq_opts": {"q": {k: {"name": v["name"], "hint": v["hint"], "crf": v["crf"], "preset": v["preset"], "ab": v["ab"]} for k, v in E.VQ.items()},
                                                    "res": E.VRES_NAMES, "fps": list(E.VFPS)}})
@@ -762,7 +762,7 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/ping":
                 LAST_PING[0] = time.time()
                 _desk().on_window_alive()
-                return self.send_json({"ok": True})
+                return self.send_json({"ok": True, "version": APP_NAME})
             self.send_error(404)
         except (ConnectionError, BrokenPipeError):
             pass
@@ -836,6 +836,12 @@ class Handler(BaseHTTPRequestHandler):
                     end = min(end, start + CHUNK - 1)
                 elif m.group(2):
                     start = max(0, size - int(m.group(2)))
+            if start >= size or start > end:                   # просять те, чого у файлі вже немає (ролик саме оновили на коротший)
+                self.send_response(416)
+                self.send_header("Content-Range", f"bytes */{size}")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
             self.send_response(206)
             self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
         else:

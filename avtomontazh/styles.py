@@ -7,7 +7,7 @@ import random
 
 import engine as E
 
-MODULE_VERSION = "111"
+MODULE_VERSION = "112"
 
 
 def cuts(phrases):
@@ -590,122 +590,137 @@ def _rr(x0, y0, x1, y1, r):
 
 
 def laptop_phrases(L, info, phrases, total, W, H, st, T, dark, light, seed, intro):
-    """Ноутбук у темній кімнаті: екран і клавіатура — дві площини в перспективі, на екрані гортаються рядки."""
+    """Рядки пісні на екрані ноутбука: гортаються вгору пружно, зі шлейфом у русі; той, що звучить, світиться,
+    наступні сірі, попередній тане. Сам ноутбук — картинка (laptop.py), рядки лежать точно в площині його екрана."""
+    import laptop as LT
     P = Pen(L, info, W, H, st, T, dark, light, seed)
-    X, S_ = P.X, P.S
-    vert = H > W * 1.05
-    cx, hinge = W / 2, H * (.665 if vert else .70)
-    sw = W * .82 if vert else min(W * .80, H * 1.08)
-    sh = min(sw * .98, H * .52) if vert else sw * .56
-    if H == W:
-        sh = H * .54
-    tilt, lean = -2.0, 8                                    # легкий поворот кадру, наче знято з рук
-    scr = f"\\org({cx:.0f},{hinge:.0f})\\frx{-lean}\\fry4\\frz{tilt}"
-    key = f"\\org({cx:.0f},{hinge:.0f})\\frx58\\fry3\\frz{tilt}"
-    x0, x1, y1 = cx - sw / 2, cx + sw / 2, hinge - S_ * .012
-    y0 = y1 - sh
-    bez = S_ * .02
-    T0, T1 = 0, total + .1
-
-    def fix(layer, path, color, tags="", plane=""):
-        P.ev(layer, T0, T1, f"{{\\an7\\pos(0,0)\\bord0\\shad0\\1c{X.col(color)}{tags}{plane}\\p1}}{path}{{\\p0}}")
-
-    if not P.bgfix:                                          # кімната: два далекі вогники
-        fix(0, X.ellipse_path(W * .10, H * .13, S_ * .16, S_ * .10), "#7a0d12", f"\\1a&H60&\\blur{S_ * .07:.0f}")
-        fix(0, X.ellipse_path(W * .93, H * .20, S_ * .10, S_ * .13), "#0f5a34", f"\\1a&H70&\\blur{S_ * .06:.0f}")
-    # клавіатура: корпус, підсвітка, клавіші
-    kw, kh = sw * 1.05, sh * (.95 if vert else 1.0)
-    kx0, ky0 = cx - kw / 2, hinge
-    for q in range(8):                                       # смугами: надто близький край libass відкидає разом з усією фігурою
-        fix(1, rect(kx0, ky0 + kh * q * .11, kx0 + kw, ky0 + kh * (q * .11 + .115)), "#0d0d11", "", key)
-    fix(1, rect(kx0 + kw * .05, ky0 + kh * .10, kx0 + kw * .95, ky0 + kh * .62), "#8fa3c8", f"\\1a&HA8&\\blur{S_ * .006:.1f}", key)
-    rows, keys, kyy = [("1234567890", 0), ("QWERTYUIOP", .0), ("ASDFGHJKL", .3), ("ZXCVBNM", .8)], [], ky0 + kh * .115
-    cell, rh = kw * .9 / 11.4, kh * .098
-    for ri, (chars, sh_) in enumerate(rows):
-        x = kx0 + kw * .05 + cell * .1
-        cells = [1 + sh_ if sh_ else .7] + [1] * len(chars)
-        rest = 11.2 - sum(cells)
-        cells.append(max(.7, rest))
-        for ci, cw in enumerate(cells):
-            keys.append(_rr(x, kyy, x + cell * cw - cell * .09, kyy + rh * .88, S_ * .006))
-            if 0 < ci <= len(chars):
-                P.ev(2, T0, T1, f"{{\\an5\\pos({x + cell * (cw - .09) / 2:.0f},{kyy + rh * .44:.0f})\\fnAvt Swiss\\fs{rh * .50:.0f}\\bord0\\shad0\\1c{X.col('#aebbd6')}\\1a&H58&{key}}}{chars[ci - 1]}")
-            x += cell * cw
-        kyy += rh
-    x = kx0 + kw * .05 + cell * .1
-    for cw in (1, 1, 1, 5.2, 1, 1, 1):
-        keys.append(_rr(x, kyy, x + cell * cw - cell * .09, kyy + rh * .88, S_ * .006))
-        x += cell * cw
-    fix(1, " ".join(keys), "#0a0a0d", "", key)
-    fix(1, _rr(cx - kw * .16, ky0 + kh * .70, cx + kw * .16, ky0 + kh * .95, S_ * .012), "#121217", "", key)
-    fix(2, rect(kx0 + kw * .04, ky0, kx0 + kw * .96, ky0 + kh * .05), "#c9d6f2", f"\\1a&HD0&\\blur{S_ * .012:.0f}", key)   # відсвіт екрана на корпусі
-    # екран
-    fix(1, _rr(x0 - bez, y0 - bez, x1 + bez, y1 + bez * .8, S_ * .03), "#16161b", "", scr)
-    fix(1, _rr(x0 - bez * .5, y0 - bez * .5, x1 + bez * .5, y1 + bez * .4, S_ * .022), "#030304", "", scr)
-    face = X.mix(P.dark, "#2a2d3a", .55) if not P.bgfix else "#14151b"
-    fix(2, _rr(x0, y0, x1, y1, S_ * .012), face, "", scr)
-    fix(2, X.ellipse_path(cx, (y0 + y1) / 2, sw * .26, sh * .20), X.mix(face, "#5a6076", .5), f"\\1a&H80&\\blur{S_ * .09:.0f}", scr)
-    # рядок гравця внизу екрана
-    py, pxa, pxb, hh = y1 - sh * .075, x0 + sw * .07, x1 - sw * .07, max(2, S_ * .005)
-    fix(3, rect(pxa, py, pxb, py + hh), "#ffffff", "\\1a&HB8&", scr)
-    P.ev(4, T0, T1, f"{{\\an7\\pos({pxa:.0f},{py:.0f})\\bord0\\shad0\\1c{X.col(P.light)}\\1a&H20&\\fscx0\\t(0,{int(total * 1000)},\\fscx100){scr}\\p1}}{rect(0, 0, pxb - pxa, hh)}{{\\p0}}")
-    # рядки пісні
-    size = S_ * (.066 if vert else .060) * P.k
-    pad, lh = sw * .07, 1.12
-    mid, room = (y0 + y1 - sh * .1) / 2, sh * .40
+    X, white = P.X, P.light
+    V = LT.View(W, H)
+    S = LT.Plane(V)
+    ua, ub = LT.COL
+    size = 0.080 * P.k * (0.92 if W > H else 1.0)
+    fam, lh = P.fs, 1.10
+    wid = lambda s: P.w_small(s, 1000) / 1000
     tx = [[(str(w["text"]).strip().upper() if st.get("uppercase") else str(w["text"]).strip()) for w in ph["words"]] for ph in phrases]
-    while size > 8 and any(P.w_small(w, size) > sw - pad * 2 for l in tx for w in l):
-        size *= .94
-    blocks, y = [], 0.0
+    for l in tx:                                            # найдовше слово має вміститись у колонку
+        for w in l:
+            size = min(size, (ub - ua) / max(.01, wid(w)))
+    px = max(12, size * 0.72 * 1000 * V.k)                  # кегль, у якому малює libass (далі — масштаб площини)
+    face = "#2b2927"
+    T1 = total + .1
+
+    # смужка програвання під обкладинкою
+    bx, by = S.at(-0.02, .8655)
+    q = 1000 * V.k * .6
+    P.ev(3, 0, T1, f"{{\\an7\\pos({bx:.1f},{by - S.sy * .0035:.1f})\\bord0\\shad0\\1c{X.col('#e6e4e1')}\\fscx0.1\\fscy{100 * S.sy * .007 / 10:.2f}"
+                   f"\\t(0,{int(total * 1000)},\\fscx{100 * S.sx * .64 / q:.2f}){S.rot}\\p1}}{rect(0, 0, q, 10)}{{\\p0}}")
+
+    # рядки: де стоїть кожен на довгій стрічці тексту
+    rows, y = [], 0.0
     for l in tx:
-        ln = X._wrap_balanced(l, P.ms, size, sw - pad * 2) if P.ms else [l]
-        h = len(ln) * size * lh
-        blocks.append((y + h / 2, h, ln))
-        y += h + size * .62
-    marks = [intro] + [ph["start"] for ph in phrases] + [total + .1]
-    for m in range(len(marks) - 1):                          # відрізок m: поточний рядок m−1 (0 — ще до пісні)
+        ln = X._wrap_balanced(l, P.ms, 1000, (ub - ua) / size * 1000) if P.ms else [l]
+        rows.append((y, ln))
+        y += len(ln) * size * lh + size * .80
+    top, fade0, fade1 = 0.235, 0.115, 0.93                 # поточний рядок стоїть тут; вище й нижче текст тане
+
+    def look(v, d, n):
+        """Прозорість і розмиття рядка: v — де він на екрані, d — на скільки рядків нижче поточного."""
+        a = 1.0 if d == 0 else .34 if d < 0 else max(.30, .60 - .07 * d)
+        a *= max(0.0, min(1.0, (v - fade0) / .07)) * max(0.0, min(1.0, (fade1 - v) / .16))
+        bl = 0 if d == 0 else 1.0 if d < 0 else min(1.6, .30 * d)
+        return a, bl * V.k * 1.15
+
+    ease = lambda x: 1 - (1 - x) ** 3 * math.cos(x * 2.2)   # пружно: швидко рушає й м'яко стає
+    marks = [intro] + [ph["start"] for ph in phrases] + [T1]
+    for m in range(len(marks) - 1):                         # відрізок m: поточний рядок m−1 (0 — ще до пісні)
         a, b, cur = marks[m], marks[m + 1], m - 1
-        if b - a < .02 or not blocks:
+        if b - a < .02 or not rows:
             continue
-        off1 = blocks[max(0, cur)][0]
-        off0 = blocks[max(0, cur - 1)][0] if cur > 0 else off1
-        ms = min(380, int((b - a) * 800))
-        for j in range(max(0, cur - 4), min(len(blocks), cur + 7)):
-            yc, h, ln = blocks[j]
-            ya, yb = mid + yc - off0, mid + yc - off1
-            d0, d1 = (min(1.0, max(0.0, abs(q - mid) - size * .7) / room) for q in (ya, yb))
-            if d0 >= 1 and d1 >= 1:
-                continue
-            al = lambda d, on: int(255 * (1 - (1 - d) ** 1.2 * (1 if on else .36))) if d < 1 else 255
-            on = j == cur
-            was = j == cur - 1
-            aa, ab = al(d0, was), al(d1, on)
-            bl = S_ * .0065
-            body = []
-            if on:                                           # слова світлішають тоді, коли їх співають
-                n = 0
-                for part in ln:
+        off1 = rows[max(0, cur)][0] - (.10 if cur < 0 else 0)
+        off0 = rows[cur - 1][0] if cur > 0 else rows[0][0] - .10
+        go = min(.52, (b - a) * .9) if abs(off1 - off0) > 1e-4 else 0
+        for j in range(max(0, cur - 3), min(len(rows), cur + 7)):
+            y0, ln = rows[j]
+            late = min(.16, max(0, j - cur) * .035) if go > .4 else 0      # нижні рядки рушають трохи пізніше
+            n, on = 0, j == cur
+            for i, part in enumerate(ln):
+                v = lambda off: top + y0 + (i + .5) * size * lh - off
+                (a0, l0), (a1, l1) = look(v(off0), j - cur + 1, i), look(v(off1), j - cur, i)
+                words = part
+                if a0 < .02 and a1 < .02:
+                    n += len(words)
+                    continue
+                plain = E._esc(" ".join(words), False)
+                if on:                                      # рядок світліє одразу, слова спалахують, коли їх співають
                     seg = []
-                    for wd in part:
-                        t = max(0, int((phrases[j]["words"][n]["_t"] - a) * 1000)) if n < len(phrases[j]["words"]) else 0
-                        cw = phrases[j]["words"][n].get("color") or P.light if n < len(phrases[j]["words"]) else P.light
-                        lo = X.mix(face, "#ffffff", .42)
-                        seg.append(f"{{\\1c{X.col(cw if t < 25 else lo)}" + (f"\\t({t},{t + 90},\\1c{X.col(cw)})" if t >= 25 else "") + f"}}{E._esc(wd, False)}")
+                    for wd in words:
+                        w = phrases[j]["words"][n] if n < len(phrases[j]["words"]) else {}
+                        seg.append((E._esc(wd, False), max(0, int((float(w.get("_t", a)) - a) * 1000)), w.get("color") or white))
                         n += 1
-                    body.append(" ".join(seg))
-            else:
-                body = [E._esc(" ".join(p), False) for p in ln]
-            txt = "\\N".join(body)
-            mv = f"\\move({x0 + pad:.0f},{ya:.0f},{x0 + pad:.0f},{yb:.0f},0,{ms})" if abs(ya - yb) > .5 else f"\\pos({x0 + pad:.0f},{yb:.0f})"
-            P.ev(5, a, b, f"{{\\an4{mv}{scr}\\fn{P.fs}\\fs{size:.0f}\\q2\\bord0\\shad0\\1c{X.col(P.light)}\\alpha&H{aa:02X}&\\blur{d0 * bl:.1f}"
-                          f"\\t(0,{ms},\\alpha&H{ab:02X}&\\blur{d1 * bl:.1f})}}{txt}")
+                else:
+                    n += len(words)
+
+                def put(t0, t1, va, vb, aa, ab, ba, bb, ghost=1.0, layer=5):
+                    """Один відрізок руху: рядок їде від va до vb, прозорість aa→ab."""
+                    if t1 - t0 < .008 or max(aa, ab) < .02:
+                        return
+                    (xa, ya), (xb, yb) = S.at(ua, va), S.at(ua, vb)
+                    ms = int(round((t1 - t0) * 1000))
+                    al = lambda q: f"\\1a&H{int(255 * (1 - max(0.0, min(1.0, q * ghost)))):02X}&"
+                    pos = f"\\move({xa:.1f},{ya:.1f},{xb:.1f},{yb:.1f})" if abs(va - vb) > 1e-5 else f"\\pos({xb:.1f},{yb:.1f})"
+                    chg = (al(ab) if al(ab) != al(aa) else "") + (f"\\blur{bb:.1f}" if abs(ba - bb) > .05 else "")
+                    if on:
+                        body = ""
+                        for q_, (tw, at, c) in enumerate(seg):
+                            dt = at - int((t0 - a) * 1000)
+                            lo = X.mix(face, c, .66)
+                            body += (" " if q_ else "") + (f"{{\\1c{X.col(c)}}}" if dt <= 0 else f"{{\\1c{X.col(lo)}" + (f"\\t({dt},{dt + 110},\\1c{X.col(c)})" if dt < ms else "") + "}") + tw
+                    else:
+                        body = plain
+                    P.ev(layer, t0, t1, f"{{\\an4{pos}{S.rot}\\fn{fam}{S.font(size, px)}\\q2\\bord0\\shad0\\1c{X.col(white)}{al(aa)}\\blur{ba:.1f}"
+                                        + (f"\\t({chg})" if chg else "") + f"}}{body}")
+                if not go:
+                    put(a, b, v(off1), v(off1), a1, a1, l1, l1)
+                    continue
+                t_go, dur = a + late, go - late
+                steps = 6
+                if late:
+                    put(a, t_go, v(off0), v(off0), a0, a0, l0, l0)
+                at = lambda x: off0 + (off1 - off0) * ease(x)
+                mixv = lambda p_, q_, x: p_ + (q_ - p_) * min(1.0, x * 1.4)
+                for k in range(steps):
+                    x0, x1 = k / steps, (k + 1) / steps
+                    o0, o1 = at(x0), at(x1)
+                    put(t_go + dur * x0, t_go + dur * x1, v(o0), v(o1), mixv(a0, a1, x0), mixv(a0, a1, x1), mixv(l0, l1, x0), mixv(l0, l1, x1))
+                    sp = abs(o1 - o0)
+                    if sp > size * .10:                     # швидко їде — за літерами тягнеться слід, як на відео з рук
+                        for g in (1, 2, 3):
+                            sh = (o1 - o0) * .20 * g
+                            put(t_go + dur * x0, t_go + dur * x1, v(o0 - sh), v(o1 - sh), mixv(a0, a1, x0), mixv(a0, a1, x1),
+                                l0 + V.k * .6, l1 + V.k * .6, ghost=.40 - .10 * g, layer=4)
+                put(a + go, b, v(off1), v(off1), a1, a1, l1, l1)
         if cur >= 0:
-            icon_tr(P, {"w": {}, "k": cur, "i": 0}, phrases, P.light, a, min(b, phrases[cur]["_end"]))
+            icon_tr(P, {"w": {}, "k": cur, "i": 0}, phrases, white, a, min(b, phrases[cur]["_end"]))
+    # світлова пляма повільно блукає екраном
+    gx, gy = S.at(1.02, .93)
+    for q in range(int(total // 9) + 1):
+        t0, t1 = q * 9, min(T1, (q + 1) * 9)
+        dx = 46 * V.k * (1 if q % 2 else -1)
+        e0, e1 = (gx - dx / 2, gx + dx / 2)
+        P.ev(2, t0, t1, f"{{\\an5\\move({e0:.0f},{gy:.0f},{e1:.0f},{gy - 16 * V.k:.0f},0,9000)\\clip({LT_clip(V)})\\bord0\\shad0\\1c{X.col('#d8c6b4')}\\1a&HE2&\\blur{38 * V.k:.0f}\\p1}}{X.ellipse_path(0, 0, 120 * V.k, 60 * V.k)}{{\\p0}}")
     cap = str(st.get("logo_text") or "").strip()
     if cap:
-        P.ev(4, T0, T1, f"{{\\an5\\pos({cx:.0f},{y1 - sh * .04:.0f}){scr}\\fnAvt Swiss\\fs{max(9, S_ * .019):.0f}\\bord0\\shad0\\1c&HFFFFFF&\\1a&H70&}}{E._esc(cap, False)}")
+        x, y = S.at(1.22, .957)
+        P.ev(4, 0, T1, f"{{\\an5\\pos({x:.1f},{y:.1f}){S.rot}\\fnAvt Swiss{S.font(.024, max(10, 17 * V.k))}\\bord0\\shad0\\1c&HFFFFFF&\\1a&H78&}}{E._esc(cap, False)}")
     info["bg_at"] = [(intro, total + .1, False)]
     info["fx"] = {q: T[q] for q in ("vignette", "spot", "grain", "ramp") if T.get(q)}
+
+
+def LT_clip(V):
+    """Екран ноутбука як область обрізання: світло не вилазить на клавіатуру."""
+    import laptop as LT
+    pts = [V.screen(u, v) for u, v in ((LT.U0, 0), (LT.U1, 0), (LT.U1, 1), (LT.U0, 1))]
+    return f"m {pts[0][0]:.0f} {pts[0][1]:.0f} l " + " ".join(f"{x:.0f} {y:.0f}" for x, y in pts[1:])
 
 
 def flips(P, phrases, seq, total, intro, by="word", start=False, pattern=None):

@@ -4,7 +4,7 @@ from core import *
 from library import *
 from production import *
 
-MODULE_VERSION = "111"
+MODULE_VERSION = "112"
 
 
 # ============================================================ черга роликів ==
@@ -141,7 +141,7 @@ def queue_add_all(req):
     only = set(req.get("songs") or [])                 # «одним кліком» — лише ці пісні
     only_new = bool(req.get("only_new"))
     n, skipped = 0, 0
-    for sid, s in list(LIB.items()):
+    for sid, s in live_songs().items():
         if only and sid not in only:
             continue
         d = song_data(sid)
@@ -174,7 +174,7 @@ def queue_week(req):
     length = float(req.get("length") or 30)
     start = _dt.date.fromisoformat(req.get("start") or (_dt.date.today() + _dt.timedelta(days=1)).isoformat())
     cands = []
-    for sid, s in LIB.items():
+    for sid, s in live_songs().items():
         d = song_data(sid)
         lyr = (d.get("lyrics") or "").strip() or song_lyrics_file(s["path"])
         if lyr:
@@ -221,10 +221,11 @@ def shutdown_pc():
 
 
 def ensure_queue_runner():
-    if QUEUE.get("thread") and QUEUE["thread"].is_alive():
-        return
-    QUEUE["thread"] = threading.Thread(target=_queue_loop, daemon=True)
-    QUEUE["thread"].start()
+    with QUEUE["lock"]:
+        if QUEUE.get("thread") and QUEUE["thread"].is_alive():
+            return
+        QUEUE["thread"] = threading.Thread(target=_queue_loop, daemon=True)
+        QUEUE["thread"].start()
 
 
 def _queue_loop():
@@ -238,8 +239,9 @@ def _queue_loop():
             continue
         with QUEUE["lock"]:
             nxt = next((i for i in QUEUE["items"] if i["status"] == "waiting"), None)
-        if not nxt:
-            return
+            if not nxt:
+                QUEUE["thread"] = None                   # під тим самим замком: ролик, доданий цієї миті, запустить новий потік
+                return
         if nxt["req"].get("song") not in LIB:              # щойно після запуску список пісень ще не прочитано
             scan_library()
         if not start_job("lyric", _queue_run, nxt):
@@ -275,7 +277,7 @@ def _queue_loop():
 
 
 def _queue_run(item):
-    run_lyric(item["req"])
+    run_lyric({**item["req"], "_queued": True})
 
 
 def queue_pause(on):
