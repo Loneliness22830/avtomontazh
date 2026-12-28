@@ -8,7 +8,7 @@ from extras import *
 from rqueue import *
 from updates import updates_state, updates_action, work_left
 
-MODULE_VERSION = "112"
+MODULE_VERSION = "113"
 
 
 def _desk():
@@ -697,6 +697,12 @@ class Handler(BaseHTTPRequestHandler):
                 tags = [str(t).strip()[:24] for t in (r.get("tags") or []) if str(t).strip()][:8]
                 save_song_data(r["id"], tags=tags)
                 return self.send_json({"ok": True, "tags": tags})
+            if u.path == "/api/song_done":                 # пісня більше не потрібна для роликів → «Готове»; або повернути
+                r = self.read_json()
+                if "days" in r:
+                    set_setting("done_days", max(0, min(365, int(r["days"]))))
+                n = songs_done([str(x) for x in (r.get("ids") or [])], bool(r.get("done")))
+                return self.send_json({"ok": True, "n": n, **scan_library()})
             if u.path == "/api/song_fav":
                 r = self.read_json()
                 save_song_data(r["id"], fav=bool(r.get("fav")))

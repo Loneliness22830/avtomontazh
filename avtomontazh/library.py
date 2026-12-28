@@ -2,7 +2,7 @@
 """Автомонтаж — Бібліотека пісень: папки, обкладинки, тексти, шаблони-приклади."""
 from core import *
 
-MODULE_VERSION = "112"
+MODULE_VERSION = "113"
 
 
 # ============================================================ бібліотека пісень з папки
@@ -217,6 +217,24 @@ def extra_dirs():
 
 
 SHORT_S = 10.0
+DONE_DAYS = 7                                              # скільки днів пісня лежить у «Готовому», перш ніж зникнути зі списку
+
+
+def done_days():
+    try:
+        return max(0, min(365, int(load_settings().get("done_days", DONE_DAYS))))
+    except (TypeError, ValueError):
+        return DONE_DAYS
+
+
+def songs_done(ids, on):
+    """Пісні, які для роликів більше не потрібні, — у «Готове» (або назад). Самі файли, тексти й ролики не чіпаються."""
+    n = 0
+    for sid in ids:
+        if sid in LIB:
+            save_song_data(sid, done=time.time() if on else 0)
+            n += 1
+    return n
 
 
 def scan_library():
@@ -230,6 +248,7 @@ def scan_library():
                 owner[f] = r
     cache = _lib_cache()
     found, todo, short, live = [], [], 0, set()
+    done, gone, keep_days = [], [], done_days()
     all_ = bool(load_settings().get("show_short"))
     for f in files:
         try:
@@ -242,7 +261,6 @@ def scan_library():
             todo.append((key, f))
             info = {"id": song_id(f), "duration": 0.0, "cover": False}
         sid = info["id"]
-        live.add(sid)
         r0 = owner.get(f, root)
         try:
             rel = f.parent.relative_to(r0) if f.parent != r0 else Path("")
@@ -265,7 +283,7 @@ def scan_library():
             short += 1
             if not all_:
                 continue
-        found.append({"id": sid, "title": title, "artist": artist, "file": f.name, "folder": str(rel) if str(rel) != "." else "",
+        item = {"id": sid, "title": title, "artist": artist, "file": f.name, "folder": str(rel) if str(rel) != "." else "",
                       "duration": info["duration"], "added": st.st_mtime,
                       "cover": f"/media/{register_cover(sid)}" if info.get("cover") and (COVERS / f"{sid}.jpg").exists() else "",
                       "has_lyrics": bool((data.get("lyrics") or "").strip()),
@@ -273,7 +291,18 @@ def scan_library():
                       "bad": bool(info.get("probed") and not info["duration"]),
                       "fav": bool(data.get("fav")), "opened": data.get("opened", 0),
                       "tags": data.get("tags") or [],
-                      "lyr": E.clean_lyrics_text(data.get("lyrics") or "")[:600].lower()})     # пошук пісні за рядком
+                      "lyr": E.clean_lyrics_text(data.get("lyrics") or "")[:600].lower()}     # пошук пісні за рядком
+        try:
+            t_done = float(data.get("done") or 0)
+        except (TypeError, ValueError):
+            t_done = 0
+        if not t_done:
+            live.add(sid)
+            found.append(item)
+            continue
+        left = keep_days - (time.time() - t_done) / 86400 if keep_days else None
+        item.update(done=t_done, left=None if left is None else max(0, round(left, 2)))
+        (done if left is None or left > 0 else gone).append(item)
     SCAN["live"] = live
     with SCAN["lock"]:
         known = {k for k, _ in SCAN["queue"]}
@@ -288,7 +317,7 @@ def scan_library():
     if not files:
         log(f"У папці {root} не знайдено аудіофайлів ({', '.join(sorted(SONG_EXT))}).")
     return {"dir": str(root), "songs": found, "scanning": bool(todo), "pending": len(todo),
-            "short": short, "show_short": all_, "exts": sorted(SONG_EXT)}
+            "short": short, "show_short": all_, "done": sorted(done, key=lambda s: -s["done"]), "gone": sorted(gone, key=lambda s: -s["done"]), "done_days": keep_days, "exts": sorted(SONG_EXT)}
 
 
 def live_songs():

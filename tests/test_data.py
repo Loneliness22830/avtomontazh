@@ -67,6 +67,22 @@ class Data(unittest.TestCase):
         finally: Q.queue_add = real
         self.assertEqual(got, ["s2.mp3"])
 
+    def test_done_songs(self):
+        d = TMP / "s3"; d.mkdir()
+        for n in "abc": (d / f"{n}.mp3").write_bytes(b"x")
+        core.set_setting("songs_dir", str(d)); L.scan_library()
+        ids = {s["name"][0]: s["id"] for s in L.LIB.values() if Path(s["path"]).parent == d}
+        L.save_song_data(ids["a"], lyrics="текст"); L.songs_done([ids["a"], ids["b"], "чужий"], True)
+        names = lambda r, k: sorted(x["file"][0] for x in r[k])
+        r = L.scan_library(); self.assertEqual((names(r, "songs"), names(r, "done"), names(r, "gone")), (["c"], ["a", "b"], []))
+        self.assertNotIn(ids["a"], L.live_songs())                      # «усі пісні в чергу» їх не бере
+        L.save_song_data(ids["b"], done=time.time() - 8 * 86400)
+        r = L.scan_library(); self.assertEqual((names(r, "done"), names(r, "gone")), (["a"], ["b"]))
+        core.set_setting("done_days", 0); self.assertEqual(names(L.scan_library(), "done"), ["a", "b"]); core.set_setting("done_days", 7)
+        L.songs_done(ids.values(), False)
+        r = L.scan_library(); self.assertEqual(names(r, "songs"), ["a", "b", "c"]); self.assertEqual(L.song_data(ids["a"])["lyrics"], "текст")
+        self.assertTrue((d / "b.mp3").exists())
+
     def test_version(self):
         self.assertEqual(len({core.APP_VERSION} | {m.MODULE_VERSION for m in (core, L, P, X, Q, U, S)}), 1)
         import app

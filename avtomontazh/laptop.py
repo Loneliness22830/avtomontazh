@@ -9,7 +9,7 @@ import math
 import os
 from pathlib import Path
 
-MODULE_VERSION = "112"
+MODULE_VERSION = "113"
 
 # камера: повороти, зсув, фокус (у пікселях кадру 720×1280 із центром посередині)
 ROT, POS, FOC = (-0.1184, -0.538, -0.1413), (0.2001, -0.2254, 2.1019), 1331.9
