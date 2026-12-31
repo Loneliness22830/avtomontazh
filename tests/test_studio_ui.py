@@ -54,7 +54,7 @@ def phrase(t, texts):
     return {'start':t,'end':t+2.1,'words':[{'text':v,'s':t+i*.5,'e':t+(i+1)*.5} for i,v in enumerate(texts)]}
 p.update(kind='lyric',song=a,song_name='Studio sample.wav',song_duration=8.0,output=clip,
          lyric=P.lyric_look(),style=P.default_style(),draft=True,seg_id='studio-test',
-         phrases=[phrase(.2,['Тест','часу','і','слів']),phrase(2.8,['Другий','рядок','для','монтажу']),phrase(5.4,['Остання','фраза','проєкту'])],
+         phrases=[phrase(.2,['Тест','часу','і','слів']),phrase(2.31,['Другий','рядок','для','монтажу']),phrase(5.4,['Остання','фраза','проєкту'])],
          env=[int(15+12*abs(math.sin(i/9))) for i in range(800)])
 P.save_project(p)
 """
@@ -165,6 +165,50 @@ def main():
                     assert page.evaluate("S.phrases[1].words[0].text") == 'Другий'
                     page.locator('#btnRedo').click()
                     assert page.evaluate("S.phrases[1].words[0].text") == 'Змінений'
+                    # Close/adjacent cue boundaries: the old first-match
+                    # hit-test grabbed the previous phrase even when the user
+                    # selected the next phrase and pointed at its beginning.
+                    page.locator('#tlFit').click()
+                    page.evaluate("selectPhrase(1,-1)")
+                    hit=page.evaluate("() => tlHit({offsetX:S.phrases[1].start*tlPps()-TL.off,offsetY:TL.pad+16+5})")
+                    assert (hit['i'],hit['edge'])==(1,'a'), hit
+                    prev_snapshot=page.evaluate("JSON.stringify(S.phrases[0])")
+                    end_before=page.evaluate("S.phrases[1].end")
+                    start_before=page.evaluate("S.phrases[1].start")
+                    def drag_boundary(index, edge, delta, alt=False):
+                        page.evaluate("(i)=>selectPhrase(i,-1)",index)
+                        page.locator('#tlFit').click()
+                        pt=page.evaluate("([i,edge,delta])=>({x:S.phrases[i][edge]*tlPps()-TL.off+(edge==='start'?1.5:-1.5),y:TL.pad+16+(edge==='start'?5:TL.rowP-8),dx:delta*tlPps()})",[index,edge,delta])
+                        box=bounds('#tlCanvas')
+                        if alt: page.keyboard.down('Alt')
+                        page.mouse.move(box['x']+pt['x'],box['y']+pt['y'])
+                        page.mouse.down()
+                        page.mouse.move(box['x']+pt['x']+pt['dx'],box['y']+pt['y'],steps=6)
+                        page.mouse.up()
+                        if alt:page.keyboard.up('Alt')
+                    # Normal mode, near a different cue: move start only.
+                    drag_boundary(1,'start',.16)
+                    assert page.evaluate("S.phrases[1].start") > start_before+.08
+                    assert page.evaluate("S.phrases[1].end") == end_before
+                    assert page.evaluate("JSON.stringify(S.phrases[0])") == prev_snapshot
+                    # Drag left past the preceding cue: clamp to its end,
+                    # not move or resize its neighbour. Then drag away again
+                    # from the exact shared boundary.
+                    drag_boundary(1,'start',-.5,alt=True)
+                    assert abs(page.evaluate("S.phrases[1].start-S.phrases[0].end"))<.011
+                    assert page.evaluate("JSON.stringify(S.phrases[0])") == prev_snapshot
+                    hit=page.evaluate("() => tlHit({offsetX:S.phrases[1].start*tlPps()-TL.off,offsetY:TL.pad+16+5})")
+                    assert (hit['i'],hit['edge'])==(1,'a'),hit
+                    drag_boundary(1,'start',.10,alt=True)
+                    assert page.evaluate("S.phrases[1].start-S.phrases[0].end") > .07
+                    assert page.evaluate("JSON.stringify(S.phrases[0])") == prev_snapshot
+                    # End of the earlier phrase can also be grabbed separately.
+                    next_snapshot=page.evaluate("JSON.stringify(S.phrases[1])")
+                    old_end=page.evaluate("S.phrases[0].end")
+                    drag_boundary(0,'end',-.08,alt=True)
+                    assert page.evaluate("S.phrases[0].end") < old_end-.04
+                    assert page.evaluate("JSON.stringify(S.phrases[1])") == next_snapshot
+                    page.evaluate("selectPhrase(1,-1)")
                     # Drag a phrase on the real canvas. Disable voice snapping
                     # for this test so the intended delta can be asserted.
                     page.locator('#tlFit').click()

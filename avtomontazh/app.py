@@ -34,8 +34,8 @@ if os.environ.get("AVT_LOG_FILE"):
     except Exception:
         pass
 
-MODULE_VERSION = "116"
-APP_NAME = "1.1.1"                                   # версія для людини (така сама, як у core.py)
+MODULE_VERSION = "117"
+APP_NAME = "1.1.2"                                   # версія для людини (така сама, як у core.py)
 PARTS = ("core", "library", "production", "extras", "rqueue", "server", "desktop", "remote", "qr", "updates")
 
 
