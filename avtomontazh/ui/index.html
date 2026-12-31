@@ -2606,6 +2606,7 @@ html.asleep *,html.asleep *::before,html.asleep *::after{animation:none!importan
 @container main (max-width:640px){#secSettings .sec2 .opt{flex-wrap:wrap}#secSettings .sec2 .opt>span:first-child{flex:1 1 220px}}
 </style>
 <link rel="stylesheet" href="/ui/studio.css">
+<link rel="stylesheet" href="/ui/batch.css">
 </head>
 <body>
 <div class="win">
@@ -4756,7 +4757,7 @@ function renderSongVideos() {
     r.innerHTML = `<img src="${x.thumb || ''}" alt=""><div><b>${esc(x.date || '')}</b><span>${fmt0(x.duration)} · шматок ${fmt0(x.range[0])}–${fmt0(x.range[1])}</span></div>
       <div class="rowf"><button class="b2 ghost">▶ Дивитись</button>${x.editable ? '<button class="b2 ghost">✎ Редагувати</button>' : ''}<button class="b2 ghost">Показати</button></div>`;
     const bs = r.querySelectorAll('button'), pl = bs[0], sh = bs[bs.length - 1];
-    pl.onclick = () => playVideo(x.video, x.date); sh.onclick = () => api('/api/open_folder', {path: x.path});
+    pl.onclick = () => playVideo(x.video, x.date, x.path); sh.onclick = () => api('/api/open_folder', {path: x.path});
     if (x.editable) bs[1].onclick = () => editVideo(x.path);
     box.appendChild(r); });
 }
@@ -5015,7 +5016,7 @@ rangeUi = function () { _rangeUi0(); const L = SG.range[1] - SG.range[0];
   $('#sgMake').insertAdjacentHTML('beforebegin', `<button class="b2" id="sgQueue" title="Поставити в чергу — програма зробить ролики по черзі у фоні" disabled>＋ В чергу</button>
     <button class="b2" id="sgQueueMulti" title="Той самий текст у кількох шаблонах — кожен окремим роликом" disabled>У шаблонах…</button>`);
   const nav = $$('.navi').find(b => b.dataset.sec === 'secReady');
-  nav.insertAdjacentHTML('afterend', `<button class="navi" data-sec="secQueue"><span class="ni">⏳</span><span class="nl">Черга</span><span class="cnt" id="navQueue"></span></button>`);
+  nav.insertAdjacentHTML('afterend', `<button class="navi" data-sec="secQueue"><span class="ni">⏳</span><span class="nl">Пакетно</span><span class="cnt" id="navQueue"></span></button>`);
   const q = $$('.navi').find(b => b.dataset.sec === 'secQueue'); q.onclick = () => { show('secQueue'); loadQueue(); };
   $('#secReady').insertAdjacentHTML('afterend', `<section class="screen page" id="secQueue">
     <div class="tbar"><div class="cnt2"><b id="qAll">0</b><span>у черзі</span></div><div class="cnt2"><b id="qDone">0</b><span>готово</span></div>
@@ -5042,7 +5043,7 @@ async function queueAdd(templates) {
   if (!SG.sel) return;
   if (!$('#dLyrics').value.trim()) { toast('Спершу встав текст пісні'); return; }
   if (lyrDirty()) await saveLyrics(true);
-  try { const r = await api('/api/queue/add', {req: lyricBody(), templates}); toast(`У черзі +${r.added}. Ролики робляться у фоні — дивись розділ «Черга»`); loadQueue(); }
+  try { const r = await api('/api/queue/add', {req: lyricBody(), templates}); toast(`У черзі +${r.added}. Ролики робляться у фоні — дивись розділ «Пакетно»`); loadQueue(); }
   catch (e) { toast(e.message, 6000, true); }
 }
 let QT = null;
@@ -5061,7 +5062,7 @@ function renderQueue(r) {
       <div class="rowf">${it.status === 'done' ? '<button class="b2 ghost">▶</button><button class="b2 ghost">✎</button><button class="b2 ghost">Показати</button>' : ''}
       ${it.status === 'waiting' ? '<button class="b2 danger small">Прибрати</button>' : ''}</div>`;
     const bs = row.querySelectorAll('button');
-    if (it.status === 'done') { bs[0].onclick = () => playVideo(it.url, it.title);
+    if (it.status === 'done') { bs[0].onclick = () => playVideo(it.url, it.title, it.video);
       bs[1].onclick = () => editVideo(it.video); bs[2].onclick = () => api('/api/open_folder', {path: it.video}); }
     if (it.status === 'waiting') bs[0].onclick = async () => renderQueue(await api('/api/queue/remove', {id: it.id}));
     L.appendChild(row);
@@ -6389,7 +6390,7 @@ const HK_ACTIONS = [
   {id: 'listen', name: 'Слухати шматок пісні', def: '', btn: '#dListen'},
   {id: 'nav1', name: 'Перейти: Пісні', def: 'Alt+1', nav: 'secSongs'},
   {id: 'nav2', name: 'Перейти: Готові ролики', def: 'Alt+2', nav: 'secReady'},
-  {id: 'nav3', name: 'Перейти: Черга', def: 'Alt+3', nav: 'secQueue'},
+  {id: 'nav3', name: 'Перейти: Пакетно', def: 'Alt+3', nav: 'secQueue'},
   {id: 'nav4', name: 'Перейти: Налаштування', def: 'Alt+4', nav: 'secSettings'},
 ];
 let HK = {};                                        // id → комбінація (тільки змінені)
@@ -6483,15 +6484,16 @@ const rFilterFn = o => {
   const age = Date.now() / 1000 - o.time;
   if (RF === 'today') return new Date(o.time * 1000).toDateString() === new Date().toDateString();
   if (RF === 'week') return age < 7 * 86400;
-  if (RF === 'unpub') return !o.published;
+  if (RF === 'start') return o.review_state === 'start' && !o.published;
+  if (RF === 'unpub') return !o.published && o.review_state !== 'start';
   if (RF === 'pub') return !!o.published;
   if (RF === '8d') return o.has8d;
   return true;
 };
 (function () {
   $('#rGrid').insertAdjacentHTML('beforebegin', `<div class="rbar2"><div class="seg rflt" id="rFilt" title="Які ролики показувати">
-    <button data-v="all">Усі</button><button data-v="today">Сьогодні</button><button data-v="week">Тиждень</button>
-    <button data-v="unpub">Не викладені</button><button data-v="pub">Викладені</button><button data-v="8d">8D</button></div>
+    <button data-v="all">Усі</button><button data-v="start">Початок</button><button data-v="today">Сьогодні</button><button data-v="week">Тиждень</button>
+    <button data-v="unpub">Не викладено</button><button data-v="pub">Викладені</button><button data-v="8d">8D</button></div>
     <span class="sp"></span><button class="b2 small" id="rSelMode" title="Вибрати кілька роликів, щоб позначити чи прибрати разом">☑ Вибрати кілька</button></div>`);
   $('#rGrid').insertAdjacentHTML('beforebegin', `<div class="rbulk hidden" id="rBulk"><b id="rSelN">0</b><span>вибрано</span>
     <button class="b2 small" id="rSelAll">Вибрати всі</button><span class="sp"></span>
@@ -6527,6 +6529,7 @@ renderOutputs = function () {
   $$('#rGrid .rc').forEach((c, k) => { const o = list[k]; if (!o) return;
     c.dataset.path = o.path;
     if (o.published) c.querySelector('.meta2').insertAdjacentHTML('afterend', `<span class="badge2 pubb" title="Викладено ${o.published}">✓ викладено</span>`);
+    else if (o.review_state === 'start') c.querySelector('.meta2').insertAdjacentHTML('afterend', '<span class="badge2 a review-badge">Початок · переглянути</span>');
     const acts = c.querySelector('.acts');
     const pb = document.createElement('button'); pb.className = 'b2 ghost'; pb.textContent = o.published ? '✓' : '⇪';
     pb.title = o.published ? 'Викладено ' + o.published + ' — клікни, щоб зняти позначку' : 'Позначити як викладений';
@@ -6580,7 +6583,7 @@ lookOptions = function (box, look, onChange, withReset) {
   const _su = settingsUi; settingsUi = function () { _su(); if ($('#stCover') && PREFS) $('#stCover').checked = PREFS.make_cover !== false; };
   settingsUi();
 })();
-$('#secHelp .help ul').insertAdjacentHTML('beforeend', `<li>«Готові ролики»: фільтри «Не викладені / Викладені», кнопка ⇪ — позначити викладеним, «☑ Вибрати» — кілька роликів разом.</li>
+$('#secHelp .help ul').insertAdjacentHTML('beforeend', `<li>«Готові ролики»: фільтри «Не викладено / Викладені», кнопка ⇪ — позначити викладеним, «☑ Вибрати» — кілька роликів разом.</li>
   <li>Поруч із кожним роликом є «— обкладинка.jpg» — кадр із рядком приспіву для обкладинки.</li>`);
 
 // ================================================================ партія G (Н69–Н76)
@@ -6799,12 +6802,12 @@ renderOutputs = function () {
 (function () {   // Н89: раз на день нагадати, якщо зроблені ролики давно лежать невикладеними
   const check = () => {
     if (!OUTS.length || !OUTS.some(o => o.published)) return;            // позначками не користуєшся — не нагадуємо
-    const old = OUTS.filter(o => !o.published && Date.now() / 1000 - o.time > 2 * 86400);
+    const old = OUTS.filter(o => !o.published && o.review_state !== 'start' && Date.now() / 1000 - o.time > 2 * 86400);
     let k = ''; try { k = localStorage.getItem('avt_pubnag') || ''; } catch (e) {}
     const today = new Date().toDateString();
     if (old.length >= 3 && k !== today) {
       try { localStorage.setItem('avt_pubnag', today); } catch (e) {}
-      toast(`${old.length} ${plural(old.length, 'ролик чекає', 'ролики чекають', 'роликів чекають')} публікації вже більше 2 днів — «Готові ролики» → «Не викладені»`, 7000);
+      toast(`${old.length} ${plural(old.length, 'ролик чекає', 'ролики чекають', 'роликів чекають')} публікації вже більше 2 днів — «Готові ролики» → «Не викладено»`, 7000);
     } };
   const _lo = loadOutputs; loadOutputs = async function (...a) { const r = await _lo(...a); check(); return r; };
   setTimeout(() => loadOutputs().catch(() => {}), 2500);
@@ -7884,7 +7887,7 @@ toTrash = async function (path, after) {
         if (it.status === 'waiting' || it.status === 'running') act = true;
         if (first || !was || was === it.status) continue;
         if (it.status === 'done') notify(`Готово: ${it.title}`, {sub: it.template || '', actions: [
-          ['Відкрити', () => editVideo(it.video), true], ['Дивитись', () => playVideo(it.url, it.title)], ['Показати файл', () => api('/api/open_folder', {path: it.video})]]});
+          ['Відкрити', () => editVideo(it.video), true], ['Дивитись', () => playVideo(it.url, it.title, it.video)], ['Показати файл', () => api('/api/open_folder', {path: it.video})]]});
         else if (it.status === 'error') notify(`Не вийшло: ${it.title}`, {kind: 'err', sub: it.error || '', ms: 15000});
       }
       first = false;
@@ -7912,7 +7915,7 @@ toTrash = async function (path, after) {
   const cmds = () => {
     const L = [];
     const nav = (sec, name) => L.push({k: 'Перейти', n: name, run: () => { const b = $$('.navi').find(x => x.dataset.sec === sec); if (b) b.click(); else show(sec); }});
-    L.push({k: 'Перейти', n: 'Головна', run: () => goHome()}); nav('secSongs', 'Пісні'); nav('secReady', 'Готові ролики'); nav('secQueue', 'Черга'); nav('secSettings', 'Налаштування'); nav('secHelp', 'Довідка');
+    L.push({k: 'Перейти', n: 'Головна', run: () => goHome()}); nav('secSongs', 'Пісні'); nav('secReady', 'Готові ролики'); nav('secQueue', 'Пакетно'); nav('secSettings', 'Налаштування'); nav('secHelp', 'Довідка');
     L.push({k: 'Дія', n: 'Світла тема', run: () => { setTheme('light'); api('/api/ui', {theme: 'light'}).catch(() => {}); }});
     Object.entries(SKINS).forEach(([k, v]) => L.push({k: 'Дія', n: `Стиль «${v.n}»`, run: () => { setTheme(k); api('/api/ui', {theme: k}).catch(() => {}); }}));
     L.push({k: 'Дія', n: 'Темна тема', run: () => { setTheme('dark'); api('/api/ui', {theme: 'dark'}).catch(() => {}); }});
@@ -7999,8 +8002,9 @@ function focusMode(on) {
 // --- Д74: «Що нового» після оновлення
 (function () {
   const NEWS = [
-    ['Точні межі фраз', 'Початок і кінець фрази захоплюються окремо, навіть коли блоки торкаються. Ручки всередині блока, вибір найближчої межі у проміжку'],
-    ['Сусідні фрази не зміщуються', 'Перетягування обмежене межами сусідів, прилипання до голосу біля них м’якше; Alt дає рух без прилипання'],
+    ['Пакетно', 'Вибирай пісні, шаблони й формат одразу; для кожної пісні доступні автоматичний вибір фрагмента та ручні межі'],
+    ['Початок', 'Нові ролики чекають на перегляд. Після перегляду можна перенести ролик до «Не викладено», не публікуючи його'],
+    ['Значок біля годинника', 'Закриття вікна без зайвого повідомлення; швидкий доступ до пісень, пакетів, роликів, налаштувань, паузи та папки роликів'],
   ];
   api('/api/lyric_config').then(c => {
     const v = String(c.build || c.version || ''), seen = LS.get('avt_seen_ver');
@@ -8387,12 +8391,12 @@ function goHome() {
 // ================================================================ «Готові ролики» у стилі Провідника + переглядач, у якому працюють «На весь екран» і «Закрити»
 // ---------------------------------------------------------------- переглядач
 // Раніше «Закрити» було прив'язане не до тієї кнопки (першою в рядку стала «На весь екран»), тож обидві не працювали як слід.
-playVideo = function (src, title) {
-  $$('.player2.pv3').forEach(x => x.remove());
+playVideo = function (src, title, outputPath) {
+  $$('.player2.pv3').forEach(x => typeof x._closeDirect === 'function' ? x._closeDirect() : x.remove());
   const list = (() => { if (typeof OUTS === 'undefined' || !OUTS) return [];
     const vis = new Set([...$$('#rGrid .rc:not(.hidden)')].map(c => c.dataset.path)); const l = OUTS.filter(o => !vis.size || vis.has(o.path));
     return l.some(o => o.video === src) ? l : OUTS; })();
-  let i = list.findIndex(o => o.video === src);
+  let i = list.findIndex(o => o.video === src || (outputPath && o.path === outputPath));
   const FN = {vertical: 'TikTok 9:16', portrait: 'Instagram 4:5', square: 'Квадрат 1:1', classic: '4:3', wide: 'YouTube 16:9'};
   const o = document.createElement('div'); o.className = 'player2 pv3';
   o.innerHTML = `<div class="pbox"><div class="pvbar"><b class="ell pvt"></b><span class="sp"></span>
@@ -8406,7 +8410,37 @@ playVideo = function (src, title) {
   const vol = parseFloat(LS.get('avt_pvol')); if (vol >= 0 && vol <= 1) v.volume = vol; v.muted = LS.get('avt_pmute') === '1';
   v.addEventListener('volumechange', () => { LS.set('avt_pvol', String(v.volume)); LS.set('avt_pmute', v.muted ? '1' : '0'); });
   const cur = () => (i >= 0 ? list[i] : null);
-  const load = (s, t) => { v.src = s; o.querySelector('.pvt').textContent = t || ''; v.play().catch(() => {});
+  let currentPath = outputPath || cur()?.path || '', reviewing = false, closed = false;
+  const asked = new Set();
+  const viewedSeconds = () => { let n = 0; for(let j=0;j<v.played.length;j++) n += v.played.end(j)-v.played.start(j); return n; };
+  const watched = () => v.ended || viewedSeconds() >= Math.min(2, (v.duration || 8)*.35);
+  // Ask after actual playback, never after merely highlighting a thumbnail.
+  // Confirmation changes workflow status only, never publishes the file.
+  async function checkReview(next, explicit=false) {
+    const path = currentPath;
+    if (closed || reviewing) return;
+    if (!path || asked.has(path) || (!explicit && !watched())) { if (next) next(); return; }
+    reviewing = true;
+    let state;
+    try { state = await api('/api/outputs/review', {path}); }
+    catch (e) { reviewing=false; if(next) next(); return; }
+    if(closed || currentPath!==path){reviewing=false;return;}
+    if(state.review_state!=='start'){reviewing=false;if(next)next();return;}
+    asked.add(path);v.pause();o.classList.remove('idle');
+    const ask=document.createElement('div'); ask.className='review-prompt';
+    ask.setAttribute('role','dialog');ask.setAttribute('aria-label','Перегляд ролика завершено');ask.setAttribute('aria-modal','true');
+    ask.innerHTML='<div class="review-dialog"><b>Ролик переглянуто</b><p>Перенести його з «Початок» до «Не викладено», щоб опублікувати пізніше?</p><div class="rowf"><button class="b2" data-no>Залишити в «Початок»</button><button class="b2 accent" data-yes>Перенести</button></div></div>';
+    const done = () => { ask.remove();reviewing=false;if(next)next(); };
+    ask.querySelector('[data-no]').onclick=done;
+    ask.querySelector('[data-yes]').onclick=async e=>{const b=e.currentTarget;b.disabled=true;
+      try {await api('/api/outputs/review',{path,confirm:true}); const c=cur();if(c&&c.path===path)c.review_state='unpub';
+        toast('Ролик у «Не викладено»');loadOutputs();done();}
+      catch(x){toast(x.message,5000,true);b.disabled=false;}};
+    o.querySelector('.pbox').appendChild(ask);ask.querySelector('[data-no]').focus();
+    ask.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();done();}});
+  }
+  v.addEventListener('ended',()=>checkReview(null,true));
+  const load = (s, t) => { currentPath = cur()?.path || (s===src?outputPath:'') || ''; v.src = s; o.querySelector('.pvt').textContent = t || ''; v.play().catch(() => {});
     nav.classList.toggle('hidden', i < 0 || list.length < 2);
     if (i >= 0) { o.querySelector('.pvn').textContent = `${i + 1} з ${list.length}`; o.querySelector('[data-a=prev]').disabled = i <= 0; o.querySelector('[data-a=next]').disabled = i >= list.length - 1; }
     // Д108: що це за ролик
@@ -8415,16 +8449,18 @@ playVideo = function (src, title) {
       m.innerHTML = [tn, FN[c.format] || c.format, (c.size / 1048576).toFixed(1).replace('.', ',') + ' МБ', new Date(c.time * 1000).toLocaleString('uk-UA', {day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'})].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('<i>·</i>'); }
     else m.innerHTML = '';
     o.querySelector('[data-a=edit]').classList.toggle('hidden', !(c && c.editable)); o.querySelector('[data-a=dir]').classList.toggle('hidden', !c); };
-  const go = d => { if (i < 0 || !list[i + d]) return; i += d; load(list[i].video, list[i].title); };
-  const close = () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); v.pause(); v.removeAttribute('src'); v.load(); o.remove();
+  const go = d => { if (i < 0 || !list[i + d]) return; checkReview(()=>{i += d; load(list[i].video, list[i].title);}); };
+  const closeDirect = () => { if(closed)return;closed=true; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); v.pause(); v.removeAttribute('src'); v.load(); o.remove();
     document.removeEventListener('keydown', key, true); document.removeEventListener('fullscreenchange', fsch); clearTimeout(idleT); };
+  o._closeDirect=closeDirect;
+  const close=()=>checkReview(closeDirect);
   // Д109: на весь екран іде весь програвач з панелями, а не лише відео
   const fs = () => { if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
     (o.requestFullscreen || o.webkitRequestFullscreen || (() => {})).call(o); };
-  let idleT = 0; const wake = () => { o.classList.remove('idle'); clearTimeout(idleT); if (document.fullscreenElement === o) idleT = setTimeout(() => { if (!v.paused) o.classList.add('idle'); }, 2000); };
+  let idleT = 0; const wake = () => { o.classList.remove('idle'); clearTimeout(idleT); if (document.fullscreenElement === o) idleT = setTimeout(() => { if (!v.paused && !reviewing) o.classList.add('idle'); }, 2000); };
   const fsch = () => { o.classList.toggle('fs', document.fullscreenElement === o); o.querySelector('[data-a=fs]').innerHTML = document.fullscreenElement === o ? '⛶ Вийти з повного екрана' : '⛶ На весь екран'; wake(); };
   document.addEventListener('fullscreenchange', fsch); o.addEventListener('mousemove', wake); v.addEventListener('pause', wake);
-  const key = e => { if (!document.body.contains(o)) return; const k = e.key;
+  const key = e => { if (!document.body.contains(o) || reviewing) return; const k = e.key;
     const own = () => { e.preventDefault(); e.stopPropagation(); };
     if (k === 'Escape') { if (!document.fullscreenElement) { own(); close(); } }
     else if (k === 'ArrowLeft') { own(); go(-1); } else if (k === 'ArrowRight') { own(); go(1); }
@@ -8434,7 +8470,7 @@ playVideo = function (src, title) {
   o.addEventListener('click', e => { const b = e.target.closest('[data-a]');
     if (b) { e.stopPropagation(); const c = cur();
       ({prev: () => go(-1), next: () => go(1), fs, x: close,
-        edit: () => { if (c) { close(); editVideo(c.path); } }, dir: () => c && api('/api/open_folder', {path: c.path})})[b.dataset.a](); return; }
+        edit: () => { if (c) { closeDirect(); editVideo(c.path); } }, dir: () => c && api('/api/open_folder', {path: c.path})})[b.dataset.a](); return; }
     if (e.target === o) close(); });
   document.addEventListener('keydown', key, true);
   document.body.appendChild(o); load(src, title);
@@ -8478,7 +8514,7 @@ playVideo = function (src, title) {
     const cur = (filtBtns().find(b => b.classList.contains('on')) || {}).textContent || 'Усі';
     const tpls = [...new Set((OUTS || []).map(o => o.template).filter(Boolean))], fmts = [...new Set((OUTS || []).map(o => o.format).filter(Boolean))];
     const cT = $('#rTpl') ? $('#rTpl').value : '', cF = $('#rFmt') ? $('#rFmt').value : '';
-    const IC = {'Усі': 'film', 'Сьогодні': 'calendar', 'Тиждень': 'calendar', 'Не викладені': 'upload', 'Викладені': 'star', '8D': 'sound'};
+    const IC = {'Усі': 'film', 'Сьогодні': 'calendar', 'Тиждень': 'calendar', 'Початок': 'play', 'Не викладено': 'upload', 'Викладені': 'star', '8D': 'sound'};
     $('#xSide').innerHTML = `<div class="xsh">Швидкий доступ</div>` + filtBtns().map((b, j) => `<button class="xsi${b.textContent.trim() === cur.trim() && !cT && !cF ? ' on' : ''}" data-f="${j}"${b.textContent.trim() === 'Викладені' ? ' data-drop="pub" title="Перетягни сюди ролики, щоб позначити викладеними"' : ''}>${icon(IC[b.textContent.trim()] || 'folder')}<span>${esc(b.textContent.trim() === 'Усі' ? 'Усі ролики' : b.textContent.trim())}</span></button>`).join('') +
       (tpls.length > 1 ? `<div class="xsh">Шаблони</div>` + tpls.map(k => `<button class="xsi${cT === k ? ' on' : ''}" data-t="${esc(k)}">${icon('image')}<span>${esc(tplName(k))}</span><em>${OUTS.filter(o => o.template === k).length}</em></button>`).join('') : '') +
       (fmts.length > 1 ? `<div class="xsh">Формати</div>` + fmts.map(k => `<button class="xsi${cF === k ? ' on' : ''}" data-m="${esc(k)}">${icon('phone')}<span>${esc(FN[k] || k)}</span><em>${OUTS.filter(o => o.format === k).length}</em></button>`).join('') : '') +
@@ -8532,7 +8568,7 @@ playVideo = function (src, title) {
     $('#xTable').innerHTML = `<div class="xtr xth">${COLS.map(([k, n]) => `<button data-k="${k}" class="${k === sortK ? 'on' : ''}">${n}${k === sortK ? (sortD > 0 ? ' ▲' : ' ▼') : ''}</button>`).join('')}<span></span></div>` +
       L.map(o => { const d = new Date(o.time * 1000); let gh = '';
         if (sortK === 'time') { const gr = grpOf(o.time); if (gr !== lastG) { lastG = gr; gh = `<div class="xgrp"><span>${gr}</span><em>${L.filter(x => grpOf(x.time) === gr).length}</em></div>`; } }   // Д101
-        return gh + `<div class="xtr${sels.has(o.path) ? ' sel' : ''}" data-path="${esc(o.path)}" tabindex="0" draggable="true" title="${esc(o.title)}"><span class="xn"><img src="${o.thumb}" alt="" loading="lazy"><span class="ell">${hl(o.title)}</span></span><span>${d.toLocaleDateString('uk-UA')} ${d.toLocaleTimeString('uk-UA', {hour: '2-digit', minute: '2-digit'})}</span><span>${esc(tplName(o.template))}</span><span>${esc(FN[o.format] || o.format || '—')}</span><span class="xr">${MB(o.size)}</span><span>${o.published ? '<b class="ok3">викладено</b>' : ''}${o.has8d ? ' <em>8D</em>' : ''}</span><span class="xra"><button class="rb" data-x="del" title="У кошик — лише цей ролик">${icon('trash')}</button><button class="rb" data-x="more" title="Ще дії">${icon('more')}</button></span></div>`; }).join('');
+        return gh + `<div class="xtr${sels.has(o.path) ? ' sel' : ''}" data-path="${esc(o.path)}" tabindex="0" draggable="true" title="${esc(o.title)}"><span class="xn"><img src="${o.thumb}" alt="" loading="lazy"><span class="ell">${hl(o.title)}</span></span><span>${d.toLocaleDateString('uk-UA')} ${d.toLocaleTimeString('uk-UA', {hour: '2-digit', minute: '2-digit'})}</span><span>${esc(tplName(o.template))}</span><span>${esc(FN[o.format] || o.format || '—')}</span><span class="xr">${MB(o.size)}</span><span>${o.published ? '<b class="ok3">викладено</b>' : o.review_state === 'start' ? '<b class="review-badge">початок</b>' : 'не викладено'}${o.has8d ? ' <em>8D</em>' : ''}</span><span class="xra"><button class="rb" data-x="del" title="У кошик — лише цей ролик">${icon('trash')}</button><button class="rb" data-x="more" title="Ще дії">${icon('more')}</button></span></div>`; }).join('');
     $('#xTable').querySelectorAll('.xth [data-k]').forEach(b => b.onclick = () => { if (sortK === b.dataset.k) sortD = -sortD; else { sortK = b.dataset.k; sortD = b.dataset.k === 'title' ? 1 : -1; }
       LS.set('avt_rsort', sortK); LS.set('avt_rsortd', sortD > 0 ? 'asc' : 'desc'); table(); });
   }
@@ -8547,7 +8583,7 @@ playVideo = function (src, title) {
   // Д103: порожньо
   function none() { const n = visible().length, el = $('#xNone'); el.classList.toggle('hidden', n > 0); g.classList.toggle('hidden', view === 'list' || n === 0); if (n) { el.innerHTML = ''; return; }
     const all = (typeof OUTS !== 'undefined' && OUTS) ? OUTS.length : 0;
-    el.innerHTML = all ? `<div class="xni">${icon('search')}</div><b>${RF === 'unpub' ? 'Усе вже викладено' : 'Нічого не знайдено'}</b><span>${RF === 'unpub' ? 'Усі ролики мають позначку «викладено». Зняти її можна правою кнопкою миші на ролику.' : 'Жоден ролик не підходить під пошук чи фільтри.'}</span><button class="b2 accent" id="xReset">Скинути фільтри</button>`
+    el.innerHTML = all ? `<div class="xni">${icon('search')}</div><b>${RF === 'start' ? 'Немає нових роликів для перегляду' : RF === 'unpub' ? 'Немає роликів для публікації' : 'Нічого не знайдено'}</b><span>${RF === 'start' ? 'Нові готові ролики з’являтимуться тут.' : RF === 'unpub' ? 'Переглянь нові ролики у вкладці «Початок», щоб підготувати їх до публікації.' : 'Жоден ролик не підходить під пошук чи фільтри.'}</span><button class="b2 accent" id="xReset">Скинути фільтри</button>`
       : `<div class="xni">${icon('film')}</div><b>Ще немає роликів</b><span>Тут з'являться готові відео, щойно зробиш перше.</span><button class="b2 accent" id="xNew">${icon('plus')} Новий ролик</button>`;
     const r = $('#xReset'); if (r) r.onclick = resetAll; const nw = $('#xNew'); if (nw) nw.onclick = () => ($('#navNew') || {click() {}}).click(); }
   function refresh() { none(); if (view === 'list') table(); cards(); paint(); status(); prev(); }
@@ -8631,7 +8667,7 @@ playVideo = function (src, title) {
     const o = byPath(P[0]), d = new Date(o.time * 1000);
     el.innerHTML = `<div class="xpimg" title="Дивитись"><img src="${o.thumb}" alt=""><span class="xpplay">▶</span></div><b class="xpt">${esc(o.title)}</b>
       <dl><dt>Дата</dt><dd>${d.toLocaleString('uk-UA', {day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'})}</dd><dt>Шаблон</dt><dd>${esc(tplName(o.template))}</dd>
-      <dt>Формат</dt><dd>${esc(FN[o.format] || o.format || '—')}</dd><dt>Розмір</dt><dd>${MB(o.size)}</dd><dt>Стан</dt><dd>${o.published ? 'викладено' : 'не викладено'}${o.has8d ? ' · є 8D' : ''}</dd>${o.note ? `<dt>Нотатка</dt><dd>${esc(o.note)}</dd>` : ''}</dl>
+      <dt>Формат</dt><dd>${esc(FN[o.format] || o.format || '—')}</dd><dt>Розмір</dt><dd>${MB(o.size)}</dd><dt>Стан</dt><dd>${o.published ? 'викладено' : o.review_state === 'start' ? 'очікує перегляду' : 'не викладено'}${o.has8d ? ' · є 8D' : ''}</dd>${o.note ? `<dt>Нотатка</dt><dd>${esc(o.note)}</dd>` : ''}</dl>
       <div class="xpa"><button class="b2 small accent" data-a="play">${icon('film')} Дивитись</button>${o.editable ? `<button class="b2 small" data-a="edit">${icon('pencil')} Редагувати</button>` : ''}<button class="b2 small" data-a="dir">${icon('folder')} Показати у папці</button></div>`;
     el.querySelector('.xpimg').onclick = el.querySelector('[data-a=play]').onclick = () => open(o.path);
     const ed = el.querySelector('[data-a=edit]'); if (ed) ed.onclick = () => editVideo(o.path);
@@ -9170,8 +9206,8 @@ const ACNT = {get() { try { return JSON.parse(LS.get('avt_cnt') || '{}'); } catc
     if (window.achState) { const nx = achState().list.filter(a => !a.done && a.cur > 0 && a.need - a.cur <= 3 && a.cat !== 'Колекція').sort((a, b) => (a.need - a.cur) - (b.need - b.cur))[0];
       if (nx) T.push({ic: nx.emo, t: `До досягнення «${nx.name}» лишилось ${nx.need - nx.cur}`, b: 'Усі досягнення', f: () => window.achDialog()}); }
     // невикладене давно
-    const old = outs.filter(o => !o.published && now - o.time * 1000 > 3 * dayMs);
-    if (old.length >= 2) T.push({ic: '📣', t: `${old.length} готових роликів лежать невикладеними понад 3 дні`, b: 'Показати', f: () => { navTo('secReady'); setTimeout(() => { const b = [...$$('#rFilt button')].find(x => x.textContent.includes('Не викладені')); if (b) b.click(); }, 300); }});
+    const old = outs.filter(o => !o.published && o.review_state !== 'start' && now - o.time * 1000 > 3 * dayMs);
+    if (old.length >= 2) T.push({ic: '📣', t: `${old.length} готових роликів лежать невикладеними понад 3 дні`, b: 'Показати', f: () => { navTo('secReady'); setTimeout(() => { const b = [...$$('#rFilt button')].find(x => x.textContent.includes('Не викладено')); if (b) b.click(); }, 300); }});
     return T.slice(0, 3);
   }
   function draw() { if (!box.firstElementChild) return; const L = tips(); let s = box.querySelector('.htips');
@@ -9616,7 +9652,7 @@ function tapApply(phrases, taps, mode, D) {
     <button class="rb" id="gSearch" title="Пошук по всій програмі (Ctrl+K)">${icon('search')}</button>
     <button class="rb" id="gBell" title="Сповіщення"><svg class="ic" viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7 2.5 7h-17S6 15 6 9z"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg><i class="gdot hidden"></i></button>
     <span id="gTheme"></span><button class="gava" id="gMe" title="Мій канал"></button></div>`);
-  const NAMES = {secHome: ['home', 'Головна'], secSongs: ['music', 'Пісні'], secReady: ['film', 'Готові ролики'], secQueue: ['queue', 'Черга'], secSettings: ['sliders', 'Налаштування'], secHelp: ['help', 'Довідка'],
+  const NAMES = {secHome: ['home', 'Головна'], secSongs: ['music', 'Пісні'], secReady: ['film', 'Готові ролики'], secQueue: ['queue', 'Пакетно'], secSettings: ['sliders', 'Налаштування'], secHelp: ['help', 'Довідка'],
     sResult: ['pencil', 'Редактор'], sBatch: ['film', 'Пачка роликів'], sProgress: ['film', 'Монтаж'], sInput: ['film', 'Монтаж']};
   const cur = () => ($('.main > .screen.on') || {}).id || '';
   const goTo = id => { const b = $$('.navi').find(x => x.dataset.sec === id); if (b) b.click(); };
@@ -9669,7 +9705,7 @@ function tapApply(phrases, taps, mode, D) {
 })();
 // ---------------------------------------------------------------- заголовки сторінок
 (function () {
-  const T = {secReady: 'Готові ролики', secQueue: 'Черга'};
+  const T = {secReady: 'Готові ролики', secQueue: 'Пакетно'};
   Object.entries(T).forEach(([id, t]) => { const tb = $(`#${id} .tbar`); if (tb && !tb.querySelector('.gt')) tb.insertAdjacentHTML('afterbegin', `<h1 class="gt">${t}</h1>`); });
   $$('.tbar .ttl').forEach(x => x.classList.add('gt'));
 })();
@@ -10852,9 +10888,16 @@ tlTimeAt = function (clientX) {
   $('#stAbout').textContent = 'Автомонтаж · ліричні ролики з тексту пісні та монтаж на відео';
   loadLibrary(); loadOutputs();
   renderInput();
-  setInterval(() => fetch('/api/ping', {method: 'POST'}).catch(() => {}), 4000);
+  let pinging=false, pendingTrayNav='';
+  const trayPing=async()=>{if(pinging)return;pinging=true;
+    try{const r=await api('/api/ping',{tray_ui:true});if(r.navigate)pendingTrayNav=r.navigate;
+      if(pendingTrayNav&&!document.querySelector('.player2.pv3')&&!S.dirty){
+        const b=$$('.navi').find(x=>x.dataset.sec===pendingTrayNav);pendingTrayNav='';if(b)b.click();
+      }
+    }catch(e){}finally{pinging=false;}};
+  setInterval(trayPing, 3000);
   window.addEventListener('pagehide', () => { try { navigator.sendBeacon('/api/bye', '{}'); } catch (e) {} });
-  fetch('/api/ping', {method: 'POST'});
+  trayPing();
 })();
 
 // ================================================================ «Готове»: пісні, які для роликів більше не потрібні
@@ -10916,5 +10959,6 @@ tlTimeAt = function (clientX) {
 })();
 </script>
 <script src="/ui/studio.js"></script>
+<script src="/ui/batch.js"></script>
 </body>
 </html>

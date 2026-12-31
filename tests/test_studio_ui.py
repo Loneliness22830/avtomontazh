@@ -40,6 +40,8 @@ def fixture(tmp, env):
     subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-f','lavfi','-i','anullsrc=r=44100:cl=stereo','-t','8','-y',str(audio)], check=True)
     subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-f','lavfi','-i','color=c=0x24283b:size=360x640:rate=30',
                     '-i',str(audio),'-t','8','-c:v','libx264','-pix_fmt','yuv420p','-c:a','aac','-threads','2','-y',str(clip)], check=True)
+    for name in ('Batch automatic.wav','Batch manual.wav'):
+        subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-f','lavfi','-i','anullsrc=r=44100:cl=stereo','-t','15','-y',str(songs/name)], check=True)
     settings = tmp / 'data' / 'Avtomontazh'
     settings.mkdir(parents=True)
     (settings / 'settings.json').write_text(json.dumps({'eco':True,'songs_dir':str(songs),'lyrics_auto':False}), encoding='utf-8')
@@ -57,6 +59,7 @@ p.update(kind='lyric',song=a,song_name='Studio sample.wav',song_duration=8.0,out
          phrases=[phrase(.2,['Тест','часу','і','слів']),phrase(2.31,['Другий','рядок','для','монтажу']),phrase(5.4,['Остання','фраза','проєкту'])],
          env=[int(15+12*abs(math.sin(i/9))) for i in range(800)])
 P.save_project(p)
+P.mark_new_output(clip)
 """
     subprocess.run([sys.executable,'-c',code,str(audio),str(clip)],cwd=APP,env=env,check=True)
     return clip
@@ -265,9 +268,49 @@ def main():
                     assert '00y.01h' in description.split('— Варіанти підпису —')[-1]
                     page.evaluate('(path)=>editVideo(path)',str(clip))
                     page.wait_for_function("S.cur && S.phrases[1].words[0].text==='Змінений'")
+                    # Batch configuration and queue remain separate, with per-song ranges.
+                    page.evaluate("api('/api/queue/pause',{on:true})")
+                    page.locator('.navi[data-sec="secQueue"]').click()
+                    page.locator('#batchPrepare').click()
+                    page.wait_for_function("document.querySelectorAll('#batchSongs .batch-song').length>=2 && document.querySelectorAll('#batchTemplates input').length>0")
+                    page.locator('#batchSearch').fill('Batch ')
+                    page.locator('#batchSelectAll').click()
+                    page.locator('#batchLength').fill('10')
+                    page.locator('.batch-songmain').filter(has_text='Batch manual').click()
+                    page.locator('#batchManual').click()
+                    page.locator('#batchFrom').fill('2')
+                    page.locator('#batchFrom').press('Tab')
+                    page.locator('#batchTo').fill('12')
+                    page.locator('#batchTo').press('Tab')
+                    page.locator('#batchSubmit').click()
+                    page.wait_for_function("document.querySelector('#batchQueue').classList.contains('accent')")
+                    items=page.evaluate("async()=> (await api('/api/queue')).items")
+                    assert len(items)==2,items
+                    assert any(x.get('batch_auto') for x in items),items
+                    assert any(x.get('range')==[2,12] and not x.get('batch_auto') for x in items),items
+                    # Review prompts only after actual playback and safely transfers status.
+                    page.locator('.navi[data-sec="secReady"]').click()
+                    page.locator('[data-review=start]').click()
+                    page.evaluate("async path=>{const r=await api('/api/outputs');const o=(r.outputs||r.items||r).find(x=>x.path===path);playVideo(o.video,o.title,o.path)}",str(clip))
+                    page.wait_for_function("!!document.querySelector('.pv3 video') && document.querySelector('.pv3 video').readyState>=2")
+                    page.evaluate("()=>{const v=document.querySelector('.pv3 video');v.currentTime=v.duration-.15;v.play()}")
+                    page.locator('.review-prompt [data-no]').click(timeout=15000)
+                    assert page.evaluate("async path=>(await api('/api/outputs/review',{path})).review_state",str(clip))=='start'
+                    page.evaluate("async path=>{document.querySelector('.pv3')._closeDirect();const r=await api('/api/outputs');const o=(r.outputs||r.items||r).find(x=>x.path===path);playVideo(o.video,o.title,o.path)}",str(clip))
+                    page.wait_for_function("document.querySelector('.pv3 video').readyState>=2")
+                    page.evaluate("()=>{const v=document.querySelector('.pv3 video');v.currentTime=v.duration-.15;v.play()}")
+                    page.locator('.review-prompt [data-yes]').click(timeout=15000)
+                    assert page.evaluate("async path=>(await api('/api/outputs/review',{path})).review_state",str(clip))=='unpub'
+                    page.evaluate("document.querySelector('.pv3')._closeDirect()")
+                    # Tray bridge uses actual server navigation and queue state.
+                    page.evaluate("api('/api/tray/action',{action:'settings'})")
+                    page.wait_for_function("document.querySelector('#secSettings').classList.contains('on')", timeout=8000)
+                    assert page.evaluate("async()=> (await api('/api/queue')).paused")
+                    page.evaluate("api('/api/tray/action',{action:'batch'})")
+                    page.wait_for_function("document.querySelector('#secQueue').classList.contains('on')", timeout=8000)
                     assert not errors, errors
                     browser.close()
-                    print('Studio UI: navigation, themes, real project, transport, search, edits, undo/redo, resize, cue drag, timeline, save/export passed.')
+                    print('Studio UI: navigation, themes, real project, transport, search, edits, undo/redo, resize, cue drag, timeline, save/export, batch, review workflow, tray navigation passed.')
             finally:
                 proc.terminate()
                 try:proc.wait(timeout=5)

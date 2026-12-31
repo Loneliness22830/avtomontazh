@@ -278,6 +278,15 @@ class App : ApplicationContext
         o.Font = new Font(o.Font, FontStyle.Bold);
         o.Click += delegate { ShowWindow(); };
         m.Items.Add(new ToolStripSeparator());
+        AddTrayAction(m, "Пісні", "songs");
+        AddTrayAction(m, "Пакетно", "batch");
+        AddTrayAction(m, "Готові ролики", "ready");
+        AddTrayAction(m, "Налаштування", "settings");
+        m.Items.Add(new ToolStripSeparator());
+        AddTrayAction(m, "Пауза після поточного ролика", "pause");
+        AddTrayAction(m, "Продовжити пакет", "resume");
+        AddTrayAction(m, "Відкрити папку роликів", "folder");
+        m.Items.Add(new ToolStripSeparator());
         m.Items.Add("Закрити програму").Click += delegate { Quit(true, true); };
         ni.Icon = Ico; ni.Text = Program.Title; ni.ContextMenuStrip = m; ni.Visible = true;
         ni.MouseClick += delegate(object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) ShowWindow(); };
@@ -285,6 +294,19 @@ class App : ApplicationContext
         if (!tray) ShowWindow();
         Run(delegate { while (!Quitting) { if (show.WaitOne(1000)) Ui(ShowWindow); } });
         Run(EngineLoop);
+    }
+
+    void AddTrayAction(ContextMenuStrip menu, string title, string action)
+    {
+        ToolStripItem item = menu.Items.Add(title);
+        menu.Opening += delegate { item.Enabled = Eng.Url != null && !restarting && !Quitting; };
+        item.Click += delegate {
+            if (Quitting || Eng.Url == null || restarting) return;
+            Run(delegate {
+                try { Eng.Post("/api/tray/action", "{\"action\":\"" + action + "\"}", 5000); }
+                catch (Exception e) { Log("Дія трею: " + e.Message); }
+            });
+        };
     }
 
     static void Run(ThreadStart f) { Thread t = new Thread(f); t.IsBackground = true; t.Start(); }

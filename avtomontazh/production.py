@@ -4,7 +4,7 @@ from core import *
 from core import _save_settings
 from library import *
 
-MODULE_VERSION = "117"
+MODULE_VERSION = "118"
 
 
 def run_lyric(req):
@@ -14,6 +14,8 @@ def run_lyric(req):
         if not s:
             raise ValueError("Пісню не знайдено — онови список пісень")
         full = bool(req.get("full"))                      # повне відео на всю пісню
+        if not s.get("duration"):
+            s["duration"] = E.media_duration(s["path"])
         a, b = [0, s["duration"]] if full else req.get("range") or [0, min(30.0, s["duration"])]
         a, b = max(0.0, float(a)), min(s["duration"], float(b))
         if b - a < 2:
@@ -26,6 +28,14 @@ def run_lyric(req):
                 lyrics = (extras.lyrics_auto(sid).get("lyrics") or "").strip()
             except Exception as e:
                 log(f"Текст пісні не знайдено: {e}")
+        if req.get("batch_auto") and not full:
+            set_job(stage="prepare", progress=0.0, message="Вибираю найкращий фрагмент пісні…")
+            a, b = E.best_range(s["path"], min(float(req["batch_auto"]), s["duration"]), lyrics, s["duration"],
+                                lead=float(load_settings().get("lead_in", 1.0)))
+            a, b = max(0.0, float(a)), min(s["duration"], float(b))
+            if b-a < 2:
+                raise ValueError("Не вдалося вибрати фрагмент — задай час вручну")
+            req = {**req, "range": [a,b], "batch_auto": None}
         if full:                                          # вибраний для коротких роликів шматок і його текст не чіпаємо
             save_song_data(sid, lyrics_full=lyrics)
         else:
@@ -331,8 +341,10 @@ def _thumb_later(f, th, st):
 def _list_outputs():
     """Усі готові ролики в папці виводу (для розділу «Готові ролики»)."""
     out = []
-    pubs = load_settings().get("published") or {}
-    notes = load_settings().get("video_notes") or {}
+    settings = load_settings()
+    pubs = settings.get("published") or {}
+    notes = settings.get("video_notes") or {}
+    review = settings.get("video_review") or {}
     if OUT_DIR.is_dir():
         for f in OUT_DIR.rglob("*.mp4"):
             if not is_main_video(f) or f.parent.name in ("На завантаження", "Підсумки року") or TRASH_NAME in f.parts:
@@ -346,11 +358,52 @@ def _list_outputs():
             tpl, fmt = _proj_meta(pf)
             out.append({"title": f.stem, "path": str(f), "folder": str(f.parent), "time": st.st_mtime,
                         "published": pubs.get(str(f), ""), "note": notes.get(str(f), ""),
+                        "review_state": "pub" if pubs.get(str(f)) else "start" if review.get(str(f.resolve())) else "unpub",
                         "size": st.st_size, "video": f"/media/{register_file(f, 'result')}",
                         "thumb": f"/media/{register_file(th, 'thumb')}" if th else "",
                         "has8d": E.eight_d_path(f).exists(), "editable": pf.exists(), "template": tpl, "format": fmt})
     out.sort(key=lambda x: -x["time"])
     return out[:300]
+
+
+def output_review_state(path):
+    """Стан лише наявного основного відео у вихідній папці."""
+    f = Path(path).resolve()
+    if not f.is_file() or f.suffix.lower() != ".mp4" or OUT_DIR.resolve() not in f.parents or TRASH_NAME in f.parts or not is_main_video(f):
+        raise ValueError("Ролик не знайдено в папці готових відео")
+    st = load_settings()
+    key = str(f)
+    return "pub" if (st.get("published") or {}).get(key) else "start" if (st.get("video_review") or {}).get(key) else "unpub"
+
+
+def mark_new_output(path):
+    """Тільки новий успішний ролик потрапляє в Початок; старі не чіпаємо."""
+    key = str(Path(path).resolve())
+    with SETTINGS_LOCK:
+        st = load_settings()
+        pending = dict(st.get("video_review") or {})
+        pending[key] = time.time()
+        st["video_review"] = pending
+        _save_settings(st)
+    outputs_changed()
+
+
+def review_output(path):
+    """Явне підтвердження перегляду: Початок → Не викладено,
+    без публікації, копіювання, перейменування або видалення файлів."""
+    state = output_review_state(path)
+    if state != "start":
+        return {"ok": True, "review_state": state, "changed": False}
+    key = str(Path(path).resolve())
+    with SETTINGS_LOCK:
+        st = load_settings()
+        pending = dict(st.get("video_review") or {})
+        changed = key in pending
+        pending.pop(key, None)
+        st["video_review"] = pending
+        _save_settings(st)
+    outputs_changed()
+    return {"ok": True, "review_state": output_review_state(path), "changed": changed}
 
 
 def set_published(paths, on=True):
@@ -359,15 +412,19 @@ def set_published(paths, on=True):
     with SETTINGS_LOCK:
         st = load_settings()
         pubs = dict(st.get("published") or {})
+        pending = dict(st.get("video_review") or {})
         for pth in paths:
             if on:
                 pubs[str(pth)] = time.strftime("%Y-%m-%d")
+                pending.pop(str(Path(pth).resolve()), None)
             else:
                 pubs.pop(str(pth), None)
         # прибираємо записи про файли, яких уже немає
         pubs = {k: v for k, v in pubs.items() if Path(k).exists()}
         st["published"] = pubs
+        st["video_review"] = pending
         _save_settings(st)
+    outputs_changed()
     return {"ok": True, "n": len(paths)}
 
 
@@ -549,6 +606,7 @@ def make_phone(req):
         raise ValueError("Цей ролик уже недоступний")
     out = Path(p["output"])
     dst = out.with_name(out.stem + " — у телефоні.mp4")
+    fresh = not dst.exists()
     vw, vh = E.video_size(str(out))
     W_, H_ = 1920, 1080
     sh = 900 if vh >= vw else int(min(900, 1500 * vh / vw)) // 2 * 2
@@ -565,6 +623,8 @@ def make_phone(req):
     os.replace(tmp, dst)
     p["out_phone"] = str(dst)
     save_project(p)
+    if fresh:
+        mark_new_output(dst)
     return {"ok": True, "path": str(dst), "item": item_payload(p["pid"])}
 
 
@@ -1147,6 +1207,7 @@ def make_one(p, out, recognized=False):
     PROJECTS[pid] = p
     save_project(p)
     export_extras(p)
+    mark_new_output(p["output"])
     qc_async(p)
     return pid
 
@@ -1579,6 +1640,8 @@ def run_rerender(req):
             p["output"] = str(replace_file(tmp, out))
         if visual or vol_changed:
             replaced = True
+            if Path(p["output"]) != out:
+                mark_new_output(p["output"])
             ver_new(p, ver_diff(snap, p))
         audio_changed = vol_changed or old_audio != (p.get("eight_d"), p.get("eight_d_preset"), p.get("mp3"))
         old_var = p.get("speed_variants")

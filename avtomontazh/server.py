@@ -8,7 +8,7 @@ from extras import *
 from rqueue import *
 from updates import updates_state, updates_action, work_left
 
-MODULE_VERSION = "117"
+MODULE_VERSION = "118"
 
 
 def _desk():
@@ -412,6 +412,21 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/show":                     # «Відкрити» зі значка в треї
                 threading.Thread(target=_desk().show_window, daemon=True).start()
                 return self.send_json({"ok": True})
+            if u.path == "/api/tray/action":
+                action = self.read_json().get("action")
+                nav = {"songs": "secSongs", "batch": "secQueue", "ready": "secReady", "settings": "secSettings"}
+                if action in nav:
+                    TRAY["navigate"] = nav[action]
+                    threading.Thread(target=_desk().show_window, daemon=True).start()
+                elif action in ("pause", "resume"):
+                    queue_pause(action == "pause")
+                elif action == "folder":
+                    OUT_DIR.mkdir(parents=True, exist_ok=True)
+                    if os.name == "nt":
+                        os.startfile(str(OUT_DIR))
+                else:
+                    raise ValueError("Невідома дія меню")
+                return self.send_json({"ok": True})
             if u.path == "/api/tray":                     # значок у треї питає, чи щось показати
                 msg, TRAY["balloon"] = TRAY["balloon"], ""
                 with LOCK:
@@ -557,6 +572,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": True, "look": lyric_look()})
             if u.path == "/api/project/undo":                # Н82: повернути попередню версію
                 return self.send_json({"ok": True, "item": undo_rerender(self.read_json().get("pid"))})
+            if u.path == "/api/outputs/review":
+                r = self.read_json()
+                if r.get("confirm") is True:
+                    return self.send_json(review_output(r.get("path", "")))
+                return self.send_json({"ok": True, "review_state": output_review_state(r.get("path", ""))})
             if u.path == "/api/outputs/bulk":                # Н66/Н67: кілька роликів разом
                 r = self.read_json()
                 paths = [x for x in (r.get("paths") or []) if isinstance(x, str)]
@@ -643,6 +663,8 @@ class Handler(BaseHTTPRequestHandler):
                                        "learn": learn_state()})
             if u.path == "/api/queue/add":
                 return self.send_json(queue_add(self.read_json()))
+            if u.path == "/api/queue/batch":
+                return self.send_json(queue_batch_add(self.read_json()))
             if u.path == "/api/queue/pause":
                 return self.send_json(queue_pause(self.read_json().get("on")))
             if u.path == "/api/queue/move":
@@ -768,7 +790,10 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/ping":
                 LAST_PING[0] = time.time()
                 _desk().on_window_alive()
-                return self.send_json({"ok": True, "version": APP_NAME})
+                result = {"ok": True, "version": APP_NAME}
+                if self.read_json().get("tray_ui"):
+                    result["navigate"] = TRAY.pop("navigate", "")
+                return self.send_json(result)
             self.send_error(404)
         except (ConnectionError, BrokenPipeError):
             pass

@@ -67,6 +67,43 @@ class Data(unittest.TestCase):
         finally: Q.queue_add = real
         self.assertEqual(got, ["s2.mp3"])
 
+    def test_batch_and_review(self):
+        folder = TMP / "batch"; folder.mkdir()
+        sources = {}
+        for sid in ("batch1", "batch2"):
+            path = folder / (sid + ".mp3"); path.write_bytes(b"fixture")
+            sources[sid] = {"id": sid, "name": path.name, "path": str(path), "duration": 45}
+        from unittest.mock import patch
+        saved = Q.QUEUE["items"][:]
+        try:
+            with patch.object(Q, "live_songs", return_value=sources), patch.object(Q, "ensure_queue_runner"), patch.object(Q, "queue_save"):
+                request = {"songs": [{"id": "batch1", "mode": "auto", "length": 20},
+                                     {"id": "batch2", "mode": "manual", "range": [8, 24]}],
+                           "req": {"format": "vertical", "lyric": {"template": "star"}}, "templates": [None]}
+                invalid = {**request, "songs": [request["songs"][0], {"id":"batch2","mode":"manual","range":[8,99]}]}
+                with self.assertRaises(ValueError): Q.queue_batch_add(invalid)
+                self.assertEqual(Q.QUEUE["items"], saved)
+                result = Q.queue_batch_add(request)
+                self.assertEqual((result["added"], result["songs"]), (2, 2))
+                a,b = Q.QUEUE["items"][-2:]
+                self.assertEqual(a["req"]["batch_auto"],20)
+                self.assertEqual(b["req"]["range"],[8,24])
+                self.assertNotIn("batch_auto",b["req"])
+        finally:
+            Q.QUEUE["items"][:] = saved
+        clip = P.OUT_DIR / "review-test.mp4"; clip.parent.mkdir(exist_ok=True); clip.write_bytes(b"fixture")
+        self.assertEqual(P.output_review_state(clip),"unpub")
+        P.mark_new_output(clip)
+        self.assertEqual(P.output_review_state(clip),"start")
+        self.assertTrue(P.review_output(clip)["changed"])
+        self.assertEqual(P.output_review_state(clip),"unpub")
+        self.assertFalse(P.review_output(clip)["changed"])
+        self.assertEqual(clip.read_bytes(),b"fixture")
+        P.mark_new_output(clip); P.set_published([str(clip)],True)
+        self.assertEqual(P.output_review_state(clip),"pub")
+        P.set_published([str(clip)],False)
+        self.assertEqual(P.output_review_state(clip),"unpub")
+
     def test_done_songs(self):
         d = TMP / "s3"; d.mkdir()
         for n in "abc": (d / f"{n}.mp3").write_bytes(b"x")

@@ -13,7 +13,7 @@ from server import *
 from updates import update_watch
 from core import _old_logs
 
-MODULE_VERSION = "117"
+MODULE_VERSION = "118"
 
 
 # ============================================================== window ==
@@ -58,7 +58,8 @@ param([int]$Port, [string]$Icon)
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
 $base = "http://127.0.0.1:$Port"
-function Post($p) { try { Invoke-RestMethod -UseBasicParsing -Uri "$base$p" -Method Post -Body '{}' -ContentType 'application/json' -TimeoutSec 5 | Out-Null } catch {} }
+function Post($p, $body = '{}') { try { Invoke-RestMethod -UseBasicParsing -Uri "$base$p" -Method Post -Body $body -ContentType 'application/json' -TimeoutSec 5 | Out-Null } catch {} }
+function Action($a) { Post "/api/tray/action" ('{"action":"' + $a + '"}') }
 $shell = New-Object -ComObject WScript.Shell
 function ShowApp() {
   # програма сама вирішує: вікно відкрите — виводить його наперед, закрите — відкриває заново
@@ -71,6 +72,15 @@ $menu = New-Object System.Windows.Forms.ContextMenuStrip
 $open = $menu.Items.Add("Відкрити Автомонтаж")
 $open.Font = New-Object System.Drawing.Font($open.Font, [System.Drawing.FontStyle]::Bold)
 $open.add_Click({ ShowApp })
+[void]$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
+$menu.Items.Add("Пісні").add_Click({ Action "songs" })
+$menu.Items.Add("Пакетно").add_Click({ Action "batch" })
+$menu.Items.Add("Готові ролики").add_Click({ Action "ready" })
+$menu.Items.Add("Налаштування").add_Click({ Action "settings" })
+[void]$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
+$menu.Items.Add("Пауза після поточного ролика").add_Click({ Action "pause" })
+$menu.Items.Add("Продовжити пакет").add_Click({ Action "resume" })
+$menu.Items.Add("Відкрити папку роликів").add_Click({ Action "folder" })
 [void]$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
 $quit = $menu.Items.Add("Закрити програму")
 $quit.add_Click({ $ni.Visible = $false; Post "/api/quit"; [System.Windows.Forms.Application]::Exit() })
@@ -212,12 +222,7 @@ def watchdog(server):
                 TRAY["bye"] = 0
                 TRAY["hidden"], TRAY["hidden_at"] = True, time.time()
                 log("Вікно закрите — програма працює у фоні (значок біля годинника).")
-                if not TRAY["told"]:
-                    TRAY["told"] = True
-                    TRAY["balloon"] = ("Програма працює у фоні. Щоб відкрити — натисни на значок. "
-                                       "Щоб закрити повністю — права кнопка → «Закрити програму».")
-                elif busy:
-                    TRAY["balloon"] = "Відео ще створюється у фоні. Повідомлю, коли буде готово."
+                # Закриття вікна в трей — штатна дія, не показуємо сповіщення.
             if TRAY["hidden"] and TRAY.get("was_busy") and not busy:
                 with LOCK:
                     err = JOB.get("error")

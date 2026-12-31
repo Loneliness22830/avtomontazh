@@ -4,7 +4,7 @@ from core import *
 from library import *
 from production import *
 
-MODULE_VERSION = "117"
+MODULE_VERSION = "118"
 
 
 # ============================================================ черга роликів ==
@@ -92,31 +92,111 @@ def queue_restore(wait):
         threading.Thread(target=go, daemon=True).start()
 
 
-def queue_add(req):
-    """Додає ролик (або кілька — по одному на шаблон) у чергу. Черга працює у фоні по одному."""
-    base = req["req"]
-    s = LIB.get(base.get("song"))
-    if not s:
-        raise ValueError("Пісню не знайдено — онови список пісень")
-    tpls = req.get("templates") or [None]
-    added = []
+def _queue_items(base, tpls, song):
+    """Підготувати записи без запису в живу чергу; весь пакет додається разом."""
+    items = []
+    for t in tpls:
+        r = json.loads(json.dumps(base))
+        if t:
+            if t not in LY.TEMPLATES:
+                raise ValueError("Шаблон більше недоступний")
+            look = {**(r.get("lyric") or {}), **LY.TEMPLATES[t]["look"], "template": t}
+            for k in ("logo_text", "logo_speed", "size", "format", "sticker", "progress"):
+                if k in (r.get("lyric") or {}):
+                    look[k] = r["lyric"][k]
+            r["lyric"] = look
+        items.append({"id": uuid.uuid4().hex[:8], "req": r, "status": "waiting", "error": "", "video": "",
+                      "title": Path(song["name"]).stem, "template": LY.TEMPLATES.get((r.get("lyric") or {}).get("template") or "star", {}).get("name", ""),
+                      "range": r.get("range"), "batch_auto": bool(r.get("batch_auto")), "added": time.time()})
+    return items
+
+
+def _append_queue(items):
+    if not items:
+        raise ValueError("Спочатку вибери пісні й шаблони")
     with QUEUE["lock"]:
-        for t in tpls:
-            r = json.loads(json.dumps(base))
-            if t:
-                look = {**(r.get("lyric") or {}), **LY.TEMPLATES[t]["look"], "template": t}
-                for k in ("logo_text", "logo_speed", "size", "format", "sticker", "progress"):
-                    if k in (r.get("lyric") or {}):
-                        look[k] = r["lyric"][k]
-                r["lyric"] = look
-            it = {"id": uuid.uuid4().hex[:8], "req": r, "status": "waiting", "error": "", "video": "",
-                  "title": Path(s["name"]).stem, "template": LY.TEMPLATES.get((r.get("lyric") or {}).get("template") or "star", {}).get("name", ""),
-                  "range": r.get("range"), "added": time.time()}
-            QUEUE["items"].append(it)
-            added.append(it["id"])
+        QUEUE["items"].extend(items)
     queue_save()
     ensure_queue_runner()
-    return {"ok": True, "added": len(added)}
+    return {"ok": True, "added": len(items)}
+
+
+def queue_add(req):
+    """Додає один ролик або кілька шаблонів до фонової черги."""
+    base = req["req"]
+    song = LIB.get(base.get("song"))
+    if not song:
+        raise ValueError("Пісню не знайдено — онови список пісень")
+    return _append_queue(_queue_items(base, req.get("templates") or [None], song))
+
+
+def queue_batch_add(req):
+    """Пакетна підготовка: власний режим і межі для кожної пісні,
+    спільні параметри та один або кілька шаблонів. Автовибір аудіо
+    виконується у фоні разом з роботою, не блокує натискання кнопки."""
+    import math
+    selections = req.get("songs") or []
+    if not isinstance(selections, list) or not selections:
+        raise ValueError("Вибери хоча б одну пісню")
+    if not LIB:
+        scan_library()
+    base = dict(req.get("req") or {})
+    base.pop("song", None)
+    base.pop("lyrics", None)
+    base.pop("range", None)
+    base.pop("full", None)
+    tpls = req.get("templates") or [None]
+    if not isinstance(tpls, list) or any(t is not None and t not in LY.TEMPLATES for t in tpls):
+        raise ValueError("Вибери доступний шаблон")
+    tpls = list(dict.fromkeys(tpls))
+    if len(selections) * len(tpls) > 500:
+        raise ValueError("За один раз можна додати до 500 роликів")
+    if base.get("format") and base["format"] not in LY.LYRIC_FORMATS:
+        raise ValueError("Вибери доступний формат")
+    available = live_songs()
+    items, seen = [], set()
+    for choice in selections:
+        sid = choice.get("id")
+        if sid in seen:
+            continue
+        seen.add(sid)
+        song = available.get(sid)
+        if not song or not Path(song["path"]).is_file():
+            raise ValueError("Одну з пісень не знайдено — онови список")
+        D = float(song.get("duration") or E.media_duration(song["path"]))
+        if not math.isfinite(D) or D < 2:
+            raise ValueError(f"«{song['name']}»: пісня закоротка або не читається")
+        song["duration"] = D
+        d = song_data(sid)
+        text = choice.get("lyrics")
+        if text is None:
+            text = (d.get("lyrics") or "").strip() or song_lyrics_file(song["path"]) or (d.get("lyrics_full") or "").strip()
+        if not isinstance(text, str):
+            raise ValueError("Текст пісні має бути рядком")
+        mode = choice.get("mode", "auto")
+        r = {**base, "song": sid, "lyrics": text}
+        if mode == "manual":
+            rng = choice.get("range")
+            if not isinstance(rng, list) or len(rng) != 2:
+                raise ValueError(f"«{song['name']}»: познач початок і кінець")
+            a, b = map(float, rng)
+            if not all(map(math.isfinite, (a,b))) or a < 0 or b > D + .05 or b-a < 2:
+                raise ValueError(f"«{song['name']}»: перевір межі (від 2 с, у межах пісні)")
+            r["range"] = [round(a, 2), round(min(b,D), 2)]
+            r.pop("batch_auto", None)
+        elif mode == "auto":
+            length = float(choice.get("length") or req.get("length") or 30)
+            if not math.isfinite(length) or length < 2:
+                raise ValueError("Довжина автоматичного шматка — від 2 секунд")
+            length = min(length, D)
+            r["batch_auto"] = length
+            r["range"] = [0, round(length, 2)]  # попередня оцінка тривалості
+        else:
+            raise ValueError("Невідомий режим вибору фрагмента")
+        items.extend(_queue_items(r, tpls, song))
+    ans = _append_queue(items)
+    ans["songs"] = len(seen)
+    return ans
 
 
 def song_lyrics_file(path):
@@ -261,6 +341,10 @@ def _queue_loop():
         with QUEUE["lock"]:
             if st == "done" and res:
                 nxt["status"], nxt["video"] = "done", res["items"][0]["path"]
+                result = res["items"][0]
+                if result.get("song_start") is not None and result.get("duration") is not None:
+                    nxt["range"] = [result["song_start"], round(result["song_start"] + result["duration"], 2)]
+                    nxt["batch_auto"] = False
             elif st == "cancelled":
                 nxt["status"] = "cancelled"
             else:
