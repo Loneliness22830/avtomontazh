@@ -153,6 +153,20 @@ def main():
                     assert page.evaluate("S.phrases[1].words[0].text") == 'Другий'
                     page.locator('#btnRedo').click()
                     assert page.evaluate("S.phrases[1].words[0].text") == 'Змінений'
+                    # Drag a phrase on the real canvas. Disable voice snapping
+                    # for this test so the intended delta can be asserted.
+                    page.locator('#tlFit').click()
+                    before_time=page.evaluate("S.phrases[1].start")
+                    pos=page.evaluate("({x:(S.phrases[1].start+.65)*tlPps()-TL.off,y:TL.pad+16+TL.rowP/2,delta:tlPps()*.15})")
+                    cv=bounds('#tlCanvas')
+                    page.keyboard.down('Alt')
+                    page.mouse.move(cv['x']+pos['x'],cv['y']+pos['y'])
+                    page.mouse.down()
+                    page.mouse.move(cv['x']+pos['x']+pos['delta'],cv['y']+pos['y'],steps=5)
+                    page.mouse.up()
+                    page.keyboard.up('Alt')
+                    changed_time=page.evaluate("S.phrases[1].start")
+                    assert changed_time>before_time+.08,(before_time,changed_time)
                     page.locator('#studioInspectorToggle').click()
                     assert page.locator('.res').evaluate("e=>e.classList.contains('studio-preview-only')")
                     page.locator('#studioInspectorToggle').click()
@@ -187,12 +201,13 @@ def main():
                     page.wait_for_function("!S.dirty && document.querySelector('#sResult').classList.contains('on')", timeout=90000)
                     saved=json.loads(clip.with_suffix('.avt.json').read_text(encoding='utf-8'))
                     assert saved['phrases'][1]['words'][0]['text']=='Змінений'
+                    assert abs(saved['phrases'][1]['start']-changed_time)<.03
                     assert clip.stat().st_size > 1000
                     page.evaluate('(path)=>editVideo(path)',str(clip))
                     page.wait_for_function("S.cur && S.phrases[1].words[0].text==='Змінений'")
                     assert not errors, errors
                     browser.close()
-                    print('Studio UI: navigation, themes, real project, transport, search, edits, undo/redo, resize, timeline, save/export passed.')
+                    print('Studio UI: navigation, themes, real project, transport, search, edits, undo/redo, resize, cue drag, timeline, save/export passed.')
             finally:
                 proc.terminate()
                 try:proc.wait(timeout=5)
