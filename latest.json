@@ -1,8 +1,8 @@
 {
  "app": "avtomontazh",
- "version": "116",
+ "version": "117",
  "date": "2026-12-31",
- "commit": "413b9d1c98a936ac301377ef4ce9c40c72e9152f",
+ "commit": "6d22412a6ee6d8a59556ce45431249581278dc16",
  "libs": 1,
  "files": {
   "README.txt": {
@@ -10,31 +10,31 @@
    "size": 2014
   },
   "app.py": {
-   "sha256": "dfa4471fc74487a397dabfb15240db0fb9197230e9c419b014da1c88f953c1be",
+   "sha256": "beca15c84c8c93f35be6a43a72a0c9ac46b2f5f16315a38ff4d72974021d6424",
    "size": 7749
   },
   "build_app.py": {
-   "sha256": "f83761557a55c044a36b3d17006fe4688eca6fe2a0e096f3cb5f0fb58e2249f6",
+   "sha256": "1ecff8ba705d1dffd8a14b1978b8678494d6b999f5e089b22b66dbbf6b4e55bd",
    "size": 23039
   },
   "core.py": {
-   "sha256": "3cbacad86b5a9286619e2a1dcfa0e9cea9a41d68c4c5c39b92cdffe30095abae",
+   "sha256": "b0ec738a719d7da346a6915dbc54fa811f5c177893bed985350712c845a3d15b",
    "size": 30252
   },
   "desktop.py": {
-   "sha256": "3c806f508ac46b573d4b6092250a4af97d36efc3585e39ad0ad2e49570d86f48",
+   "sha256": "f47cb2ebfc5bc1b16ec5e0c0798df468bfd9395d6483296b4f6797da5ce06841",
    "size": 22824
   },
   "engine.py": {
-   "sha256": "b41a2393191d814022fa751ee49b0f2a633e64ea680ec9f2634a00cf28b66090",
+   "sha256": "70cc2ccf7f88823a8f83c44b610f85cd5c470d4bd681516a70b61a2695afe68d",
    "size": 139459
   },
   "extras.py": {
-   "sha256": "0bb12cfecdc913342e330f952a51e294c340ba4f0699d4366de7177213a7ddb5",
+   "sha256": "176e7b839a5a02e01266fa4daf162d8a65897a01ae4dcf8d75da6b05e27a4019",
    "size": 80730
   },
   "falign.py": {
-   "sha256": "979e24ad0edc1da76b2e7acda89b54d563014d5652b8d1d8cc2617d0bd49c03d",
+   "sha256": "c20e35bbf77030424a68054bc90a10f73d3d068de7ea2def905461aa1fa4673e",
    "size": 4981
   },
   "fonts/AvtAccent-Italic.ttf": {
@@ -122,43 +122,43 @@
    "size": 155033
   },
   "laptop.py": {
-   "sha256": "d612b72db744d8ca7bbbf8a688b44d09818b8aea94dfaa544a5c2f3f3afde4ef",
+   "sha256": "43b0a0f21dff053245bebb1412770cb157ce23f7413853832f549c65696a2bd3",
    "size": 20518
   },
   "library.py": {
-   "sha256": "47b147f3e81b6edf960d0debf9527da725bcae300cf00da24d2b425ad29bc701",
+   "sha256": "47391813c9e21b1fcd3047ba4675b90d8c5f0c6bd9993451737c5b18b6295e70",
    "size": 21726
   },
   "lyric.py": {
-   "sha256": "35a1187ac892ef31c7ad59350f0988c291021c6062512aa11f162f1c55b99d32",
+   "sha256": "51cac84234670cd848f40f1cc16831794d13235f6a1db0b696397e56b82930ea",
    "size": 221813
   },
   "production.py": {
-   "sha256": "7b8ce258dc564a00420c5208ea735f39f6181ef73cf64d63b221aa0356b1d3b2",
+   "sha256": "4f048c305b03c3431a7d7bf2c946bfda0f8799b299dcff7fc04ab81dcb653736",
    "size": 118939
   },
   "qr.py": {
-   "sha256": "143424ecea6b157911a0cb4dd18ba7ea94bccf2e7af4b414a067418f21fc2b6c",
+   "sha256": "67edfef3906ca036fe6c9ea0ba5d878f9bbe23b5b33aea5b987551c948d0cba3",
    "size": 7996
   },
   "remote.py": {
-   "sha256": "abe9e9f1a4d99b98178f6731f7f7ac1c9cbf67fb6be2f6c14f1ac7a481d930db",
+   "sha256": "ad63e19257b886c968018bfa2120a04420d3cba437cbb5983b764648796741ba",
    "size": 13606
   },
   "rqueue.py": {
-   "sha256": "7cdb333418f20171e02366345e6493d06576774e390b5ad21c20490472826605",
+   "sha256": "f2317bc9e578803c72aaf3f87f56adfa7fbc693cde43d7fa317895c1395fb718",
    "size": 16923
   },
   "server.py": {
-   "sha256": "2716116e505c981e77ebf74d1150b5c63fe801a09f73bf5f05892f252cf2dca0",
+   "sha256": "6d6e2c70ead995ca7face21b50c76567b7546c15fde353b6547cda52f28fd57b",
    "size": 54982
   },
   "setup_tasks.py": {
-   "sha256": "7efb0e68820659bb40788831e38226b07f3ebab38d64bf9627949f39375c09af",
+   "sha256": "1d1b1348ac460282de3830cf142cdf6a59522becc7dc8048c3d3fda0633cebb4",
    "size": 11460
   },
   "styles.py": {
-   "sha256": "e8b0b2fae6c4548d2a54372f1209997c078a4f6715bb5429d20ecbee1d5a0990",
+   "sha256": "06a172da7f0098d48e776b09d6225828211613ac3abd376ea9c5b9a425986386",
    "size": 56688
   },
   "ui/icon.png": {
@@ -166,8 +166,8 @@
    "size": 134084
   },
   "ui/index.html": {
-   "sha256": "e9f628f4955b3aabf05723859e316c1c3caeb06b0616427d1227930e13d372ea",
-   "size": 1070925
+   "sha256": "97fbbbdde66c18ac151663ca2b5866b08d99e67107a3483f12dc25de0dd276e9",
+   "size": 1075319
   },
   "ui/live/LICENSE.txt": {
    "sha256": "aee17c27c1f3adcd54e9898faa6584bf18205299a89a0cec20d95d7a3c3b68af",
@@ -202,11 +202,11 @@
    "size": 22809
   },
   "updates.py": {
-   "sha256": "c22a247f69e947de5b44b8ba4c364dd962306f8efb891618c48897b8c40be1d5",
+   "sha256": "c66a28171fc4bb190e3fb0d594f3678344e9fd554d8877026d5d2d40751f0156",
    "size": 20897
   },
   "worker.py": {
-   "sha256": "0a63f1dc6cfa6b3666444846437597527a55e2ac2abcb790c3d73d6558d4e2b1",
+   "sha256": "8ddcd382518a79061d0ad3db53b61e70ed49587f881ccd2cfb1cf396d69f866a",
    "size": 23191
   }
  },
@@ -219,6 +219,21 @@
   "version": "111"
  },
  "history": [
+  {
+   "version": "117",
+   "name": "1.1.2",
+   "date": "2026-12-31",
+   "news": [
+    [
+     "Точні межі фраз",
+     "Початок і кінець фрази захоплюються окремо, навіть коли блоки торкаються. Ручки всередині блока, вибір найближчої межі у проміжку."
+    ],
+    [
+     "Сусідні фрази не зміщуються",
+     "Перетягування обмежене межами сусідів, прилипання до голосу біля них м’якше; Alt дає рух без прилипання."
+    ]
+   ]
+  },
   {
    "version": "116",
    "name": "1.1.1",
@@ -855,5 +870,5 @@
    ]
   }
  ],
- "name": "1.1.1"
+ "name": "1.1.2"
 }
