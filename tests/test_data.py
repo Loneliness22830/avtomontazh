@@ -83,6 +83,26 @@ class Data(unittest.TestCase):
         r = L.scan_library(); self.assertEqual(names(r, "songs"), ["a", "b", "c"]); self.assertEqual(L.song_data(ids["a"])["lyrics"], "текст")
         self.assertTrue((d / "b.mp3").exists())
 
+    def test_caption_signature_variants(self):
+        signatures = ["MusicL.F.", "00y.01h"]
+        self.assertEqual(P.caption_variants({"phrases": []}), signatures)
+        p = {
+            "kind": "lyric", "song_name": "Studio sample.wav",
+            "lyrics": "Перший простий рядок\nДругий рядок тут\nДругий рядок тут\nОстанній довший рядок для перевірки",
+            "phrases": [], "output": str(TMP / "caption-check.mp4"),
+            "lyric": {"logo_text": "Мій напис"},
+        }
+        caps = P.caption_variants(p)
+        self.assertEqual(caps[-2:], signatures)
+        self.assertEqual(len(caps), 6)
+        self.assertEqual(len(caps), len(set(caps)))
+        P.export_extras(p)
+        desc = (TMP / "caption-check — опис.txt").read_text(encoding="utf-8")
+        self.assertIn("— Варіанти підпису —", desc)
+        self.assertIn("5. MusicL.F.", desc)
+        self.assertIn("6. 00y.01h", desc)
+        self.assertIn("Мій напис", desc)
+
     def test_style_is_in_page_from_first_frame(self):
         import re
         ui = (APP / "ui/index.html").read_text(encoding="utf-8")

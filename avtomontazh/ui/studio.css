@@ -309,3 +309,29 @@ html[data-studio] .studio-quick-card .sqicon .ic{width:19px;height:19px}
 html[data-studio] .studio-quick-card b{font-size:13px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html[data-studio] .studio-quick-card small{font-size:11px;color:var(--tx2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @container main (max-width:760px){html[data-studio] .studio-homehero .studio-quick{grid-template-columns:1fr}html[data-studio] .studio-quick-card{min-height:48px}}
+
+/* Compact navigation must not let counters consume the icon's flex space.
+   Both the auto-collapsed editor and the manually collapsed menu use the
+   same corner badges. Full navigation keeps its normal text/counters. */
+html[data-studio] .nav .navi{min-width:0}
+html[data-studio] .nav .navi .nbadge{flex:none;max-width:48px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-studio] .nav .navi:has(.nbadge:not(.hidden)) .cnt{display:none}
+html[data-studio] .win.navmini .nav .navi,
+html[data-studio].studio-editing .nav .navi{position:relative;justify-content:center;gap:0;padding:0!important}
+html[data-studio] .win.navmini .nav .navi .ni,
+html[data-studio].studio-editing .nav .navi .ni{position:absolute;left:50%;top:55%;transform:translate(-50%,-50%);flex:none;margin:0}
+html[data-studio] .win.navmini .nav .navi :is(.nbadge,.cnt),
+html[data-studio].studio-editing .nav .navi :is(.nbadge,.cnt){
+  position:absolute;top:0;right:2px;margin:0;padding:0 3px;min-width:13px;max-width:26px;
+  height:12px;line-height:12px;font-size:9px;border-radius:6px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  pointer-events:none;box-sizing:border-box;z-index:2
+}
+@media(max-width:840px){
+  html[data-studio] .nav .navi{position:relative;justify-content:center;gap:0;padding:0!important}
+  html[data-studio] .nav .navi .ni{position:absolute;left:50%;top:55%;transform:translate(-50%,-50%);flex:none;margin:0}
+  html[data-studio] .nav .navi :is(.nbadge,.cnt){
+    position:absolute;top:0;right:2px;margin:0;padding:0 3px;min-width:13px;max-width:26px;
+    height:12px;line-height:12px;font-size:9px;border-radius:6px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    pointer-events:none;box-sizing:border-box;z-index:2
+  }
+}

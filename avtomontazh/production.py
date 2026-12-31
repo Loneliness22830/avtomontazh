@@ -4,7 +4,7 @@ from core import *
 from core import _save_settings
 from library import *
 
-MODULE_VERSION = "115"
+MODULE_VERSION = "116"
 
 
 def run_lyric(req):
@@ -1177,24 +1177,27 @@ def chorus_line(p):
     return max(lines[:4], key=len)
 
 
+CAPTION_SIGNATURES = ("MusicL.F.", "00y.01h")
+
+
 def caption_variants(p):
-    """3 короткі підписи до ролика з рядків пісні."""
+    """До чотирьох підписів з тексту пісні та два фірмові підписи."""
     lines = [ln for ln in lyric_lines(p) if 3 <= len(ln.split()) <= 10]
-    if not lines:
-        return []
     out = []
-    ch = chorus_line(p)
-    if ch:
-        out.append(f"{ch} 🎧")
-    first = lines[0]
-    if first != ch:
-        out.append(f"«{first}…» — далі в ролику")
-    longest = max(lines, key=len)
-    if longest not in (ch, first):
-        out.append(f"{longest} 💭")
-    name = Path(p.get("song_name") or p.get("song") or "").stem
-    out.append(f"Хто теж слухає це на повторі? 🔁 {name}".strip())
-    return list(dict.fromkeys(out))[:4]
+    if lines:
+        ch = chorus_line(p)
+        if ch:
+            out.append(f"{ch} 🎧")
+        first = lines[0]
+        if first != ch:
+            out.append(f"«{first}…» — далі в ролику")
+        longest = max(lines, key=len)
+        if longest not in (ch, first):
+            out.append(f"{longest} 💭")
+        name = Path(p.get("song_name") or p.get("song") or "").stem
+        out.append(f"Хто теж слухає це на повторі? 🔁 {name}".strip())
+    # Фірмові підписи завжди доступні, навіть якщо тексту немає.
+    return list(dict.fromkeys([*list(dict.fromkeys(out))[:4], *CAPTION_SIGNATURES]))
 
 
 def export_extras(p):

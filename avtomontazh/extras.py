@@ -7,7 +7,7 @@ from library import _draw_sha
 from production import *
 from core import _save_settings
 
-MODULE_VERSION = "115"
+MODULE_VERSION = "116"
 
 
 # ============================================================ кошик ==

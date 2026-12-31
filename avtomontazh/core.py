@@ -4,7 +4,7 @@
 Інші модулі: library (пісні), production (створення ролика), extras (додаткове), rqueue (черга),
 server (запити від вікна), desktop (вікно, трей, запуск). Точка входу — app.py.
 """
-MODULE_VERSION = "115"
+MODULE_VERSION = "116"
 import hashlib
 import json
 import mimetypes
@@ -103,16 +103,16 @@ except Exception:
     _FA = None
     FILE_WARNINGS.append("Не знайдено файл falign.py поруч з app.py — заміни файли з останнього архіву.")
 for _m, _name in ((E, "engine.py"), (LY, "lyric.py"), (ST, "styles.py"), *(((_FA, "falign.py"),) if _FA else ())):
-    if str(getattr(_m, "MODULE_VERSION", "")) != "115":
+    if str(getattr(_m, "MODULE_VERSION", "")) != "116":
         FILE_WARNINGS.append(f"Файл {_name} не тієї версії — заміни його на файл з останнього архіву.")
 try:
-    if 'MODULE_VERSION = "115"' not in (Path(__file__).with_name("worker.py")).read_text(encoding="utf-8"):
+    if 'MODULE_VERSION = "116"' not in (Path(__file__).with_name("worker.py")).read_text(encoding="utf-8"):
         FILE_WARNINGS.append("Файл worker.py не тієї версії — заміни його на файл з останнього архіву.")
 except OSError:
     FILE_WARNINGS.append("Не знайдено файл worker.py поруч з app.py.")
 
-APP_VERSION = os.environ.get("AVT_FAKE_VERSION") or "115"      # номер збірки: за ним порівнюються оновлення, лише зростає
-APP_NAME = os.environ.get("AVT_FAKE_NAME") or "1.1.0"          # версія, яку бачить людина
+APP_VERSION = os.environ.get("AVT_FAKE_VERSION") or "116"      # номер збірки: за ним порівнюються оновлення, лише зростає
+APP_NAME = os.environ.get("AVT_FAKE_NAME") or "1.1.1"          # версія, яку бачить людина
 UI_DIR = E.APP_DIR / "ui"
 for _asset in ("studio.css", "studio.js"):
     if not (UI_DIR / _asset).is_file():

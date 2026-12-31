@@ -119,6 +119,18 @@ def main():
                     assert page.locator('#studioProjectTitle').inner_text() == 'Studio sample'
                     assert page.locator('#studioInspector').is_visible()
                     assert page.locator('#tlCanvas').is_visible()
+                    def assert_rail_badge():
+                        # Reproduce a new-video badge while editing; this
+                        # must not push the rail icon away from its centre.
+                        page.evaluate("""() => { const b=document.querySelector('#navNew2'); b.textContent='+1'; b.classList.remove('hidden'); }""")
+                        item=page.locator('.navi[data-sec="secReady"]')
+                        icon=item.locator('.ni').bounding_box()
+                        badge=item.locator('.nbadge').bounding_box()
+                        button=item.bounding_box()
+                        assert abs(icon['x']+icon['width']/2 - (button['x']+button['width']/2)) < 2, (icon,button)
+                        assert badge['x'] >= button['x'] and badge['x']+badge['width'] <= button['x']+button['width']+1, (badge,button)
+                        assert badge['y']+badge['height'] <= icon['y']+1, (badge,icon)
+                    assert_rail_badge()
                     assert not page.locator('.studio-text-tools').evaluate('el=>el.open')
                     page.locator('.studio-text-tools summary').click()
                     assert page.locator('#btnTap').is_visible()
@@ -189,6 +201,7 @@ def main():
                     page.wait_for_timeout(300)
                     assert page.locator('#studioPlay').is_visible() and page.locator('#btnApply').is_visible()
                     assert page.locator('#tlCanvas').is_visible()
+                    assert_rail_badge()
                     if screenshot_dir:page.screenshot(path=str(Path(screenshot_dir)/'editor-small.png'))
                     page.set_viewport_size({'width':1440,'height':900})
                     page.wait_for_timeout(500)
@@ -203,6 +216,9 @@ def main():
                     assert saved['phrases'][1]['words'][0]['text']=='Змінений'
                     assert abs(saved['phrases'][1]['start']-changed_time)<.03
                     assert clip.stat().st_size > 1000
+                    description = clip.with_name(clip.stem + ' — опис.txt').read_text(encoding='utf-8')
+                    assert 'MusicL.F.' in description.split('— Варіанти підпису —')[-1]
+                    assert '00y.01h' in description.split('— Варіанти підпису —')[-1]
                     page.evaluate('(path)=>editVideo(path)',str(clip))
                     page.wait_for_function("S.cur && S.phrases[1].words[0].text==='Змінений'")
                     assert not errors, errors
