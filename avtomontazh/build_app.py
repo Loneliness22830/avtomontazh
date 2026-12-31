@@ -356,7 +356,7 @@ def build():
     if TARGET.resolve() == HERE.resolve():
         raise Stop("Це вже готова програма. Збирати її треба зі старої папки (там, де є venv).")
     say("1/6  Перевіряю, чи все на місці")
-    need = ("app.py", "core.py", "server.py", "desktop.py", "engine.py", "worker.py", "ui/index.html", "fonts", "host/host.cs")
+    need = ("app.py", "core.py", "server.py", "desktop.py", "engine.py", "worker.py", "ui/index.html", "ui/studio.css", "ui/studio.js", "fonts", "host/host.cs")
     miss = [n for n in need if not (HERE / n).exists()]
     if miss:
         raise Stop("Бракує файлів: " + ", ".join(miss) + ". Розпакуй архів оновлення в папку програми повністю, із заміною файлів.")

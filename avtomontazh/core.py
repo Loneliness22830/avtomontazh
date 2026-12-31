@@ -114,6 +114,9 @@ except OSError:
 APP_VERSION = os.environ.get("AVT_FAKE_VERSION") or "114"      # номер збірки: за ним порівнюються оновлення, лише зростає
 APP_NAME = os.environ.get("AVT_FAKE_NAME") or "1.0.2"          # версія, яку бачить людина
 UI_DIR = E.APP_DIR / "ui"
+for _asset in ("studio.css", "studio.js"):
+    if not (UI_DIR / _asset).is_file():
+        FILE_WARNINGS.append(f"Не знайдено ui/{_asset} — онови файли інтерфейсу повністю.")
 SESSION = E.DATA_DIR / "session"
 OUT_DIR = Path(os.environ.get("AVT_OUT_DIR") or (Path.home() / "Videos" / "Avtomontazh"))
 SYSTEM_FONTS = ["Georgia", "Times New Roman", "Palatino Linotype", "Cambria", "Constantia",

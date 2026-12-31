@@ -1,0 +1,205 @@
+"""Optional browser smoke tests for the actual local app.
+Run with: python tests/test_studio_ui.py
+Requires FFmpeg, Python Playwright and Chromium. AVT_TEST_CHROMIUM can point to
+an installed Chromium executable. No ML downloads; no real user files.
+"""
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+APP = ROOT / 'avtomontazh'
+
+
+def wait_json(url, timeout=20):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        try:
+            with urllib.request.urlopen(url, timeout=1) as r:
+                return json.load(r)
+        except (OSError, TimeoutError):
+            time.sleep(.2)
+    raise AssertionError(f'Local app not responding: {url}')
+
+
+def fixture(tmp, env):
+    songs = tmp / 'songs'
+    out = tmp / 'out'
+    songs.mkdir()
+    out.mkdir()
+    audio = songs / 'Studio sample.wav'
+    clip = out / 'Studio sample.mp4'
+    subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-f','lavfi','-i','anullsrc=r=44100:cl=stereo','-t','8','-y',str(audio)], check=True)
+    subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-f','lavfi','-i','color=c=0x24283b:size=360x640:rate=30',
+                    '-i',str(audio),'-t','8','-c:v','libx264','-pix_fmt','yuv420p','-c:a','aac','-threads','2','-y',str(clip)], check=True)
+    settings = tmp / 'data' / 'Avtomontazh'
+    settings.mkdir(parents=True)
+    (settings / 'settings.json').write_text(json.dumps({'eco':True,'songs_dir':str(songs),'lyrics_auto':False}), encoding='utf-8')
+    # The backend payload is produced by the actual project reader.
+    code = """
+import sys, math
+from pathlib import Path
+import engine as E, production as P
+p=E.new_project()
+a,clip=sys.argv[1:3]
+def phrase(t, texts):
+    return {'start':t,'end':t+2.1,'words':[{'text':v,'s':t+i*.5,'e':t+(i+1)*.5} for i,v in enumerate(texts)]}
+p.update(kind='lyric',song=a,song_name='Studio sample.wav',song_duration=8.0,output=clip,
+         lyric=P.lyric_look(),style=P.default_style(),draft=True,seg_id='studio-test',
+         phrases=[phrase(.2,['Тест','часу','і','слів']),phrase(2.8,['Другий','рядок','для','монтажу']),phrase(5.4,['Остання','фраза','проєкту'])],
+         env=[int(15+12*abs(math.sin(i/9))) for i in range(800)])
+P.save_project(p)
+"""
+    subprocess.run([sys.executable,'-c',code,str(audio),str(clip)],cwd=APP,env=env,check=True)
+    return clip
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix='studio-ui-') as td:
+        tmp = Path(td)
+        with socket.socket() as sock:
+            sock.bind(('127.0.0.1', 0))
+            port = sock.getsockname()[1]
+        env = {**os.environ,'LOCALAPPDATA':str(tmp/'data'),'AVT_OUT_DIR':str(tmp/'out'),'AVT_NO_WINDOW':'1',
+               'AVT_FAKE_ASR':'1','AVT_NO_RESTART':'1','AVT_PORT':str(port),'AVT_UPDATE_DELAY':'3600'}
+        clip = fixture(tmp, env)
+        url = f'http://127.0.0.1:{port}'
+        log = tmp/'app.log'
+        with log.open('w+', encoding='utf-8') as f:
+            proc = subprocess.Popen([sys.executable,'-u',str(APP/'app.py')],cwd=APP,env=env,stdout=f,stderr=subprocess.STDOUT)
+            try:
+                wait_json(url+'/api/ping')
+                with sync_playwright() as pw:
+                    options = {'headless':True,'args':['--no-sandbox']}
+                    if os.getenv('AVT_TEST_CHROMIUM'): options['executable_path'] = os.environ['AVT_TEST_CHROMIUM']
+                    browser = pw.chromium.launch(**options)
+                    page = browser.new_page(viewport={'width':1440,'height':900},reduced_motion='reduce')
+                    errors = []
+                    page.on('pageerror',lambda e: errors.append(str(e)))
+                    page.add_init_script("localStorage.setItem('avt_wizard','1');localStorage.setItem('avt_welcome','1');localStorage.setItem('avt_seen_ver','999999')")
+                    page.goto(url,wait_until='load')
+                    page.wait_for_function("S.cfg && SG.loaded && document.querySelector('.studio-edhead')")
+                    if page.get_by_text('Пропустити', exact=True).count() and page.get_by_text('Пропустити',exact=True).first.is_visible():
+                        page.get_by_text('Пропустити',exact=True).first.click()
+                    # Every main screen still navigates through its real button.
+                    for sec in ('secSongs','secReady','secQueue','secSettings','secHelp','secHome'):
+                        page.locator(f'.navi[data-sec="{sec}"]').click()
+                        page.wait_for_function(f"document.querySelector('#{sec}').classList.contains('on')")
+                    page.locator('.navi[data-sec="secSettings"]').click()
+                    page.locator('.setl[data-pg="look"]').click()
+                    assert page.locator('.sethd h2').inner_text() == 'Вигляд програми'
+                    page.locator('#stTheme button[data-v="light"]').click()
+                    page.wait_for_function("document.documentElement.dataset.theme==='light'")
+                    page.locator('#stTheme button[data-v="dark"]').click()
+                    page.wait_for_function("document.documentElement.dataset.theme==='dark'")
+                    for close in page.locator(".ntfs .nx").all():
+                        if close.is_visible(): close.click()
+                    screenshot_dir = os.getenv('AVT_TEST_SCREENSHOTS')
+                    if screenshot_dir:
+                        Path(screenshot_dir).mkdir(parents=True,exist_ok=True)
+                        page.screenshot(path=str(Path(screenshot_dir)/'settings.png'))
+                        page.locator('.navi[data-sec="secHome"]').click()
+                        page.screenshot(path=str(Path(screenshot_dir)/'home.png'))
+                        page.locator('.navi[data-sec="secSongs"]').click()
+                        page.screenshot(path=str(Path(screenshot_dir)/'songs.png'))
+                    # Open a real saved project, using the same controller as the
+                    # pencil action on an exported video.
+                    page.evaluate('(path)=>editVideo(path)',str(clip))
+                    page.wait_for_function("document.querySelector('#sResult').classList.contains('on') && S.cur && S.phrases.length===3")
+                    page.wait_for_function("document.querySelector('#video').readyState>=1",timeout=12000)
+                    page.wait_for_timeout(250)
+                    assert page.locator('#studioProjectTitle').inner_text() == 'Studio sample'
+                    assert page.locator('#studioInspector').is_visible()
+                    assert page.locator('#tlCanvas').is_visible()
+                    assert not page.locator('.studio-text-tools').evaluate('el=>el.open')
+                    page.locator('.studio-text-tools summary').click()
+                    assert page.locator('#btnTap').is_visible()
+                    page.locator('.studio-text-tools summary').click()
+                    def bounds(selector):
+                        return page.locator(selector).bounding_box()
+                    if screenshot_dir: page.screenshot(path=str(Path(screenshot_dir)/'editor.png'))
+                    prev,ins,tl=bounds('.studio-stage'),bounds('#studioInspector'),bounds('#tlDock')
+                    assert tl['width'] > prev['width'] and tl['y'] >= prev['y']+prev['height']-1, (prev,ins,tl)
+                    assert ins['x'] >= prev['x']+prev['width']-1, (prev,ins)
+                    assert page.locator('#studioSeek').get_attribute('max') == '8'
+                    if screenshot_dir: page.screenshot(path=str(Path(screenshot_dir)/'editor.png'))
+                    page.locator('#studioNext').click()
+                    assert page.evaluate("document.querySelector('#video').currentTime") > .8
+                    page.locator('#studioPlay').click()
+                    page.wait_for_function("!document.querySelector('#video').paused")
+                    page.wait_for_timeout(450)
+                    page.locator('#studioPlay').click()
+                    assert page.evaluate("document.querySelector('#video').paused")
+                    page.locator('#studioMute').click()
+                    assert page.evaluate("document.querySelector('#video').muted")
+                    page.locator('#studioMute').click()
+                    page.locator('#phFind').fill('Другий')
+                    assert page.locator('#phList .phc:visible').count() == 1
+                    page.locator('#phFind').fill('')
+                    page.locator('#phList .phc[data-i="1"] .chip[data-k="0"]').click()
+                    assert page.evaluate("S.selPh") == 1
+                    page.locator('.wtext').fill('Змінений')
+                    assert page.evaluate("S.phrases[1].words[0].text") == 'Змінений'
+                    assert page.locator('#btnApply').is_enabled()
+                    page.locator('#btnUndo').click()
+                    assert page.evaluate("S.phrases[1].words[0].text") == 'Другий'
+                    page.locator('#btnRedo').click()
+                    assert page.evaluate("S.phrases[1].words[0].text") == 'Змінений'
+                    page.locator('#studioInspectorToggle').click()
+                    assert page.locator('.res').evaluate("e=>e.classList.contains('studio-preview-only')")
+                    page.locator('#studioInspectorToggle').click()
+                    page.locator('.studio-vgrip').focus()
+                    before=bounds('#studioInspector')['width']
+                    page.keyboard.press('ArrowLeft')
+                    page.wait_for_timeout(100)
+                    assert bounds('#studioInspector')['width'] > before
+                    page.locator('.studio-hgrip').focus()
+                    before=bounds('#tlDock')['height']
+                    page.keyboard.press('ArrowUp')
+                    page.wait_for_timeout(100)
+                    assert bounds('#tlDock')['height'] > before
+                    page.locator('#tlIn').click()
+                    assert page.evaluate("TL.pps") is not None
+                    page.locator('.edmore').click()
+                    assert page.locator('#btnFolder').is_visible()
+                    page.locator('.edmore').click()
+                    page.set_viewport_size({'width':1024,'height':660})
+                    page.wait_for_timeout(300)
+                    assert page.locator('#studioPlay').is_visible() and page.locator('#btnApply').is_visible()
+                    assert page.locator('#tlCanvas').is_visible()
+                    if screenshot_dir:page.screenshot(path=str(Path(screenshot_dir)/'editor-small.png'))
+                    page.set_viewport_size({'width':1440,'height':900})
+                    page.wait_for_timeout(500)
+                    if screenshot_dir:
+                        page.mouse.move(70,60); page.wait_for_timeout(350);
+                        page.screenshot(path=str(Path(screenshot_dir)/'editor.png'))
+                    # Save via existing render path, then verify file and words
+                    # survived serialisation, not simply UI state.
+                    page.locator('#btnApply').click()
+                    page.wait_for_function("!S.dirty && document.querySelector('#sResult').classList.contains('on')", timeout=90000)
+                    saved=json.loads(clip.with_suffix('.avt.json').read_text(encoding='utf-8'))
+                    assert saved['phrases'][1]['words'][0]['text']=='Змінений'
+                    assert clip.stat().st_size > 1000
+                    page.evaluate('(path)=>editVideo(path)',str(clip))
+                    page.wait_for_function("S.cur && S.phrases[1].words[0].text==='Змінений'")
+                    assert not errors, errors
+                    browser.close()
+                    print('Studio UI: navigation, themes, real project, transport, search, edits, undo/redo, resize, timeline, save/export passed.')
+            finally:
+                proc.terminate()
+                try:proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:proc.kill();proc.wait()
+                if sys.exc_info()[0]:
+                    f.seek(0);print(f.read()[-6000:])
+
+
+if __name__ == '__main__':
+    main()

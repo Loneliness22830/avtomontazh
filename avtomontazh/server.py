@@ -796,6 +796,8 @@ class Handler(BaseHTTPRequestHandler):
             ctype = "application/wasm"
         elif f.suffix == ".js":                          # у реєстрі Windows .js буває «text/plain» — тоді браузер його не виконає
             ctype = "text/javascript"
+        elif f.suffix.lower() == ".css":
+            ctype = "text/css"
         if ctype.startswith("text/") or ctype.endswith("javascript"):
             ctype += "; charset=utf-8"
         self.send_header("Content-Type", ctype)

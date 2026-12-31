@@ -1,0 +1,311 @@
+/* Studio: shared visual system for all screens. No remote fonts or image backdrops.
+   Legacy skin IDs and saved preferences remain valid; their accents carry through. */
+html[data-studio] {
+  --studio-bg:#101116; --studio-nav:#15171d; --studio-panel:#191b23; --studio-raised:#21242e;
+  --studio-inset:#12141b; --studio-border:#303441; --studio-border-soft:#272b35;
+  --studio-text:#f1f2f6; --studio-muted:#a1a7b6; --studio-dim:#767e91;
+  --studio-action:var(--ac); --studio-success:#6cd5ad;
+  --wbg:var(--studio-bg); --side:var(--studio-nav); --el:var(--studio-panel); --el2:var(--studio-raised);
+  --tx:var(--studio-text); --tx2:var(--studio-muted); --dim:var(--studio-dim);
+  --ln:var(--studio-border-soft); --ln2:var(--studio-border); --paneb:var(--studio-border-soft);
+  --pane:var(--studio-panel); --glass:var(--studio-bg); --pop:var(--studio-raised); --popc:var(--studio-raised);
+  --chip:var(--studio-inset); --chip2:var(--studio-raised); --chipb:var(--studio-border);
+  --hover:#252934; --sel:color-mix(in srgb,var(--ac) 17%,var(--studio-panel));
+  --segon:var(--studio-raised); --wave-off:#414656; --ac2:#51c9be;
+  --bg:var(--studio-bg); --card:var(--studio-panel); --card2:var(--studio-raised);
+  --line:var(--studio-border-soft); --line2:var(--studio-border); --text:var(--studio-text); --muted:var(--studio-muted);
+  --accent:var(--ac); --accent2:var(--ac-h); --on-accent:#10131b;
+  --grn:var(--studio-success); --ok:var(--studio-success);
+  --sky:none; --blur:none; --glow:linear-gradient(115deg,var(--studio-raised),var(--studio-panel));
+  --gt:var(--studio-text); --shadow:0 12px 30px #0005;
+  --r:9px; --r-card:12px; --r-c:9px; --pill:9px; --h:36px; --h-s:29px;
+  color-scheme:dark;
+}
+html[data-studio][data-theme=light] {
+  --studio-bg:#f3f4f7; --studio-nav:#e9ebf0; --studio-panel:#fff; --studio-raised:#f2f3f7;
+  --studio-inset:#eef0f4; --studio-border:#d5d9e2; --studio-border-soft:#e2e5ec;
+  --studio-text:#222635; --studio-muted:#5f687c; --studio-dim:#737c8e;
+  --studio-success:#167b58; --hover:#e6e9f2; --wave-off:#b7bfce; --ac2:#16877c;
+  --shadow:0 12px 30px #242b4420; --on-accent:#fff; color-scheme:light;
+}
+html[data-studio][data-skin] {
+  /* Keep palette preference, not legacy card chrome. */
+  --navtx:var(--studio-muted); --navdim:var(--studio-dim); --navhov:var(--studio-raised);
+  --act:var(--ac); --acth:var(--ac-h); --acttx:#10131b; --here:var(--sel); --heretx:var(--tx);
+  --btn:var(--studio-raised); --on:var(--sel); --ontx:var(--tx); --info:var(--ac); --infotx:#10131b;
+  --el2:var(--studio-raised); --barbg:var(--studio-panel); --bartx:var(--tx); --bardim:var(--tx2);
+  --barbtn:var(--studio-raised); --ring:var(--studio-border); --tx0:var(--tx);
+}
+html[data-studio][data-theme=light][data-skin]{--acttx:#fff;--infotx:#fff}
+html[data-studio] body {background:var(--studio-bg)!important;color:var(--tx);font-family:"Segoe UI",system-ui,sans-serif}
+html[data-studio] body::before {display:none!important}
+html[data-studio] .win {inset:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+  background:var(--studio-bg)!important;grid-template-columns:210px minmax(0,1fr);transition:none;overflow:hidden}
+html[data-studio] .win.navmini {grid-template-columns:64px minmax(0,1fr)}
+html[data-studio] .nav {background:var(--studio-nav)!important; border-right:1px solid var(--studio-border-soft);
+  padding:16px 10px 10px;gap:4px}
+html[data-studio] .brand2 {padding:5px 8px 18px;gap:10px;border:0}
+html[data-studio] .brand2::after {display:none}
+html[data-studio] .brand2 b {font:700 15px/1.25 "Segoe UI",sans-serif;letter-spacing:-.2px;color:var(--tx)!important}
+html[data-studio] .brand2 .btx::after{content:"STUDIO / WORKSPACE";font:600 8.5px/1.4 "Segoe UI",sans-serif;letter-spacing:1px;color:var(--studio-dim);white-space:nowrap}
+html[data-studio] .logo2 {width:34px;height:34px;border-radius:9px!important;background:var(--ac)!important;box-shadow:none!important}
+html[data-studio] .logo2 svg {width:20px;height:20px}
+html[data-studio] .navgrp.studio-navlabel {display:block!important;font:700 10px/1.5 "Segoe UI",sans-serif;letter-spacing:1.1px;text-transform:uppercase;color:var(--studio-dim);padding:13px 10px 4px}
+html[data-studio] .navpill {display:none!important}
+html[data-studio] .nav .navi {height:40px;min-height:38px;border-radius:7px!important;gap:10px;padding:0 10px;
+  color:var(--studio-muted)!important;font:500 13px/1.2 "Segoe UI",sans-serif;background:none!important;box-shadow:none!important;
+  transition:background-color 130ms,color 130ms}
+html[data-studio] .nav .navi .nl {font-weight:500}
+html[data-studio] .nav .navi:hover {background:var(--hover)!important;color:var(--tx)!important}
+html[data-studio] .nav .navi.on {background:var(--sel)!important;color:var(--tx)!important;box-shadow:inset 3px 0 var(--ac)!important}
+html[data-studio] .nav .navi.on :is(.ni,.nl,em,.cnt,.ic){color:var(--tx)!important}
+html[data-studio] .nav .navi .ni{width:19px;height:20px;display:grid;place-items:center;color:inherit!important}
+html[data-studio] .nav .navi .ni .ic{width:19px;height:19px}
+html[data-studio] .nav .navnew{height:42px;margin-bottom:10px;border-radius:9px!important;box-shadow:none!important;font-weight:650}
+html[data-studio] .win.navmini .nav {padding:12px 8px}
+html[data-studio] .win.navmini .brand2{padding:6px 6px 16px}
+html[data-studio] .win.navmini .navi{justify-content:center;padding:0}
+html[data-studio] .win.navmini .navnew{width:46px;min-width:0}
+html[data-studio] .win.navmini .brand2 .btx{display:none}
+html[data-studio] .win.navmini .navgrp{padding:4px 0}
+html[data-studio] .gtop{height:54px;min-height:54px;padding:0 20px;gap:10px;border-bottom:1px solid var(--studio-border-soft);background:var(--studio-bg)}
+html[data-studio] :is(.gt,.dtitle b,.sethd h2) {color:var(--tx)!important;-webkit-text-fill-color:var(--tx)!important;background:none!important;font-family:"Segoe UI",system-ui,sans-serif!important;letter-spacing:-.035em}
+html[data-studio] .gt{font-size:26px;font-weight:700}
+html[data-studio] .tbar{min-height:64px;padding:12px 20px 10px;gap:9px}
+html[data-studio] .tbar .cnt2{background:var(--studio-raised)!important;box-shadow:none;border:1px solid var(--studio-border-soft);border-radius:7px;padding:0 10px}
+html[data-studio] :is(.b2,.btn,.iconbtn,.rb,.pbtn,.seg2,.seg,.tabs,.fsel,.sel2,.search,input,textarea,select) {backdrop-filter:none!important}
+html[data-studio] :is(.b2,.btn,.iconbtn,.rb):not(.primary):not(.accent):not(.navnew) {border:1px solid var(--studio-border-soft)!important;
+  background:var(--studio-raised)!important;color:var(--tx)!important;border-radius:7px!important;box-shadow:none!important;filter:none!important;
+  transition:background-color .13s,border-color .13s,color .13s}
+html[data-studio] :is(.b2,.btn,.iconbtn,.rb):not(.primary):not(.accent):not(.navnew):hover {background:var(--hover)!important;border-color:var(--studio-border)!important}
+html[data-studio] :is(.b2,.btn,.iconbtn).on{background:var(--sel)!important;border-color:var(--ac)!important}
+html[data-studio] :is(.b2,.btn).danger{color:var(--red)!important}
+html[data-studio] :is(.b2.accent,.btn.primary,.primary,.navnew,.pbtn){background:var(--ac)!important;color:#fff!important;border:1px solid transparent!important;
+  border-radius:8px!important;box-shadow:none!important;filter:none!important;font-weight:650}
+html[data-studio][data-skin=mono] :is(.b2.accent,.btn.primary,.primary,.navnew,.pbtn),
+html[data-studio][data-skin=cassette] :is(.b2.accent,.btn.primary,.primary,.navnew,.pbtn),
+html[data-studio][data-skin=console] :is(.b2.accent,.btn.primary,.primary,.navnew,.pbtn),
+html[data-studio][data-skin=velvet] :is(.b2.accent,.btn.primary,.primary,.navnew,.pbtn),
+html[data-studio][data-skin=surreal] :is(.b2.accent,.btn.primary,.primary,.navnew,.pbtn){color:#101116!important}
+html[data-studio] :is(.b2.accent,.btn.primary,.primary,.navnew,.pbtn):hover{background:var(--ac-h)!important}
+html[data-studio] :is(.b2,.btn,.pbtn):disabled{opacity:.42;cursor:default}
+html[data-studio] :is(.seg2,.seg,.tabs,.steps3,.xviews,.sgtabs){border:1px solid var(--studio-border-soft)!important;border-radius:8px!important;
+  background:var(--studio-inset)!important;box-shadow:none!important}
+html[data-studio] :is(.seg2,.seg,.tabs,.steps3,.xviews,.sgtabs) :is(button,[data-st]){border-radius:6px!important;color:var(--tx2)!important}
+html[data-studio] :is(.seg2,.seg,.tabs,.steps3,.xviews,.sgtabs) :is(button,[data-st]).on{background:var(--sel)!important;color:var(--tx)!important;box-shadow:none!important}
+html[data-studio] :is(input[type=text],input[type=number],input[type=time],input[type=date],input[type=search],select,textarea,.search,.fsel,.sel2,.tin,.tin2,.ta2,.pathrow) {
+  background:var(--studio-inset)!important;color:var(--tx)!important;border:1px solid var(--studio-border)!important;border-radius:7px!important;box-shadow:none!important}
+html[data-studio] :is(button,a,input,select,textarea):focus-visible{outline:2px solid var(--ac)!important;outline-offset:2px}
+html[data-studio] :is(.sec2,.qcol,.hcard,.xprev,.nightbox,.sched,.lcol,.xside,.setnav,.hgrid.hlist,.tldock,#sResult .side,.schip) {
+  background:var(--studio-panel)!important;border:1px solid var(--studio-border-soft)!important;
+  border-radius:12px!important;box-shadow:none!important;backdrop-filter:none!important
+}
+html[data-studio] :is(.sec2,.qcol,.hcard,.xprev,.nightbox,.sched,.lcol,.xside,.setnav,.tldock)::after,
+html[data-studio] :is(.hnote,.hglow)::before {display:none!important}
+html[data-studio] :is(.rw,.phc,.tpl,.rc,.rimg,.hbadge,.tpop,.newsi,.rgrid3 .rc,.hcard img,.hrecent img) {border-radius:8px!important;box-shadow:none!important;backdrop-filter:none!important}
+html[data-studio] :is(#secSettings,#sgDetails) .sec2{background:var(--studio-panel)!important}
+html[data-studio] #lkTpl .tpl{background:var(--studio-raised)!important}
+html[data-studio] .sh{font-size:14px;color:var(--tx);font-weight:650;letter-spacing:-.015em}
+html[data-studio] :is(.wave2,.wave,#tlCanvas,#tlMini){background:var(--studio-inset)!important;border-radius:7px}
+html[data-studio] .makebar{background:var(--studio-panel)!important;border:1px solid var(--studio-border)!important;border-radius:10px!important;box-shadow:none!important;backdrop-filter:none!important}
+html[data-studio] .grp2 {background:var(--studio-panel)}
+html[data-studio] .rw:hover{background:var(--hover)!important}
+html[data-studio] .rw.on{background:var(--sel)!important;box-shadow:none!important}
+html[data-studio] .rw.on :is(.tt,.tt b,.tt span,.rt,.rt *){color:var(--tx)!important}
+html[data-studio] :is(.toast,.gpop,.pbox,.ntf,.navmenu,.wizpop,.cpal>div,.tpop,.xcm){background:var(--studio-raised)!important;color:var(--tx)!important;box-shadow:var(--shadow)!important;border:1px solid var(--studio-border)!important;border-radius:12px!important;backdrop-filter:none!important}
+html[data-studio] .empty2::before{opacity:.7;filter:none!important}
+html[data-studio] .empty2 b{font-size:17px}
+html[data-studio] #secHome .homewrap{padding:18px 22px 22px}
+html[data-studio] .home .hero{padding:18px 20px 16px!important;border-radius:12px!important;background:var(--studio-panel)!important;border:1px solid var(--studio-border-soft)!important;min-height:0!important}
+html[data-studio] .home .hero .gt{font-size:32px!important;line-height:1.2;font-weight:700}
+html[data-studio] .home .hero .sub{font-size:13px}
+html[data-studio] .hlist .hcard{border:0!important;border-radius:0!important;background:none!important}
+html[data-studio] .hlist .hcard+.hcard{border-top:1px solid var(--studio-border-soft)!important}
+html[data-studio] .hlist .hcard.hglow{background:linear-gradient(110deg,var(--sel),var(--studio-panel))!important}
+html[data-studio] .hlist .hcard:hover{background:var(--hover)!important;transform:none!important;filter:none!important}
+html[data-studio] .hic{background:var(--sel)!important;color:var(--tx)!important;border-radius:9px!important;box-shadow:none!important}
+html[data-studio] .hnote .hh{margin-bottom:0!important;color:var(--tx)!important;text-shadow:none!important}
+html[data-studio] .home .hstat{background:var(--studio-raised)!important;border:1px solid var(--studio-border-soft);border-radius:8px!important;box-shadow:none}
+html[data-studio] #secSettings .setwrap{gap:12px;padding:10px 20px 0;grid-template-columns:232px minmax(0,1fr)}
+html[data-studio] #secSettings .setnav{padding:10px;margin-bottom:14px;gap:10px}
+html[data-studio] #secSettings .setl{min-height:46px;border-radius:7px!important;padding:7px 9px}
+html[data-studio] #secSettings .setl.on{background:var(--sel)!important;box-shadow:inset 3px 0 var(--ac)!important}
+html[data-studio] #secSettings .setl.on :is(b,em,.ic){color:var(--tx)!important}
+html[data-studio] #secSettings .setl:hover{background:var(--hover)!important}
+html[data-studio] #secSettings .cards2.set{padding:0 0 30px}
+html[data-studio] #secSettings .sec2{padding:18px 20px 14px;margin-bottom:12px}
+html[data-studio] #secSettings .sethd{padding:4px 0 14px}
+html[data-studio] #secSettings .sethd h2{font-size:24px}
+html[data-studio] .studio-settings-label{padding:4px 6px;color:var(--tx2);font-size:10px;text-transform:uppercase;letter-spacing:1px;font-weight:650;white-space:nowrap}
+html[data-studio] #secSongs .split{gap:12px;padding:0 20px 14px;grid-template-columns:minmax(245px,31%) minmax(0,1fr)}
+html[data-studio] #sgDetails,html[data-studio] .homewrap,html[data-studio] .xmain,html[data-studio] #sgList,html[data-studio] #sResult .pane{will-change:auto}
+html[data-studio] .skinb [data-v=dark] i{background:linear-gradient(100deg,#15171d 26%,#101116 26% 52%,#292e3b 52% 77%,#627cf1 77%)}
+html[data-studio] .skinb [data-v=light] i{background:linear-gradient(100deg,#e9ebf0 26%,#f3f4f7 26% 52%,#fff 52% 77%,#3557ec 77%)}
+html[data-studio] .skinb [data-v=surreal] i{background:linear-gradient(100deg,#15171d 26%,#292e3b 26% 70%,#eeb39d 70%)}
+html[data-studio] .screen.on {animation:studioEnter .16s ease-out}
+@keyframes studioEnter{from{opacity:.7;transform:translateY(3px)}to{opacity:1;transform:none}}
+
+/* Editor: full-width timeline, fixed transport, actual adjustable inspector.
+   Existing editing controls retain their IDs and event handlers. */
+html[data-studio].studio-editing .win:not(.navmini){grid-template-columns:64px minmax(0,1fr)}
+html[data-studio].studio-editing .win .nav{padding:12px 8px}
+html[data-studio].studio-editing .nav :is(.brand2 .btx,.brand2 b,.nl,.navgrp.studio-navlabel,.chan .ct,.nav .cnt,.navi em){display:none!important}
+html[data-studio].studio-editing .nav .navi{justify-content:center;padding:0}
+html[data-studio].studio-editing .nav .navnew{width:46px;min-width:0;padding:0}
+html[data-studio].studio-editing .navfoot{flex-direction:column}
+html[data-studio] #sResult.on{padding:0;overflow:hidden;min-height:0}
+html[data-studio] #sResult .res{
+  --studio-inspector:370px;--studio-timeline:clamp(178px,29vh,290px);
+  display:grid;grid-template-columns:minmax(0,1fr) 7px minmax(260px,var(--studio-inspector));
+  grid-template-rows:auto minmax(0,1fr) 7px minmax(0,var(--studio-timeline));
+  grid-template-areas:"head head head" "preview divider inspector" "height height height" "timeline timeline timeline";
+  padding:10px 16px 14px!important;gap:0 4px!important;height:100%;min-height:0;width:100%;overflow:hidden
+}
+html[data-studio] #sResult .res.studio-preview-only{grid-template-columns:minmax(0,1fr) 0 0;grid-template-areas:"head head head" "preview divider inspector" "height height height" "timeline timeline timeline"}
+html[data-studio] #sResult .res.studio-preview-only :is(.side,.studio-vgrip){visibility:hidden;pointer-events:none}
+html[data-studio] .studio-edhead{grid-area:head;margin:0;display:flex;align-items:center;gap:8px;padding:0 0 10px;min-width:0;flex-wrap:wrap}
+html[data-studio] .studio-edtitle{display:flex;flex:1 1 155px;min-width:0;align-items:center;gap:12px}
+html[data-studio] .studio-edtitle .studio-project{min-width:0;display:flex;flex-direction:column;gap:2px}
+html[data-studio] .studio-project b{font-size:15px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html[data-studio] .studio-project small{font-size:11px;color:var(--tx2);white-space:nowrap}
+html[data-studio] .studio-edhead .apply{display:flex;align-items:center;gap:8px;background:none!important;border:0!important;padding:0!important;position:static!important;flex:none}
+html[data-studio] .studio-edhead #applyNote{max-width:160px;line-height:1.3;text-align:right;font-size:11px;color:var(--tx2)}
+html[data-studio] .studio-edhead #btnApply{height:36px;white-space:nowrap}
+html[data-studio] .studio-edhead .studio-headtools{display:flex;align-items:center;gap:5px;flex-shrink:0}
+html[data-studio] #sResult .player{grid-area:preview;min-width:0;min-height:0;border:1px solid var(--studio-border-soft);border-radius:11px;
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:0!important;overflow:hidden;background:var(--studio-panel);position:relative}
+html[data-studio] .studio-monitor-head{height:34px;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid var(--studio-border-soft);min-width:0;color:var(--tx2);font-size:11px;letter-spacing:.4px;text-transform:uppercase}
+html[data-studio] .studio-monitor-head strong{font-size:12px;color:var(--tx);font-weight:650;letter-spacing:0;text-transform:none}
+html[data-studio] .studio-monitor-head .sp{flex:1}
+html[data-studio] #sResult .studio-stage{display:grid;place-items:center;min-height:0;min-width:0;position:relative;overflow:hidden;background:#0a0c10;
+  background-image:linear-gradient(#ffffff05 1px,transparent 1px),linear-gradient(90deg,#ffffff05 1px,transparent 1px);background-size:24px 24px;padding:8px}
+html[data-studio] #sResult .vwrap{width:auto;height:100%;min-width:0!important;min-height:0!important;max-width:100%;max-height:100%!important;
+  border-radius:5px!important;box-shadow:0 1px 0 #ffffff20,0 9px 25px #0007!important;border:1px solid #3a3d49;background:#000;overflow:hidden;align-self:center}
+html[data-studio] #sResult .vwrap video{display:block;max-height:100%!important;max-width:100%;height:100%;object-fit:contain}
+html[data-studio] .studio-stage .qcbox{position:absolute!important;left:8px!important;top:8px!important;right:8px;z-index:12;width:fit-content;max-width:calc(100% - 16px)}
+html[data-studio] .studio-transport{display:grid;grid-template-columns:auto minmax(70px,1fr) auto;align-items:center;gap:8px;min-height:48px;padding:6px 10px;border-top:1px solid var(--studio-border-soft)}
+html[data-studio] .studio-clock{font:600 13px/1.2 ui-monospace,Consolas,monospace;color:var(--tx);white-space:nowrap;font-variant-numeric:tabular-nums}
+html[data-studio] .studio-clock small{color:var(--tx2);font-size:11px}
+html[data-studio] .studio-playback{display:flex;align-items:center;gap:4px}
+html[data-studio] .studio-playback .btn{width:30px;height:30px;padding:0;display:grid;place-items:center}
+html[data-studio] .studio-playback .btn svg{width:17px;height:17px}
+html[data-studio] #studioPlay{width:36px;height:34px}
+html[data-studio] #studioSeek{min-width:0;margin:0;accent-color:var(--ac);height:18px}
+html[data-studio] #sResult .side{grid-area:inspector;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;padding:0;border-radius:11px!important}
+html[data-studio] .studio-inshead{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid var(--studio-border-soft);color:var(--tx2);gap:8px;font-size:11px;text-transform:uppercase;letter-spacing:.6px}
+html[data-studio] .studio-inshead b{color:var(--tx);font-size:13px;letter-spacing:0;text-transform:none}
+html[data-studio] #sResult .side .tabs{margin:8px 9px 0;display:flex;gap:3px;padding:3px;overflow-x:auto;flex-shrink:0;scrollbar-width:none}
+html[data-studio] #sResult .side .tabs button{height:32px;flex:1;padding:0 8px;white-space:nowrap;border:0;font-size:12px;font-weight:600}
+html[data-studio] #sResult .side .pane{padding:10px 11px;min-height:0;overscroll-behavior:contain}
+html[data-studio] .studio-transcript-head{display:flex;align-items:center;justify-content:space-between;gap:7px;margin-bottom:7px;color:var(--tx2);font-size:11px}
+html[data-studio] .studio-transcript-head .btn{height:26px;padding:0 7px;font-size:11px}
+html[data-studio] #sResult .phc{background:var(--studio-inset)!important;border:1px solid var(--studio-border-soft)!important;padding:9px;margin-bottom:6px;box-shadow:none;content-visibility:auto;contain-intrinsic-size:auto 78px}
+html[data-studio] #sResult .phc.sel {border-color:var(--ac)!important;background:var(--sel)!important;content-visibility:visible}
+html[data-studio] #sResult .phc.cur{border-left:3px solid var(--ac)!important}
+html[data-studio] #sResult .phc .chip {background:var(--studio-raised);color:var(--tx);border-radius:5px;padding:4px 6px}
+html[data-studio] #sResult .phc .chip.on {background:var(--ac)!important;color:#fff!important}
+html[data-studio] #sResult .phc .chip.doubt{color:var(--org)}
+html[data-studio] #sResult .phc .chip.miss{color:var(--red)}
+html[data-studio] #sResult .ped{border-color:var(--studio-border);padding-top:8px}
+html[data-studio] #sResult .edtools{gap:4px;margin-bottom:8px}
+html[data-studio] #sResult .edtools .btn{font-size:11px;min-height:26px}
+html[data-studio] #sResult #phFind{width:100%;max-width:none;margin:3px 0 9px}
+html[data-studio] .studio-vgrip,.studio-hgrip{border-radius:4px;position:relative;touch-action:none;outline:none}
+html[data-studio] .studio-vgrip{grid-area:divider;cursor:ew-resize}
+html[data-studio] .studio-hgrip{grid-area:height;cursor:ns-resize}
+html[data-studio] :is(.studio-vgrip,.studio-hgrip):hover,html[data-studio] :is(.studio-vgrip,.studio-hgrip):focus-visible,html[data-studio] .studio-resizing :is(.studio-vgrip,.studio-hgrip){background:var(--ac)}
+html[data-studio] .studio-vgrip::after,.studio-hgrip::after{content:"";position:absolute;background:var(--studio-border);border-radius:3px;pointer-events:none}
+html[data-studio] .studio-vgrip::after{width:3px;height:32px;top:calc(50% - 16px);left:2px}
+html[data-studio] .studio-hgrip::after{width:40px;height:3px;left:calc(50% - 20px);top:2px}
+html[data-studio] #sResult .tldock{grid-area:timeline;display:flex;flex-direction:column;gap:5px;padding:8px 10px!important;min-height:0;overflow:visible;min-width:0;border-radius:11px!important}
+html[data-studio] .studio-tlhead{display:flex;align-items:center;gap:8px;min-height:24px;color:var(--tx2);font-size:11px;flex:none}
+html[data-studio] .studio-tlhead b{font-size:13px;color:var(--tx)}
+html[data-studio] .studio-tlhead .sp{flex:1}
+html[data-studio] .studio-legend{display:flex;gap:10px;white-space:nowrap}
+html[data-studio] .studio-legend span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--ac);margin-right:5px}
+html[data-studio] .studio-legend span+span::before{background:var(--ac2)}
+html[data-studio] #sResult .edbar{position:relative!important;display:flex;flex-wrap:wrap!important;overflow:visible!important;gap:5px;flex:none}
+html[data-studio] #sResult .edbar .edg{flex-wrap:nowrap;gap:4px;padding-right:6px}
+html[data-studio] #sResult .edbar .edg .fsel{max-width:135px}
+html[data-studio] #sResult .edbar :is(.btn,.fsel){height:27px;padding:0 8px;font-size:11px}
+html[data-studio] #sResult .edbar .edmore{display:inline-flex!important;position:static!important;background:var(--studio-raised)!important;z-index:1}
+html[data-studio] #sResult .edbar .edg-o{display:none!important}
+html[data-studio] #sResult .edbar.more .edg-o{display:flex!important;flex-wrap:wrap;position:absolute;right:0;bottom:calc(100% + 6px);z-index:40;width:max-content;max-width:min(460px,100%);padding:10px;border:1px solid var(--studio-border);border-radius:9px;background:var(--studio-raised);box-shadow:var(--shadow)}
+html[data-studio] #sResult .tldock #tlMini{flex:none;margin:0;height:22px}
+html[data-studio] #sResult .tldock .tl{flex:1;min-height:0;display:flex;flex-direction:column;gap:3px}
+html[data-studio] .studio-tl-scroll{flex:1;min-height:36px;overflow:hidden auto;scrollbar-width:thin;border-radius:6px;overscroll-behavior:contain;background:var(--studio-inset)}
+html[data-studio] .studio-tl-scroll #tlCanvas{display:block;min-width:0;width:100%;max-height:none;border:0;flex:none}
+html[data-studio] #sResult .tlbar{flex:none;height:8px;margin-top:0}
+html[data-studio] #sResult .tlrow{align-items:center;margin:0;min-height:25px;flex:none}
+html[data-studio] #sResult .tlrow .tlh{font-size:10px;margin:0;color:var(--tx2);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+html[data-studio] #sResult .tlz{flex:none}
+html[data-studio] #sResult .tlz button{height:24px;font-size:11px}
+html[data-studio] .studio-hidden-legacy{display:none!important}
+/* Smaller windows retain all controls, via horizontally scrollable toolbars and inspector toggle. */
+@container main (max-width:900px){
+  html[data-studio] #sResult .res{--studio-inspector:310px;padding:8px 10px 10px!important}
+  html[data-studio] #sResult .studio-edhead #applyNote{display:none}
+  html[data-studio] .studio-transport{grid-template-columns:auto minmax(40px,1fr);gap:6px}
+  html[data-studio] .studio-transport .studio-clock{grid-column:1/-1;text-align:center;font-size:11px}
+  html[data-studio] #sResult .edbar{flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:hidden!important}
+  html[data-studio] #sResult .edbar.more{overflow:visible!important}
+  html[data-studio] #sResult .edbar .edg{flex:none}
+  html[data-studio] #sResult .edbar .edmore{position:sticky!important;right:0}
+}
+@container main (max-width:740px){
+  html[data-studio] #secSettings .setwrap{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);padding:8px 10px 0}
+  html[data-studio] #secSettings .setnav{display:flex;margin:0;overflow:hidden}
+  html[data-studio] #secSettings .setlinks{display:flex;flex-direction:row;overflow:auto hidden}
+  html[data-studio] #secSettings .studio-settings-label{display:none}
+  html[data-studio] #secSettings .setl{flex:none;min-height:34px}
+  html[data-studio] #secSettings .setl em{display:none}
+  html[data-studio] #secSongs .split{padding:0 10px 10px;gap:8px;grid-template-columns:minmax(185px,35%) minmax(0,1fr)}
+  html[data-studio] #sResult .res{grid-template-columns:minmax(0,1fr) 5px minmax(220px,42%);--studio-timeline:clamp(165px,28vh,230px)}
+  html[data-studio] #sResult .res.studio-preview-only{grid-template-columns:minmax(0,1fr) 0 0}
+  html[data-studio] .studio-project small,.studio-legend{display:none}
+}
+@media(max-width:840px){html[data-studio] .win{grid-template-columns:64px minmax(0,1fr)}html[data-studio] .nav{padding:12px 8px}html[data-studio] .nav :is(.brand2 .btx,.brand2 b,.nl,.navgrp,.chan .ct,.navi em){display:none!important}html[data-studio] .nav .navi{justify-content:center;padding:0}html[data-studio] .nav .navnew{width:46px;min-width:0;padding:0}html[data-studio] .navfoot{flex-direction:column}}
+@media(max-height:690px){html[data-studio] #sResult .res{--studio-timeline:170px}html[data-studio] #sResult .studio-monitor-head{height:28px}html[data-studio] .studio-edhead{padding-bottom:6px}html[data-studio] .studio-edhead .btn{height:30px}html[data-studio] .studio-transport{min-height:40px;padding:3px 7px}html[data-studio] #sResult .tldock{padding:5px 8px!important}}
+@media(prefers-reduced-motion:reduce){html[data-studio] *,html[data-studio] *::before,html[data-studio] *::after{animation:none!important;transition:none!important}}
+html[data-studio].ui-calm *,html[data-studio].ui-calm *::before,html[data-studio].ui-calm *::after,
+html[data-studio].studio-resizing *,html[data-studio].studio-resizing *::before,html[data-studio].studio-resizing *::after{animation:none!important;transition:none!important}
+
+html[data-studio] .win.navmini .navgrp.studio-navlabel{font-size:0;padding:3px 0;margin:4px 7px;border-top:1px solid var(--studio-border)}
+html[data-studio] .studio-playback #studioVolume{max-width:58px;width:58px;margin:0 2px;height:16px}
+@container main (max-width:900px){html[data-studio] .studio-playback #studioVolume{width:42px;max-width:42px}}
+/* Explicit track stretching: the old player was a centred flex column. */
+html[data-studio] #sResult .player{grid-template-columns:minmax(0,1fr);align-items:stretch;justify-items:stretch;justify-content:stretch}
+html[data-studio] #sResult .studio-stage{display:flex;align-items:center;justify-content:center;width:100%;height:100%;min-height:0;min-width:0}
+html[data-studio] #sResult .studio-stage .vwrap{flex:0 1 auto;min-width:0;min-height:0;max-width:100%;height:100%;max-height:100%!important}
+html[data-studio] #sResult .studio-stage .vwrap video{width:auto;max-width:100%;min-width:0;min-height:0}
+/* Consistent palettes even when an older named skin was selected. */
+html[data-studio][data-theme] :is(#secSettings,#sgDetails) .sec2{background:var(--studio-panel)!important}
+html[data-studio][data-theme] #lkTpl .tpl{background:var(--studio-raised)!important}
+html[data-studio] .studio-project b{font-size:17px}
+html[data-studio] #sResult #vBar{display:none!important}
+html[data-studio] #sResult #vwrap:fullscreen{width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;border:0!important;border-radius:0!important}
+html[data-studio] #sResult #vwrap:fullscreen #vBar{display:flex!important}
+html[data-studio] .studio-transport input[type=range]::-webkit-slider-runnable-track{height:4px;background:var(--studio-border);border-radius:4px;box-shadow:none}
+html[data-studio] .studio-transport input[type=range]::-webkit-slider-thumb{width:12px;height:12px;margin-top:-4px;background:var(--ac);border:0;box-shadow:none}
+html[data-studio] #sResult .edbar .edg .btn{flex:none;width:auto;min-width:max-content;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+html[data-studio] #sResult .studio-text-tools{border:1px solid var(--studio-border-soft);background:var(--studio-inset);border-radius:7px;margin-bottom:8px;overflow:hidden}
+html[data-studio] #sResult .studio-text-tools summary{display:flex;align-items:center;gap:6px;min-height:30px;padding:5px 8px;color:var(--tx);font-size:12px;font-weight:600}
+html[data-studio] #sResult .studio-text-tools summary::before{color:var(--tx2)}
+html[data-studio] #sResult .studio-text-tools #edTools{padding:6px 7px 0;margin:0 0 6px}
+html[data-studio] #sResult .studio-text-tools .findbox{padding:0 7px 7px;margin:0}
+html[data-studio] #sResult #studioWarnings{margin-left:auto;color:var(--org);font-size:10px;white-space:nowrap}
+html[data-studio] #sResult .studio-transcript-head{margin-bottom:3px}
+html[data-studio] #sResult #tText>.hint{font-size:11px;margin-bottom:5px!important}
+html[data-studio] #sResult #tText .phfind{margin-top:0}
+html[data-studio] #sResult .side .pane{scrollbar-width:thin}
+html[data-studio] #sResult .studio-headtools .btn{font-size:12px}
+html[data-studio] .studio-homehero .studio-kicker{display:block;font-size:10px;letter-spacing:1.5px;font-weight:650;color:var(--tx2);margin-bottom:7px}
+html[data-studio] .studio-homehero .studio-quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:16px}
+html[data-studio] .studio-quick-card{display:grid;grid-template-columns:36px minmax(0,1fr);grid-template-rows:auto auto;column-gap:9px;align-items:center;text-align:left;
+  background:var(--studio-raised);color:var(--tx);border:1px solid var(--studio-border);border-radius:9px;min-width:0;min-height:66px;padding:9px;cursor:pointer;transition:background-color .13s,border-color .13s}
+html[data-studio] .studio-quick-card:hover{border-color:var(--ac);background:var(--sel)}
+html[data-studio] .studio-quick-card .sqicon{grid-row:1/3;width:32px;height:32px;border-radius:7px;display:grid;place-items:center;background:var(--sel);color:var(--ac)}
+html[data-studio] .studio-quick-card .sqicon .ic{width:19px;height:19px}
+html[data-studio] .studio-quick-card b{font-size:13px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html[data-studio] .studio-quick-card small{font-size:11px;color:var(--tx2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@container main (max-width:760px){html[data-studio] .studio-homehero .studio-quick{grid-template-columns:1fr}html[data-studio] .studio-quick-card{min-height:48px}}
