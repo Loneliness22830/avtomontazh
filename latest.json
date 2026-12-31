@@ -1,8 +1,8 @@
 {
  "app": "avtomontazh",
- "version": "117",
+ "version": "118",
  "date": "2026-12-31",
- "commit": "6d22412a6ee6d8a59556ce45431249581278dc16",
+ "commit": "79af4f2af7d32ddea12da6c34552951f74032f25",
  "libs": 1,
  "files": {
   "README.txt": {
@@ -10,31 +10,31 @@
    "size": 2014
   },
   "app.py": {
-   "sha256": "beca15c84c8c93f35be6a43a72a0c9ac46b2f5f16315a38ff4d72974021d6424",
+   "sha256": "21cad24ff9094fadcf87ba678b9521b33a13ab0543d7c71f4d5b7ea0498cbade",
    "size": 7749
   },
   "build_app.py": {
-   "sha256": "1ecff8ba705d1dffd8a14b1978b8678494d6b999f5e089b22b66dbbf6b4e55bd",
-   "size": 23039
+   "sha256": "878fa1f21b1d90c0a36de22824b8bde37fd4ba24655821a1dcfb60bfc5a60262",
+   "size": 23070
   },
   "core.py": {
-   "sha256": "b0ec738a719d7da346a6915dbc54fa811f5c177893bed985350712c845a3d15b",
-   "size": 30252
+   "sha256": "15fb231f48325fcb316423e2971ef7d9866b638ef4e30422eebdaaddb9595302",
+   "size": 30277
   },
   "desktop.py": {
-   "sha256": "f47cb2ebfc5bc1b16ec5e0c0798df468bfd9395d6483296b4f6797da5ce06841",
-   "size": 22824
+   "sha256": "95252f4a0b41ce31a8bf59343b1949e7b2731f2dd8f9ed8bbd4d3a9efb103578",
+   "size": 23205
   },
   "engine.py": {
-   "sha256": "70cc2ccf7f88823a8f83c44b610f85cd5c470d4bd681516a70b61a2695afe68d",
+   "sha256": "8d5b3a91d96b7b598300a2854778bc3949a65b0e9371a878bd9163cbfdc12d04",
    "size": 139459
   },
   "extras.py": {
-   "sha256": "176e7b839a5a02e01266fa4daf162d8a65897a01ae4dcf8d75da6b05e27a4019",
+   "sha256": "cfd74222ecdac68de6cd0a5a2160f87b85911bdd44cf3473b98ce24e1c0dea6a",
    "size": 80730
   },
   "falign.py": {
-   "sha256": "c20e35bbf77030424a68054bc90a10f73d3d068de7ea2def905461aa1fa4673e",
+   "sha256": "2fbfa23b7b6c968a13f29abc2289a7ddde6a0ae2b89a75e85dfc645b6213dbd1",
    "size": 4981
   },
   "fonts/AvtAccent-Italic.ttf": {
@@ -114,60 +114,68 @@
    "size": 1160
   },
   "host/host.cs": {
-   "sha256": "36b98abcb07a2a9544ae66980eb010d069f280596a12c4cc13cf99916053be56",
-   "size": 42269
+   "sha256": "7e88052bae957cfe1479b9a5a1880142f06e8b5da4113c3c19d52c400a55d07c",
+   "size": 43405
   },
   "icon.ico": {
    "sha256": "d143d2af14eb1174bbec652ce6d24cc64e42ab4becb4de4e26b28bbbb95bc7bd",
    "size": 155033
   },
   "laptop.py": {
-   "sha256": "43b0a0f21dff053245bebb1412770cb157ce23f7413853832f549c65696a2bd3",
+   "sha256": "544db8d9aa44e151224b45fa7bad193e4736461770ce3c861a0bd008a80793ab",
    "size": 20518
   },
   "library.py": {
-   "sha256": "47391813c9e21b1fcd3047ba4675b90d8c5f0c6bd9993451737c5b18b6295e70",
+   "sha256": "bca848564b5a155b545c608fc9ccff259a08239ea98af79d19f7d574764b50e5",
    "size": 21726
   },
   "lyric.py": {
-   "sha256": "51cac84234670cd848f40f1cc16831794d13235f6a1db0b696397e56b82930ea",
+   "sha256": "958d99cd17ed04e69e2a32929e0f6ce3452ddc20af8418d37174ab1e81e78207",
    "size": 221813
   },
   "production.py": {
-   "sha256": "4f048c305b03c3431a7d7bf2c946bfda0f8799b299dcff7fc04ab81dcb653736",
-   "size": 118939
+   "sha256": "51f20535bb933eb73aa27e4eaddaa7f117fe5a7476fcfbc73710c1ca847db9a8",
+   "size": 122001
   },
   "qr.py": {
-   "sha256": "67edfef3906ca036fe6c9ea0ba5d878f9bbe23b5b33aea5b987551c948d0cba3",
+   "sha256": "34d682bc98da5a5a84a9fffe2cea8ad1bbee40e428449a4c81676f25baae9534",
    "size": 7996
   },
   "remote.py": {
-   "sha256": "ad63e19257b886c968018bfa2120a04420d3cba437cbb5983b764648796741ba",
+   "sha256": "13a9392c2e537d3271d7f192654e819e8ee5ac48ec1e8c04a8af514f657243f4",
    "size": 13606
   },
   "rqueue.py": {
-   "sha256": "f2317bc9e578803c72aaf3f87f56adfa7fbc693cde43d7fa317895c1395fb718",
-   "size": 16923
+   "sha256": "1465812ca423e64ac1940ca7a0e926adee91aa29e4c9646edf69d24a98eae854",
+   "size": 21266
   },
   "server.py": {
-   "sha256": "6d6e2c70ead995ca7face21b50c76567b7546c15fde353b6547cda52f28fd57b",
-   "size": 54982
+   "sha256": "0e9ad93579480d53a02df68be00dda358b2a39b0abd6b4a14e228e40dfdfed7f",
+   "size": 56394
   },
   "setup_tasks.py": {
-   "sha256": "1d1b1348ac460282de3830cf142cdf6a59522becc7dc8048c3d3fda0633cebb4",
+   "sha256": "3e9c11c8b5e69b1e9dd81aa6ed11bd9c3368f9ae995f10fdbc942c6195e3d6f8",
    "size": 11460
   },
   "styles.py": {
-   "sha256": "06a172da7f0098d48e776b09d6225828211613ac3abd376ea9c5b9a425986386",
+   "sha256": "11a96749961b297485d28a98ecb1feaa8ca8448ac674c4d575e9148abfe7a937",
    "size": 56688
+  },
+  "ui/batch.css": {
+   "sha256": "c1b337499274e2cb2c2d49e854d99c3dca05d14fd131e27a2335a7696cb27577",
+   "size": 5818
+  },
+  "ui/batch.js": {
+   "sha256": "31bc45c377061c93d2e509670038276ab378c0bf75c20695687697b6c8d5b7f1",
+   "size": 19713
   },
   "ui/icon.png": {
    "sha256": "73127b2b41920e37d5b3df84297863290f1127f7f74712bb7cdd551d6fb6597d",
    "size": 134084
   },
   "ui/index.html": {
-   "sha256": "97fbbbdde66c18ac151663ca2b5866b08d99e67107a3483f12dc25de0dd276e9",
-   "size": 1075319
+   "sha256": "81defd5070d2ef591eceef6152d601248acfd4f8b7d235806722a2e24a8086af",
+   "size": 1079526
   },
   "ui/live/LICENSE.txt": {
    "sha256": "aee17c27c1f3adcd54e9898faa6584bf18205299a89a0cec20d95d7a3c3b68af",
@@ -202,11 +210,11 @@
    "size": 22809
   },
   "updates.py": {
-   "sha256": "c66a28171fc4bb190e3fb0d594f3678344e9fd554d8877026d5d2d40751f0156",
+   "sha256": "727417f9a0d2bf5da973e14f750d3d4ab24e476ba0e3973a66a2c6947dac10db",
    "size": 20897
   },
   "worker.py": {
-   "sha256": "8ddcd382518a79061d0ad3db53b61e70ed49587f881ccd2cfb1cf396d69f866a",
+   "sha256": "207086e388124b59fff6ea507830d3c8a798e2d7a5c7f92325e104a6360f01a4",
    "size": 23191
   }
  },
@@ -219,6 +227,25 @@
   "version": "111"
  },
  "history": [
+  {
+   "version": "118",
+   "name": "1.2.0",
+   "date": "2026-12-31",
+   "news": [
+    [
+     "Пакетно",
+     "Вибирай пісні, шаблони й формат одразу; для кожної пісні доступні автоматичний вибір фрагмента та ручні межі."
+    ],
+    [
+     "Початок",
+     "Нові ролики чекають на перегляд. Після перегляду можна перенести ролик до «Не викладено», не публікуючи його."
+    ],
+    [
+     "Значок біля годинника",
+     "Закриття вікна без зайвого повідомлення; швидкий доступ до пісень, пакетів, роликів, налаштувань, паузи та папки роликів."
+    ]
+   ]
+  },
   {
    "version": "117",
    "name": "1.1.2",
@@ -870,5 +897,5 @@
    ]
   }
  ],
- "name": "1.1.2"
+ "name": "1.2.0"
 }
