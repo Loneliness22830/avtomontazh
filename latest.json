@@ -1,8 +1,8 @@
 {
  "app": "avtomontazh",
- "version": "119",
+ "version": "120",
  "date": "2027-01-01",
- "commit": "1293e7892bc5672a1e0c6a9cc267685cec012815",
+ "commit": "b27ab0df733562ac9bddce23de31058e26a24b22",
  "libs": 1,
  "files": {
   "README.txt": {
@@ -10,31 +10,31 @@
    "size": 2014
   },
   "app.py": {
-   "sha256": "dda122fe53a6e59fc10c88ae00c7ca41ada192d7cff7b1814922e82b41638086",
+   "sha256": "b100ad90ca0b90a4cac8d53ccd53c67c49c6369dbff1d613faa76984978504d7",
    "size": 7749
   },
   "build_app.py": {
-   "sha256": "1b73860c8e485dca287ed08066358aa83904b950c9a616d676fe690ec598cde1",
+   "sha256": "5f07b21801d9baee378694138090f87bb7e80b4bd036d6f4fc0c34a32ff92c9f",
    "size": 23070
   },
   "core.py": {
-   "sha256": "5b283a6526428202e750756e4fcdb6a2932be4a2d4eef02c65276dd037abcb00",
+   "sha256": "f4ba4b7dc8d32b7b87c89d5559cfc8831f2b7e264e47cc18f79c05620498a0ae",
    "size": 30277
   },
   "desktop.py": {
-   "sha256": "bc89320ca750fc43a388b5efe7013f8774037b447b4247632a853d8a89b512b9",
+   "sha256": "761ba0a613ea3c101b3fcbc5602b3a6785b688621e156f0985de075d8321023a",
    "size": 23205
   },
   "engine.py": {
-   "sha256": "ca2661fab8d0d7445ef49c7421c03574d1450d41c33687dbd6830621f3724dcd",
+   "sha256": "c1bc33943861fa6e735344aea9a7d385121c738d37815476dc4c3074991b10ee",
    "size": 139459
   },
   "extras.py": {
-   "sha256": "40838c825c37fc5e9cf5e240a6ad2607868fde7932dcbf01575584adb8e5fce0",
+   "sha256": "a4fef080ada5dfb7dcd955922705c9a8039d7425ab307cb586457b533c834410",
    "size": 80730
   },
   "falign.py": {
-   "sha256": "a55cad17b3991710a62b5705b502b09d940a064d10160f6041f3dcb3377ed998",
+   "sha256": "76d6ac8137b11ef13d43f76b09ddad4e65dacd20720391b0269a43df04b8095e",
    "size": 4981
   },
   "fonts/AvtAccent-Italic.ttf": {
@@ -122,60 +122,60 @@
    "size": 155033
   },
   "laptop.py": {
-   "sha256": "0170dbc84df107cc5e7bd8a4579574c1f0969e07b7f109ca8d6c4506b5893bc9",
+   "sha256": "9e11a8f4c4a96cc83a2fc549dd2e5102d3df0773039e8b8ed85a7a3a297f565f",
    "size": 20518
   },
   "library.py": {
-   "sha256": "b6d821c98af99aa3389f6fe8a5122f1af7d8c41223c7862f45a8797c2dda268b",
+   "sha256": "5f0d9125f563e760efebb2b91f3119d789d87328f3134ec12fa8426befe86173",
    "size": 21726
   },
   "lyric.py": {
-   "sha256": "b456357a6b9edeac649e5cb076f6fa4cdcd14e1979c2b4f8ae6ec563a4b1650f",
+   "sha256": "bb145611acbb14be37676819d9216fe0a4b3d66cc8f86fd8e6c9e4cdf79cbd04",
    "size": 221813
   },
   "production.py": {
-   "sha256": "8bb16b1ee364d83b4326dc1cb0dc3c7c154c3245a74c06ac670ce90e65b49084",
-   "size": 123381
+   "sha256": "97b8f99acad3b9fb3ef7b8b9980551819e371d3f51838aab7880abffef833ca7",
+   "size": 125594
   },
   "qr.py": {
-   "sha256": "b3fa15e5e1beca2772310ba800bf2cf19b59ce077620753278a998e8ff3f81b8",
+   "sha256": "c0e6c6f77a6b1c515abfdc0ccce69a03476eeb8bfe9b6ef858cbccc2ff4a17ac",
    "size": 7996
   },
   "remote.py": {
-   "sha256": "49b4e240950f7e9bee001c374bfc1436aada3670784f63062cc0b728d4084756",
+   "sha256": "04c968c02c81265a48adc7a251e334bf7272cd5200d2dc3b7bfdf7b1851058ba",
    "size": 13606
   },
   "rqueue.py": {
-   "sha256": "b5df951d11d804bb96df4b021482dc635dc0ef18cb76009878a691072609faeb",
+   "sha256": "c8989738489aedf3f90f8c7befbe79912a5fefb81c7052df1b937214ef7ac40b",
    "size": 22047
   },
   "server.py": {
-   "sha256": "c491cba8b61939c028cfab0c25e2fb51c4e16a55f52e5e723a45d86cca183a23",
-   "size": 56496
+   "sha256": "85b3f1153bd8c690f875b18008a88acc115469795aa05946f6cf994bcffc8faa",
+   "size": 56670
   },
   "setup_tasks.py": {
-   "sha256": "6290a6488877a9dfe09118c86b17dbf575fdfa9e81437334bbe76e12ef7ce988",
+   "sha256": "458c39ceefa8a95cb79c17ac458fe9d2bb94bebd538746ddc814066c8d9a1015",
    "size": 11460
   },
   "styles.py": {
-   "sha256": "cf9f7ee25f0ac668ac4de597253e213ecbe22cbc9210bef776db39286b34837a",
+   "sha256": "82dd88becb993a8d32ad363d05f8bdd1367d7bda130d59b0a4ef4b3625f40a1b",
    "size": 56688
   },
   "ui/batch.css": {
-   "sha256": "c1b337499274e2cb2c2d49e854d99c3dca05d14fd131e27a2335a7696cb27577",
-   "size": 5818
+   "sha256": "fd35a4fa8a6009a2c3bb1ab2ada0f4b62fa7571ef40c348f036804f75b8c753d",
+   "size": 6382
   },
   "ui/batch.js": {
-   "sha256": "760eaa1a6ee3fc72c762329fc39a30bc098b0d2f05c32b622bb09d7b395705a9",
-   "size": 20532
+   "sha256": "010b38d6b47a69d6fd7f548ec25f51ad82ce0d01f728a72a262fbcdcc0de374e",
+   "size": 20713
   },
   "ui/icon.png": {
    "sha256": "73127b2b41920e37d5b3df84297863290f1127f7f74712bb7cdd551d6fb6597d",
    "size": 134084
   },
   "ui/index.html": {
-   "sha256": "48c6c3ddaca437de4c32e8d62c7e6d547c6091254d511f6bb73c263784168e4e",
-   "size": 1079139
+   "sha256": "8c67d9b1fa55fef16355d17a7bdc319591108d5972e3632ce0ee8dd67e59a72e",
+   "size": 1080643
   },
   "ui/live/LICENSE.txt": {
    "sha256": "aee17c27c1f3adcd54e9898faa6584bf18205299a89a0cec20d95d7a3c3b68af",
@@ -210,11 +210,11 @@
    "size": 22809
   },
   "updates.py": {
-   "sha256": "094a08ea6a5e81857f47b4a22011e4e160795601a7227b52d9bfe23591c06319",
+   "sha256": "02663b1ad7193c4bdfad18b23376ef74d90522761f52d5c34c5e17f046594c56",
    "size": 20897
   },
   "worker.py": {
-   "sha256": "ef0c508da72d46c04d13e8dbf42491d94a1a6f926823e4bbbc1a69bbfcc48ee0",
+   "sha256": "6178ce5638fdd66bb2ca56068b544e10f81e10fd40ceb46711b901e9c06cb53d",
    "size": 23191
   }
  },
@@ -227,6 +227,17 @@
   "version": "111"
  },
  "history": [
+  {
+   "version": "120",
+   "name": "1.2.2",
+   "date": "2027-01-01",
+   "news": [
+    [
+     "Перетягування готових роликів",
+     "Бери картку або рядок і перетягуй у «Початок», «Не викладено» чи «Викладено». Можна переносити кілька вибраних роликів; самі файли залишаються на місці."
+    ]
+   ]
+  },
   {
    "version": "119",
    "name": "1.2.1",
@@ -908,5 +919,5 @@
    ]
   }
  ],
- "name": "1.2.1"
+ "name": "1.2.2"
 }
