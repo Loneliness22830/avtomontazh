@@ -6221,7 +6221,7 @@ renderOutputs = function () { _renderOutputs11();
       b.title = 'Файл проєкту загубився — відновити його з пісні (це швидко)'; b.onclick = () => startRebuild(o.path); acts.prepend(b); }
     const s = document.createElement('button'); s.className = 'b2 ghost'; s.textContent = '📅'; s.title = 'Додати в розклад публікацій';
     s.onclick = () => schedulePick(o); acts.insertBefore(s, acts.lastElementChild);
-    c.draggable = true; c.title = 'Можна перетягнути в Telegram, браузер чи папку';
+    c.draggable = true; c.title = 'Перетягни у потрібну вкладку або в Telegram / папку';
     c.addEventListener('dragstart', e => { e.dataTransfer.setData('DownloadURL', `video/mp4:${o.title}.mp4:${location.origin}${o.video}`);
       e.dataTransfer.setData('text/uri-list', location.origin + o.video); }); }); };
 // --- розклад публікацій + пакет на тиждень (у «Черзі»)
@@ -8002,7 +8002,7 @@ function focusMode(on) {
 // --- Д74: «Що нового» після оновлення
 (function () {
   const NEWS = [
-    ['Без повторів у пакетному монтажі', 'Пісні з готовими роликами у «Початок», «Не викладено» або «Викладено» більше не пропонуються; якщо всі ролики пісні видалити, вона знову доступна'],
+    ['Перетягування готових роликів', 'Бери картку або рядок і перетягуй у «Початок», «Не викладено» чи «Викладено». Можна переносити кілька вибраних роликів; самі файли залишаються на місці'],
   ];
   api('/api/lyric_config').then(c => {
     const v = String(c.build || c.version || ''), seen = LS.get('avt_seen_ver');
@@ -8513,7 +8513,7 @@ playVideo = function (src, title, outputPath) {
     const tpls = [...new Set((OUTS || []).map(o => o.template).filter(Boolean))], fmts = [...new Set((OUTS || []).map(o => o.format).filter(Boolean))];
     const cT = $('#rTpl') ? $('#rTpl').value : '', cF = $('#rFmt') ? $('#rFmt').value : '';
     const IC = {'Усі': 'film', 'Сьогодні': 'calendar', 'Тиждень': 'calendar', 'Початок': 'play', 'Не викладено': 'upload', 'Викладені': 'star', '8D': 'sound'};
-    $('#xSide').innerHTML = `<div class="xsh">Швидкий доступ</div>` + filtBtns().map((b, j) => `<button class="xsi${b.textContent.trim() === cur.trim() && !cT && !cF ? ' on' : ''}" data-f="${j}"${b.textContent.trim() === 'Викладені' ? ' data-drop="pub" title="Перетягни сюди ролики, щоб позначити викладеними"' : ''}>${icon(IC[b.textContent.trim()] || 'folder')}<span>${esc(b.textContent.trim() === 'Усі' ? 'Усі ролики' : b.textContent.trim())}</span></button>`).join('') +
+    $('#xSide').innerHTML = `<div class="xsh">Швидкий доступ</div>` + filtBtns().map((b, j) => `<button class="xsi${b.textContent.trim() === cur.trim() && !cT && !cF ? ' on' : ''}" data-f="${j}"${['start','unpub','pub'].includes(b.dataset.v) ? ' data-drop="'+b.dataset.v+'" title="Перетягни сюди ролики, щоб змінити вкладку"' : ''}>${icon(IC[b.textContent.trim()] || 'folder')}<span>${esc(b.textContent.trim() === 'Усі' ? 'Усі ролики' : b.textContent.trim())}</span></button>`).join('') +
       (tpls.length > 1 ? `<div class="xsh">Шаблони</div>` + tpls.map(k => `<button class="xsi${cT === k ? ' on' : ''}" data-t="${esc(k)}">${icon('image')}<span>${esc(tplName(k))}</span><em>${OUTS.filter(o => o.template === k).length}</em></button>`).join('') : '') +
       (fmts.length > 1 ? `<div class="xsh">Формати</div>` + fmts.map(k => `<button class="xsi${cF === k ? ' on' : ''}" data-m="${esc(k)}">${icon('phone')}<span>${esc(FN[k] || k)}</span><em>${OUTS.filter(o => o.format === k).length}</em></button>`).join('') : '') +
       `<div class="xsh">Інше</div><button class="xsi" data-x="trash" data-drop="trash" title="Відкрити кошик · перетягни сюди ролики, щоб викинути">${icon('trash')}<span>Кошик</span></button><button class="xsi" data-x="folder">${icon('folder')}<span>Відкрити папку</span></button>`;
@@ -8532,16 +8532,53 @@ playVideo = function (src, title, outputPath) {
   const resetAll = () => { if (sr) sr.value = ''; setSel2('', ''); filtBtns()[0] && filtBtns()[0].click(); renderOutputs(); };
   $('#xUp').onclick = resetAll;
   $('#xRefresh').onclick = () => loadOutputs();
-  // Д98: перетягування ролика на «Кошик» чи «Викладені» в лівій панелі
-  const dragPaths = c => (sels.has(c.dataset.path) && sels.size > 1) ? [...sels] : [c.dataset.path];
-  g.addEventListener('dragstart', e => { const c = e.target.closest('.rc'); if (c && c.dataset.path) e.dataTransfer.setData('avt/paths', JSON.stringify(dragPaths(c))); });
+  // Перетягування між статусами (картки й таблиця), зі збереженням зовнішнього DownloadURL.
+  const dragPaths = c => (sels.has(c.dataset.path) && sels.size > 1) ? order().filter(p => sels.has(p)) : [c.dataset.path];
+  const clearDrag = () => { sec.classList.remove('review-dragging'); sec.querySelectorAll('.review-drop-hot,.drop').forEach(el => el.classList.remove('review-drop-hot','drop')); };
+  const dropTarget = el => {
+    const b = el.closest('[data-review],[data-drop],#rFilt button[data-v]');
+    if (!b || !sec.contains(b)) return null;
+    const k = b.dataset.review || b.dataset.drop || b.dataset.v;
+    return ['start','unpub','pub','trash'].includes(k) ? {b,k} : null;
+  };
+  let movingStatus = false;
+  const beginDrag = (e,c) => {
+    if (!c?.dataset.path || !e.dataTransfer) return;
+    e.dataTransfer.setData('avt/paths', JSON.stringify(dragPaths(c)));
+    e.dataTransfer.effectAllowed = 'copyMove'; sec.classList.add('review-dragging');
+  };
+  g.addEventListener('dragstart', e => beginDrag(e, e.target.closest('.rc')));
   $('#xTable').addEventListener('dragstart', e => { const r = e.target.closest('.xtr[data-path]'); if (!r) return; const o = byPath(r.dataset.path);
-    e.dataTransfer.setData('avt/paths', JSON.stringify(dragPaths(r))); if (o) { e.dataTransfer.setData('DownloadURL', `video/mp4:${o.title}.mp4:${location.origin}${o.video}`); e.dataTransfer.setData('text/uri-list', location.origin + o.video); } });
-  $('#xSide').addEventListener('dragover', e => { const b = e.target.closest('[data-drop]'); if (b && e.dataTransfer.types.includes('avt/paths')) { e.preventDefault(); $$('#xSide .drop').forEach(x => x.classList.toggle('drop', x === b)); b.classList.add('drop'); } });
-  $('#xSide').addEventListener('dragleave', e => { const b = e.target.closest('[data-drop]'); if (b && !b.contains(e.relatedTarget)) b.classList.remove('drop'); });
-  $('#xSide').addEventListener('drop', e => { const b = e.target.closest('[data-drop]'); $$('#xSide .drop').forEach(x => x.classList.remove('drop')); if (!b) return;
-    let P = []; try { P = JSON.parse(e.dataTransfer.getData('avt/paths') || '[]'); } catch (_) {} if (!P.length) return; e.preventDefault();
-    if (b.dataset.drop === 'trash') trashMany(P); else pubMany(P, true); });
+    beginDrag(e,r); if (o) { e.dataTransfer.setData('DownloadURL', `video/mp4:${o.title}.mp4:${location.origin}${o.video}`); e.dataTransfer.setData('text/uri-list', location.origin + o.video); } });
+  sec.addEventListener('dragover', e => {
+    if (!e.dataTransfer.types.includes('avt/paths') || movingStatus) return;
+    const t = dropTarget(e.target);
+    sec.querySelectorAll('.review-drop-hot,.drop').forEach(x => { if (x !== t?.b) x.classList.remove('review-drop-hot','drop'); });
+    if (t) { e.preventDefault(); e.dataTransfer.dropEffect='move'; t.b.classList.add('review-drop-hot'); }
+  });
+  sec.addEventListener('dragleave', e => {
+    const t = dropTarget(e.target);
+    if (t && (!e.relatedTarget || !t.b.contains(e.relatedTarget))) t.b.classList.remove('review-drop-hot');
+  });
+  sec.addEventListener('dragend',clearDrag);
+  sec.addEventListener('drop', async e => {
+    const t = dropTarget(e.target); clearDrag();
+    if (!t || movingStatus || !e.dataTransfer.types.includes('avt/paths')) return;
+    e.preventDefault(); let P = [];
+    try { P = JSON.parse(e.dataTransfer.getData('avt/paths') || '[]'); } catch (_) { return; }
+    if (!Array.isArray(P)) return;
+    P = [...new Set(P)].filter(p => typeof p === 'string' && byPath(p));
+    if (!P.length) return;
+    if (t.k === 'trash') { trashMany(P); return; }
+    movingStatus = true;
+    try {
+      const r = await api('/api/outputs/status',{paths:P,state:t.k});
+      P.forEach(p => sels.delete(p)); if (P.includes(sel)) sel=null;
+      await loadOutputs();
+      toast(r.changed ? ('Перенесено: '+r.changed+' → '+({start:'Початок',unpub:'Не викладено',pub:'Викладено'})[t.k]) : 'Ролики вже у цій вкладці');
+    } catch (x) { toast(x.message,6000,true); await loadOutputs(); }
+    finally { movingStatus=false; }
+  });
   // вигляд
   function applyView() { $$('#xViews button').forEach(b => b.classList.toggle('on', b.dataset.v === view));
     g.classList.toggle('xmid', view === 'mid'); $('#xTable').classList.toggle('hidden', view !== 'list'); refresh(); }

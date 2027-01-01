@@ -8,7 +8,7 @@ from extras import *
 from rqueue import *
 from updates import updates_state, updates_action, work_left
 
-MODULE_VERSION = "119"
+MODULE_VERSION = "120"
 
 
 def _desk():
@@ -574,6 +574,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": True, "look": lyric_look()})
             if u.path == "/api/project/undo":                # Н82: повернути попередню версію
                 return self.send_json({"ok": True, "item": undo_rerender(self.read_json().get("pid"))})
+            if u.path == "/api/outputs/status":
+                r = self.read_json()
+                return self.send_json(set_output_status(r.get("paths"), r.get("state")))
             if u.path == "/api/outputs/review":
                 r = self.read_json()
                 if r.get("confirm") is True:

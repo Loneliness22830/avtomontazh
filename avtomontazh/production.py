@@ -4,7 +4,7 @@ from core import *
 from core import _save_settings
 from library import *
 
-MODULE_VERSION = "119"
+MODULE_VERSION = "120"
 
 
 def run_lyric(req):
@@ -437,6 +437,50 @@ def review_output(path):
         _save_settings(st)
     outputs_changed()
     return {"ok": True, "review_state": output_review_state(path), "changed": changed}
+
+
+def set_output_status(paths, state):
+    """Перенесення між вкладками — лише локальні позначки, файли не чіпаємо."""
+    if state not in ("start", "unpub", "pub"):
+        raise ValueError("Невідома вкладка готових роликів")
+    if not isinstance(paths, list) or not paths or len(paths) > 300:
+        raise ValueError("Вибери від 1 до 300 роликів")
+    # Перевіряємо весь список до запису. Сторонні файли, копії й кошик відхиляємо.
+    chosen = {}
+    for raw in paths:
+        if not isinstance(raw, str) or not raw:
+            raise ValueError("Некоректний шлях до ролика")
+        f = Path(raw).resolve()
+        if (not f.is_file() or f.suffix.lower() != ".mp4" or OUT_DIR.resolve() not in f.parents
+                or TRASH_NAME in f.parts or f.parent.name in ("На завантаження", "Підсумки року")
+                or not is_main_video(f)):
+            raise ValueError("Ролик уже недоступний у готових відео")
+        chosen[str(f)] = raw
+    with SETTINGS_LOCK:
+        st = load_settings()
+        pubs = dict(st.get("published") or {})
+        pending = dict(st.get("video_review") or {})
+        changed = 0
+        for key, raw in chosen.items():
+            published = pubs.get(key) or pubs.get(raw)
+            old = "pub" if published else "start" if pending.get(key) else "unpub"
+            if old != state:
+                changed += 1
+            if raw != key:
+                pubs.pop(raw, None)
+            if state == "pub":
+                pubs[key] = published or time.strftime("%Y-%m-%d")
+                pending.pop(key, None)
+            else:
+                pubs.pop(key, None)
+                if state == "start":
+                    pending.setdefault(key, time.time())
+                else:
+                    pending.pop(key, None)
+        st["published"], st["video_review"] = pubs, pending
+        _save_settings(st)
+    outputs_changed()
+    return {"ok": True, "n": len(chosen), "changed": changed, "review_state": state}
 
 
 def set_published(paths, on=True):

@@ -147,6 +147,26 @@ class Data(unittest.TestCase):
             pending.unlink()
             self.assertIn(ids["start"],{s["id"] for s in Q.batch_library()["songs"]})
 
+    def test_drag_status_moves_metadata_only(self):
+        folder = P.OUT_DIR / "drag-state"; folder.mkdir(parents=True)
+        clips = [folder / f"{n}.mp4" for n in ("a","b")]
+        for c in clips:
+            c.write_bytes(b"fixture")
+            P.mark_new_output(c)
+        paths = [str(c) for c in clips]
+        self.assertEqual(P.set_output_status(paths,"pub")["changed"],2)
+        self.assertEqual([P.output_review_state(c) for c in clips],["pub","pub"])
+        self.assertEqual(P.set_output_status(paths,"pub")["changed"],0)
+        with self.assertRaises(ValueError):
+            P.set_output_status(paths+[str(folder/"missing.mp4")],"start")
+        self.assertEqual([P.output_review_state(c) for c in clips],["pub","pub"])
+        self.assertEqual(P.set_output_status(paths,"unpub")["changed"],2)
+        self.assertEqual([P.output_review_state(c) for c in clips],["unpub","unpub"])
+        self.assertEqual(P.set_output_status(paths,"start")["changed"],2)
+        self.assertEqual([P.output_review_state(c) for c in clips],["start","start"])
+        self.assertEqual([c.read_bytes() for c in clips],[b"fixture",b"fixture"])
+        self.assertTrue(all(c.exists() for c in clips))
+
     def test_done_songs(self):
         d = TMP / "s3"; d.mkdir()
         for n in "abc": (d / f"{n}.mp3").write_bytes(b"x")

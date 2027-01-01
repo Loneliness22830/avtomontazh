@@ -196,6 +196,7 @@
   if(ready){
     const rt=node('div','review-tabs',`<button class="b2" data-review="start">${icon('play')} Початок <span></span></button><button class="b2" data-review="unpub">${icon('upload')} Не викладено <span></span></button><button class="b2" data-review="pub">${icon('check')} Викладено <span></span></button><button class="b2" data-review="all">${icon('film')} Усі <span></span></button>`);
     ready.querySelector('.tbar').after(rt);
+    rt.querySelectorAll('button[data-review]:not([data-review="all"])').forEach(b=>b.title='Перетягни сюди ролик, щоб змінити його вкладку');
     if(LS.get('avt_review_v1')!=='1'){LS.set('avt_review_v1','1');RF='start';LS.set('avt_rfilter','start');setSeg('rFilt','start');}
     rt.onclick=e=>{const b=e.target.closest('[data-review]');if(!b)return;
       const f=$('#rTpl'),m=$('#rFmt');if(f)f.value='';if(m)m.value='';$('#rSearch').value='';if(f)f.dispatchEvent(new Event('change'));

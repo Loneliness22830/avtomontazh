@@ -58,3 +58,6 @@
 .review-dialog .rowf {display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px}
 @media(max-width:950px){.batch-form{grid-template-columns:repeat(2,minmax(0,1fr))}.batch-grid{grid-template-columns:minmax(220px,40%) minmax(0,1fr)}.batch-tabs .hint2{display:none}}
 @media(max-width:690px){.batch-grid{display:flex;flex-direction:column;overflow:auto}.batch-library{min-height:230px;max-height:350px;flex-shrink:0}.batch-right{overflow:visible}.batch-panel{padding:0 10px 10px}.batch-tabs,.review-tabs{padding:0 10px 10px}}
+/* Видимі цілі перетягування у всіх трьох статусах. */
+#secReady.review-dragging :is(.review-tabs button:not([data-review=all]),#xSide [data-drop]:not([data-drop=trash]),#rFilt button:is([data-v=start],[data-v=unpub],[data-v=pub])){outline:1px dashed var(--ac);outline-offset:2px}
+#secReady .review-drop-hot{background:var(--sel)!important;color:var(--tx)!important;border-color:var(--ac)!important;outline:2px solid var(--ac)!important;outline-offset:2px;box-shadow:0 0 0 4px color-mix(in srgb,var(--ac) 18%,transparent)}

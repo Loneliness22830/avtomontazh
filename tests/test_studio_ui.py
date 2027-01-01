@@ -306,6 +306,21 @@ def main():
                     page.locator('.review-prompt [data-yes]').click(timeout=15000)
                     assert page.evaluate("async path=>(await api('/api/outputs/review',{path})).review_state",str(clip))=='unpub'
                     page.evaluate("document.querySelector('.pv3')._closeDirect()")
+                    # Real drag-and-drop, both card and table view. No file moves.
+                    page.locator('[data-review=unpub]').click()
+                    card = page.locator('#rGrid .rc:not(.hidden)').filter(has_text='Studio sample').first
+                    card.drag_to(page.locator('[data-review=pub]'))
+                    page.wait_for_function("async p=>(await api('/api/outputs/review',{path:p})).review_state==='pub'",arg=str(clip))
+                    page.locator('[data-review=pub]').click()
+                    page.locator('#xViews [data-v=list]').click()
+                    row = page.locator('#xTable .xtr[data-path]').filter(has_text='Studio sample').first
+                    row.drag_to(page.locator('[data-review=start]'))
+                    page.wait_for_function("async p=>(await api('/api/outputs/review',{path:p})).review_state==='start'",arg=str(clip))
+                    page.locator('[data-review=start]').click()
+                    row.drag_to(page.locator('[data-review=unpub]'))
+                    page.wait_for_function("async p=>(await api('/api/outputs/review',{path:p})).review_state==='unpub'",arg=str(clip))
+                    assert clip.exists()
+                    page.locator('#xViews [data-v=big]').click()
                     # Tray bridge uses actual server navigation and queue state.
                     page.evaluate("api('/api/tray/action',{action:'settings'})")
                     page.wait_for_function("document.querySelector('#secSettings').classList.contains('on')", timeout=8000)
@@ -314,7 +329,7 @@ def main():
                     page.wait_for_function("document.querySelector('#secQueue').classList.contains('on')", timeout=8000)
                     assert not errors, errors
                     browser.close()
-                    print('Studio UI: navigation, themes, real project, transport, search, edits, undo/redo, resize, cue drag, timeline, save/export, batch, review workflow, tray navigation passed.')
+                    print('Studio UI: navigation, themes, real project, transport, search, edits, undo/redo, resize, cue drag, timeline, save/export, batch, review workflow, drag-and-drop, tray navigation passed.')
             finally:
                 proc.terminate()
                 try:proc.wait(timeout=5)
