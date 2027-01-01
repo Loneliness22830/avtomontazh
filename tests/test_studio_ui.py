@@ -49,7 +49,7 @@ def fixture(tmp, env):
     code = """
 import sys, math
 from pathlib import Path
-import engine as E, production as P
+import engine as E, production as P, library as L
 p=E.new_project()
 a,clip=sys.argv[1:3]
 def phrase(t, texts):
@@ -60,6 +60,7 @@ p.update(kind='lyric',song=a,song_name='Studio sample.wav',song_duration=8.0,out
          env=[int(15+12*abs(math.sin(i/9))) for i in range(800)])
 P.save_project(p)
 P.mark_new_output(clip)
+L.save_song_data(L.song_id(Path(a)),lyrics="Тестовий текст")
 """
     subprocess.run([sys.executable,'-c',code,str(audio),str(clip)],cwd=APP,env=env,check=True)
     return clip
@@ -273,6 +274,9 @@ def main():
                     page.locator('.navi[data-sec="secQueue"]').click()
                     page.locator('#batchPrepare').click()
                     page.wait_for_function("document.querySelectorAll('#batchSongs .batch-song').length>=2 && document.querySelectorAll('#batchTemplates input').length>0")
+                    assert page.locator('.batch-songmain').filter(has_text='Studio sample').count()==0
+                    assert page.evaluate("async()=> (await api('/api/library')).songs.some(s=>s.title==='Studio sample')")
+                    assert page.evaluate("async()=> (await api('/api/batch/library')).completed_hidden") >= 1
                     page.locator('#batchSearch').fill('Batch ')
                     page.locator('#batchSelectAll').click()
                     page.locator('#batchLength').fill('10')

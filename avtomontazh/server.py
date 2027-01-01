@@ -8,7 +8,7 @@ from extras import *
 from rqueue import *
 from updates import updates_state, updates_action, work_left
 
-MODULE_VERSION = "118"
+MODULE_VERSION = "119"
 
 
 def _desk():
@@ -109,6 +109,8 @@ class Handler(BaseHTTPRequestHandler):
                                        "out_dir": str(OUT_DIR)})
             if u.path == "/api/library":
                 return self.send_json(scan_library())
+            if u.path == "/api/batch/library":
+                return self.send_json(batch_library())
             if u.path == "/api/library/sig":
                 return self.send_json({"sig": library_sig()})
             if u.path.startswith("/api/song/"):

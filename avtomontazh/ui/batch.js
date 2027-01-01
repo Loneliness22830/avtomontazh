@@ -12,7 +12,7 @@
   const panel=node('div','batch-panel',`
     <div class="batch-grid">
       <section class="batch-library">
-        <div class="batch-head"><div><b>1. Пісні</b><small>Познач одну або кілька зі своєї бібліотеки.</small></div><button type="button" class="b2 small" id="batchReload" title="Оновити бібліотеку">↻</button></div>
+        <div class="batch-head"><div><b>1. Пісні</b><small>Лише пісні без готових роликів у будь-якій вкладці.</small></div><button type="button" class="b2 small" id="batchReload" title="Оновити бібліотеку">↻</button></div>
         <div class="batch-search"><input type="search" class="search" id="batchSearch" placeholder="Назва або виконавець…" aria-label="Пошук пісень">
           <button class="b2 small" type="button" id="batchSelectAll">Вибрати показані</button>
           <button class="b2 small ghost" type="button" id="batchClear">Зняти вибір</button></div>
@@ -54,7 +54,7 @@
   const summary=()=>{const n=sel().length,k=templates().length;
     $('#batchTotal').textContent=n+' '+plural(n,'пісня','пісні','пісень')+' · '+n*k+' '+plural(n*k,'ролик','ролики','роликів');
     $('#batchTemplateCount').textContent=k?'('+k+' вибрано)':'';
-    $('#batchListInfo').textContent=filtered().length+' з '+B.songs.length+' · вибрано '+n;
+    $('#batchListInfo').textContent=filtered().length+' з '+B.songs.length+' · вибрано '+n+(B.hidden?' · вже готових: '+B.hidden:'');
     $('#batchSubmit').disabled=B.saving || !n || !k || n*k>500 || !B.init;
     $('#batchStatus').textContent=n*k>500?'За один пакет можна створити до 500 роликів.':B.queueState?.paused?'Черга призупинена. Пакет чекатиме на запуск.':'Автовибір фрагментів виконується у фоні.';};
   function list(){
@@ -67,7 +67,7 @@
       b.querySelector('input').onchange=e=>{if(e.target.checked){B.selected.add(s.id);if(!B.focus)focus(s.id);}else B.selected.delete(s.id);summary();};
       b.querySelector('.batch-songmain').onclick=()=>focus(s.id);f.append(b);
     }
-    host.replaceChildren(f);if(!rows.length)host.innerHTML='<div class="batch-empty">'+(B.loading?'Завантаження…':'Нічого не знайдено. Онови бібліотеку або зміни пошук.')+'</div>';summary();
+    host.replaceChildren(f);if(!rows.length)host.innerHTML='<div class="batch-empty">'+(B.loading?'Завантаження…':B.hidden&&!B.songs.length?'Усі доступні пісні вже мають готові ролики.':'Нічого не знайдено. Онови бібліотеку або зміни пошук.')+'</div>';summary();
   }
   function pauseAudio(){const a=$('#batchAudio');if(a){a.pause();a.removeAttribute('src');a.load();}}
   function syncInit(){
@@ -90,7 +90,12 @@
   }
   async function refresh(quiet=false){
     if(B.loading)return;B.loading=true;if(!quiet)$('#batchListInfo').textContent='Завантажую бібліотеку…';
-    try{const r=await api('/api/library');B.songs=(r.songs||[]).filter(s=>!s.bad);B.loading=false;list();syncInit();
+    try{const r=await api('/api/batch/library');B.songs=r.songs||[];B.hidden=r.completed_hidden||0;
+      const valid=new Set(B.songs.map(s=>s.id));
+      for(const id of B.selected)if(!valid.has(id))B.selected.delete(id);
+      if(B.focus&&!valid.has(B.focus)){pauseAudio();B.focus=null;B.detailsToken++;B.waveObserver?.disconnect();
+        const d=$('#batchSongDetail');d.classList.add('batch-detail-empty');d.textContent='Натисни назву пісні зліва, щоб вибрати її фрагмент.';}
+      B.loading=false;list();syncInit();
       clearTimeout(B.poll);if(r.scanning&&B.opened)B.poll=setTimeout(()=>refresh(true),1800);
     }catch(e){if(!quiet)toast(e.message,5000,true);}finally{B.loading=false;}
   }
@@ -170,7 +175,7 @@
     B.saving=true;summary();pauseAudio();
     try{const r=await api('/api/queue/batch',{songs:items,req:base,templates:chosen,length:length()});
       toast('Пакет: '+r.songs+' пісень · '+r.added+' роликів.',5000);B.selected.clear();list();switchMode('queue');}
-    catch(e){toast(e.message,6000,true);}finally{B.saving=false;summary();}
+    catch(e){toast(e.message,6000,true);await refresh(true);}finally{B.saving=false;summary();}
   };
   function switchMode(mode){
     B.mode=mode;sec.classList.toggle('batch-preparing',mode==='prepare');panel.classList.toggle('hidden',mode!=='prepare');queue.classList.toggle('hidden',mode==='prepare');
@@ -182,7 +187,10 @@
   const oldShow=show;show=function(id,...args){const r=oldShow(id,...args);
     if(id==='secQueue'&&sec.classList.contains('on'))switchMode(B.mode);
     else if(!sec.classList.contains('on')){B.opened=false;clearTimeout(B.poll);pauseAudio();}return r;};
-  const oldQueue=renderQueue;renderQueue=function(r,...args){const v=oldQueue(r,...args);B.queueState=r;
+  const oldQueue=renderQueue;renderQueue=function(r,...args){const v=oldQueue(r,...args);
+    const done=(r.items||[]).filter(i=>i.status==='done').map(i=>i.id).join(',');
+    if(B.opened&&B.lastDone!==undefined&&B.lastDone!==done)refresh(true);
+    B.lastDone=done;B.queueState=r;
     const count=(r.items||[]).filter(i=>i.status==='waiting'||i.status==='running').length;$('#batchQueueCount').textContent=count?'('+count+')':'';summary();return v;};
   const ready=$('#secReady');
   if(ready){

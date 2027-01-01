@@ -4,7 +4,7 @@ from core import *
 from core import _save_settings
 from library import *
 
-MODULE_VERSION = "118"
+MODULE_VERSION = "119"
 
 
 def run_lyric(req):
@@ -266,19 +266,20 @@ def _proj_meta(pf):
     try:
         m = pf.stat().st_mtime
     except OSError:
-        return "", ""
+        return "", "", ""
     c = _META.get(str(pf))
     if c and c[0] == m:
-        return c[1], c[2]
-    tpl = fmt = ""
+        return c[1], c[2], c[3]
+    tpl = fmt = song = ""
     try:
         j = json.loads(pf.read_text(encoding="utf-8"))
         tpl = ((j.get("lyric") or {}).get("template") or "") if j.get("kind") == "lyric" else "video"
         fmt = j.get("format") or ""
+        song = j.get("song") or ""
     except Exception:
         pass
-    _META[str(pf)] = (m, tpl, fmt)
-    return tpl, fmt
+    _META[str(pf)] = (m, tpl, fmt, song)
+    return tpl, fmt, song
 
 
 _OUT_CACHE = {"t": 0.0, "v": None}
@@ -338,6 +339,38 @@ def _thumb_later(f, th, st):
     threading.Thread(target=work, daemon=True).start()
 
 
+def ready_video_paths():
+    """Спільний перелік основних роликів для всіх вкладок готових відео."""
+    if OUT_DIR.is_dir():
+        for f in OUT_DIR.rglob("*.mp4"):
+            if (f.is_file() and is_main_video(f) and f.parent.name not in ("На завантаження", "Підсумки року")
+                    and TRASH_NAME not in f.parts):
+                yield f
+
+
+def completed_song_ids(ids, recorded_ids=None):
+    """Зв'язок за точним шляхом пісні/проєктом або збереженим записом.
+    Не залежить від статусу публікації, назви ролика або ліміту списку в UI.
+    Кошик, видалені файли й допоміжні копії не вважаються готовими."""
+    ids = set(ids)
+    if not ids:
+        return set()
+    def key(path):
+        return os.path.normcase(str(Path(path).resolve()))
+    ready, done = set(), set()
+    for f in ready_video_paths():
+        ready.add(key(f))
+        _, _, source = _proj_meta(project_file(f))
+        if isinstance(source, str) and source:
+            sid = song_id(Path(source))
+            if sid in ids:
+                done.add(sid)
+    for sid in (ids if recorded_ids is None else ids.intersection(recorded_ids)) - done:
+        if any(key(v["path"]) in ready for v in made_videos(sid) if v.get("path")):
+            done.add(sid)
+    return done
+
+
 def _list_outputs():
     """Усі готові ролики в папці виводу (для розділу «Готові ролики»)."""
     out = []
@@ -345,23 +378,23 @@ def _list_outputs():
     pubs = settings.get("published") or {}
     notes = settings.get("video_notes") or {}
     review = settings.get("video_review") or {}
-    if OUT_DIR.is_dir():
-        for f in OUT_DIR.rglob("*.mp4"):
-            if not is_main_video(f) or f.parent.name in ("На завантаження", "Підсумки року") or TRASH_NAME in f.parts:
-                continue
+    for f in ready_video_paths():
+        try:
             st = f.stat()
-            th = f.with_suffix(".jpg")
-            if not th.exists():                           # мініатюру зробить окремий потік: список не має її чекати
-                _thumb_later(f, th, st)
-                th = None
-            pf = project_file(f)
-            tpl, fmt = _proj_meta(pf)
-            out.append({"title": f.stem, "path": str(f), "folder": str(f.parent), "time": st.st_mtime,
-                        "published": pubs.get(str(f), ""), "note": notes.get(str(f), ""),
-                        "review_state": "pub" if pubs.get(str(f)) else "start" if review.get(str(f.resolve())) else "unpub",
-                        "size": st.st_size, "video": f"/media/{register_file(f, 'result')}",
-                        "thumb": f"/media/{register_file(th, 'thumb')}" if th else "",
-                        "has8d": E.eight_d_path(f).exists(), "editable": pf.exists(), "template": tpl, "format": fmt})
+        except OSError:
+            continue
+        th = f.with_suffix(".jpg")
+        if not th.exists():                           # мініатюру зробить окремий потік: список не має її чекати
+            _thumb_later(f, th, st)
+            th = None
+        pf = project_file(f)
+        tpl, fmt, _ = _proj_meta(pf)
+        out.append({"title": f.stem, "path": str(f), "folder": str(f.parent), "time": st.st_mtime,
+                    "published": pubs.get(str(f), ""), "note": notes.get(str(f), ""),
+                    "review_state": "pub" if pubs.get(str(f)) else "start" if review.get(str(f.resolve())) else "unpub",
+                    "size": st.st_size, "video": f"/media/{register_file(f, 'result')}",
+                    "thumb": f"/media/{register_file(th, 'thumb')}" if th else "",
+                    "has8d": E.eight_d_path(f).exists(), "editable": pf.exists(), "template": tpl, "format": fmt})
     out.sort(key=lambda x: -x["time"])
     return out[:300]
 

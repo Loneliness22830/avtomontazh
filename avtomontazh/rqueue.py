@@ -4,7 +4,7 @@ from core import *
 from library import *
 from production import *
 
-MODULE_VERSION = "118"
+MODULE_VERSION = "119"
 
 
 # ============================================================ черга роликів ==
@@ -130,6 +130,15 @@ def queue_add(req):
     return _append_queue(_queue_items(base, req.get("templates") or [None], song))
 
 
+def batch_library():
+    """Тільки доступні пісні, для яких немає основних готових роликів."""
+    result = scan_library()
+    songs = [s for s in result["songs"] if not s.get("bad")]
+    completed = completed_song_ids((s["id"] for s in songs), (s["id"] for s in songs if s.get("videos")))
+    return {**result, "songs": [s for s in songs if s["id"] not in completed],
+            "completed_hidden": len(completed)}
+
+
 def queue_batch_add(req):
     """Пакетна підготовка: власний режим і межі для кожної пісні,
     спільні параметри та один або кілька шаблонів. Автовибір аудіо
@@ -154,6 +163,7 @@ def queue_batch_add(req):
     if base.get("format") and base["format"] not in LY.LYRIC_FORMATS:
         raise ValueError("Вибери доступний формат")
     available = live_songs()
+    completed = completed_song_ids(choice.get("id") for choice in selections)
     items, seen = [], set()
     for choice in selections:
         sid = choice.get("id")
@@ -163,6 +173,8 @@ def queue_batch_add(req):
         song = available.get(sid)
         if not song or not Path(song["path"]).is_file():
             raise ValueError("Одну з пісень не знайдено — онови список")
+        if sid in completed:
+            raise ValueError(f"«{song['name']}»: ролик уже готовий — список оновлено")
         D = float(song.get("duration") or E.media_duration(song["path"]))
         if not math.isfinite(D) or D < 2:
             raise ValueError(f"«{song['name']}»: пісня закоротка або не читається")
@@ -221,7 +233,9 @@ def queue_add_all(req):
     only = set(req.get("songs") or [])                 # «одним кліком» — лише ці пісні
     only_new = bool(req.get("only_new"))
     n, skipped = 0, 0
-    for sid, s in live_songs().items():
+    available = live_songs()
+    completed = completed_song_ids(available) if only_new else set()
+    for sid, s in available.items():
         if only and sid not in only:
             continue
         d = song_data(sid)
@@ -229,7 +243,7 @@ def queue_add_all(req):
         if not lyr:
             skipped += 1
             continue
-        if only_new and made_videos(sid):
+        if sid in completed:
             continue
         rng = d.get("range")
         if not rng:

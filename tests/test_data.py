@@ -104,6 +104,49 @@ class Data(unittest.TestCase):
         P.set_published([str(clip)],False)
         self.assertEqual(P.output_review_state(clip),"unpub")
 
+    def test_batch_hides_only_songs_with_existing_ready_video(self):
+        from unittest.mock import patch
+        folder = TMP / "batch-filter"; folder.mkdir()
+        paths = {}
+        for name in ("start", "unpub", "pub", "legacy", "new", "deleted", "trash", "copy"):
+            path = folder / (name + ".wav"); path.write_bytes(b"fixture")
+            paths[name] = path
+        ids = {name: L.song_id(path) for name, path in paths.items()}
+        out = P.OUT_DIR / "batch-filter"; out.mkdir(parents=True)
+        def video(name, path=None, project=True):
+            clip = path or out / (name + ".mp4")
+            clip.parent.mkdir(parents=True, exist_ok=True); clip.write_bytes(b"fixture")
+            if project:
+                L.project_file(clip).write_text(json.dumps({"kind": "lyric", "song": str(paths[name])}), encoding="utf-8")
+            return clip
+        pending = video("start",out/"renamed.mp4")
+        P.mark_new_output(pending)
+        video("unpub")
+        P.set_published([str(video("pub"))],True)
+        legacy = video("legacy",project=False)
+        L.save_song_data(ids["legacy"],videos=[{"path":str(legacy)}])
+        deleted = video("deleted"); deleted.unlink()
+        L.save_song_data(ids["deleted"],videos=[{"path":str(deleted)}])
+        video("trash",P.OUT_DIR/core.TRASH_NAME/"trash.mp4")
+        video("copy",out/"copy (8D).mp4")
+        sources = {sid: {"id":sid,"name":paths[name].name,"path":str(paths[name]),"duration":45}
+                   for name,sid in ids.items()}
+        lib = {"songs":[{"id":sid,"videos":len(L.made_videos(sid)), "bad":False} for sid in ids.values()]}
+        with patch.object(Q,"scan_library",return_value=lib), patch.object(Q,"live_songs",return_value=sources):
+            expected = {ids[n] for n in ("start","unpub","pub","legacy")}
+            self.assertEqual(P.completed_song_ids(ids.values()), expected)
+            batch = Q.batch_library()
+            self.assertEqual(batch["completed_hidden"],4)
+            self.assertEqual({s["id"] for s in batch["songs"]},set(ids.values())-expected)
+            request={"songs":[{"id":ids["new"]},{"id":ids["start"]}]}
+            with self.assertRaisesRegex(ValueError,"ролик уже готовий"), patch.object(Q,"_append_queue") as append:
+                Q.queue_batch_add(request)
+            append.assert_not_called()
+            P.review_output(pending)
+            self.assertEqual(P.completed_song_ids(ids.values()),expected)
+            pending.unlink()
+            self.assertIn(ids["start"],{s["id"] for s in Q.batch_library()["songs"]})
+
     def test_done_songs(self):
         d = TMP / "s3"; d.mkdir()
         for n in "abc": (d / f"{n}.mp3").write_bytes(b"x")
