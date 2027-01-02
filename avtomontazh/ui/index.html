@@ -3871,6 +3871,11 @@ function wShow(p, w) {
   return i < 0 ? (w.show != null ? w.show : p.start) : sh;
 }
 const wHide = (p, w) => w.hide != null ? w.hide : p.end;
+function wordPreviewTime(p,w,nearEnd=false) {
+  const a=wShow(p,w),b=Math.min(p.end,wHide(p,w)),span=Math.max(0,b-a);
+  const offset=Math.min(.12,span/2);
+  return nearEnd?Math.max(a,b-offset):a+offset;
+}
 const dur = () => S.cur ? S.cur.duration : 0;
 const vNow = () => r2($('#video').currentTime || 0);
 S.selPh = 0; S.selW = -1;
@@ -3945,7 +3950,7 @@ function renderPhrases() {
     const sn = c.querySelector('.snap'); if (sn) sn.onclick = e => { e.stopPropagation(); snapVoice(i); };
     c.querySelectorAll('.chip[data-k]').forEach(ch => {
       const k = +ch.dataset.k;
-      ch.onclick = e => { e.stopPropagation(); selectPhrase(i, k); const w = p.words[k]; seekTo(p, wShow(p, w) + 0.15); };
+      ch.onclick = e => { e.stopPropagation(); selectPhrase(i, k); const w = p.words[k]; seekTo(p, wordPreviewTime(p,w)); revealWordEditor(false); };
       ch.ondragstart = e => { e.stopPropagation(); e.dataTransfer.setData('text/avtw', `${i}:${k}`); ch.classList.add('dragging'); };
       ch.ondragend = () => ch.classList.remove('dragging');
     });
@@ -3974,10 +3979,11 @@ function markDrop(box, e) { box.querySelectorAll('.drop').forEach(x => x.classLi
 // ---------- редактор вибраної фрази і слова
 function timeField(label, val, onSet, title) {
   const d = document.createElement('div'); d.className = 'tf';
-  d.innerHTML = `<span class="lbl">${label}</span><input type="text" class="tin" value="${fmt(val)}"><button class="btn mini" title="${title || 'Взяти поточний момент відео'}">= зараз</button>
-    <button class="btn mini" title="-0.1 с">−</button><button class="btn mini" title="+0.1 с">+</button>`;
+  d.innerHTML = `<span class="lbl">${label}</span><div class="tf-controls"><input type="text" class="tin" aria-label="${esc(label)}" value="${fmt(val)}"><button type="button" class="btn mini" title="${title || 'Взяти поточний момент відео'}">= зараз</button>
+    <button type="button" class="btn mini" title="-0.1 с" aria-label="${esc(label)}: мінус 0,1 секунди">−</button><button type="button" class="btn mini" title="+0.1 с" aria-label="${esc(label)}: плюс 0,1 секунди">+</button></div>`;
   const [inp] = d.querySelectorAll('input'), [now, minus, plus] = d.querySelectorAll('button');
   inp.onchange = () => { const t = parseT(inp.value); if (isNaN(t)) { toast('Час у форматі 0:12.5 або 12.5'); inp.value = fmt(val); return; } onSet(t); };
+  inp.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();e.stopPropagation();inp.blur();}};
   now.onclick = () => onSet(vNow());
   minus.onclick = () => onSet(r2(val - 0.1)); plus.onclick = () => onSet(r2(val + 0.1));
   return d;
@@ -3989,39 +3995,88 @@ function phraseEditor(p, i) {
   row.append(timeField('Фраза з', p.start, t => { p.start = clamp(t, lo, p.end - 0.3); fixPhrase(p); changed(p); }),
     timeField('до', p.end, t => { p.end = clamp(t, p.start + 0.3, hi); fixPhrase(p); changed(p); }));
   ed.appendChild(row);
-  const w = p.words[S.selW];
+  const k = S.selW, w = p.words[k];
   if (w) {
     const we = document.createElement('div'); we.className = 'wed';
-    we.innerHTML = `<div class="weh"><b>Слово</b><input type="text" class="wtext" placeholder="Впиши слово…">
-      <button class="btn mini" data-a="reset" title="Слово з'являється і зникає разом з фразою">Як у фрази</button>
-      <button class="btn mini danger" data-a="del" title="Видалити слово">Видалити</button></div>`;
+    we.innerHTML = `<div class="weh">
+      <div class="word-heading"><b>Слово <span>${k+1} / ${p.words.length}</span></b><div class="word-nav">
+        <button type="button" class="btn mini" data-a="prev" aria-label="Попереднє слово" title="Попереднє слово" ${k===0?'disabled':''}>←</button>
+        <button type="button" class="btn mini" data-a="next" aria-label="Наступне слово" title="Наступне слово" ${k===p.words.length-1?'disabled':''}>→</button>
+      </div></div>
+      <label class="word-label">Текст слова<input type="text" class="wtext" aria-label="Текст вибраного слова" placeholder="Впиши слово…"></label>
+      <div class="word-style"></div>
+    </div>`;
     const ti = we.querySelector('.wtext'); ti.value = w.text;
-    ti.oninput = () => { w.text = ti.value; delete w.p; delete w.miss; const ch = $(`#phList .phc[data-i="${i}"] .chip[data-k="${S.selW}"]`);
-      if (ch) { ch.textContent = ti.value.trim() || 'порожнє'; ch.classList.toggle('empty', !ti.value.trim()); }
-      setDirty(true); schedFrame(p); drawTL(); };
-    ti.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addWord(i, S.selW + 1); } };
-    we.append(timeField("З'являється", wShow(p, w), t => { w.show = clamp(t, p.start, p.end - 0.1); fixPhrase(p); changedWord(p, w, 'show'); }),
-      timeField('Зникає', wHide(p, w), t => { w.hide = clamp(t, wShow(p, w) + 0.1, p.end); fixPhrase(p); changedWord(p, w, 'hide'); }));
-    we.querySelector('[data-a=reset]').onclick = () => { delete w.show; delete w.hide; changed(p); };
-    we.querySelector('[data-a=del]').onclick = () => { p.words.splice(S.selW, 1); S.selW = -1; changed(p); };
-    ed.appendChild(we);
-    if (!w.text.trim()) setTimeout(() => ti.focus(), 0);
+    const sameWord = () => S.phrases[i]===p && p.words[k]===w && S.selPh===i && S.selW===k;
+    const finishText=()=> { ti.blur(); };
+    ti.oninput = () => {
+      if(!sameWord())return;
+      if(w.text===ti.value)return;
+      w.text=ti.value; delete w.p; delete w.miss;
+      const ch=$(`#phList .phc[data-i="${i}"] .chip[data-k="${k}"]`);
+      if(ch){ch.textContent=ti.value.trim()||'порожнє';ch.classList.toggle('empty',!ti.value.trim());ch.classList.remove('doubt','miss');}
+      const summary=$('#studioSelText'); if(summary)summary.textContent=p.words.map(q=>q.text.trim()).filter(Boolean).join(' ')||'Порожня фраза';
+      setDirty(true); schedFrame(p); drawTL();
+    };
+    ti.onkeydown = e => {
+      if(e.isComposing)return;
+      if(e.key==='Enter'){e.preventDefault();e.stopPropagation();finishText();}
+    };
+    const goWord = n => { if(!sameWord() || n<0 || n>=p.words.length)return; selectPhrase(i,n); seekTo(p,wordPreviewTime(p,p.words[n])); revealWordEditor(true); };
+    we.querySelector('[data-a=prev]').onclick=()=>goWord(k-1);
+    we.querySelector('[data-a=next]').onclick=()=>goWord(k+1);
+    const times=document.createElement('div');times.className='word-times';
+    times.append(timeField("З'являється", wShow(p, w), t => { if(!sameWord())return; w.show = clamp(t, p.start, p.end - 0.1); fixPhrase(p); changedWord(p, w, 'show'); }),
+      timeField('Зникає', wHide(p, w), t => { if(!sameWord())return; w.hide = clamp(t, wShow(p, w) + 0.1, p.end); fixPhrase(p); changedWord(p, w, 'hide'); }));
+    we.appendChild(times);
+    const actions=document.createElement('div');actions.className='word-actions';
+    actions.innerHTML=`<button type="button" class="btn mini" data-a="reset" title="Скинути ручну появу та зникнення">Скинути час</button>
+      <button type="button" class="btn mini danger" data-a="del" title="Видалити вибране слово (Ctrl+Z — скасувати)">Видалити слово</button>`;
+    actions.querySelector('[data-a=reset]').onclick=()=>{if(!sameWord())return;delete w.show;delete w.hide;HIST.t=0;changed(p);};
+    actions.querySelector('[data-a=del]').onclick=()=>{if(sameWord())deleteWord(i,k);};
+    we.querySelector('.word-style').before(actions);
+    const note=document.createElement('div');note.className='word-note';note.textContent='Текст змінюється одразу. Enter — завершити; Ctrl+Z — скасувати.';
+    we.appendChild(note);ed.appendChild(we);
+    if(!w.text.trim())requestAnimationFrame(()=>{if(ti.isConnected)ti.focus({preventScroll:true});});
   } else {
     const h = document.createElement('div'); h.className = 'hint'; h.style.marginTop = '8px';
-    h.textContent = 'Клікни слово, щоб змінити його або задати, коли саме воно з\'являється і зникає. Слова можна перетягувати.';
+    h.textContent = p.words.length ? 'Натисни слово вище або на шкалі часу, щоб редагувати його, налаштувати час чи видалити.' : 'У фразі немає слів. Натисни +, щоб додати слово.';
     ed.appendChild(h);
   }
   return ed;
 }
+function revealWordEditor(focus=false) {
+  requestAnimationFrame(()=>{const input=$('#phList .phc.sel .wtext');if(!input||!input.isConnected)return;
+    const action=input.closest('.weh')?.querySelector('.word-actions');
+    action?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+    input.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'}); if(focus){input.focus({preventScroll:true});input.select();}});
+}
+function deleteWord(i,k) {
+  const p=S.phrases[i];if(!p||!p.words[k])return;
+  const shown=new Map(p.words.map(w=>[w,wShow(p,w)]));
+  p.words.splice(k,1);
+  if(!p.words.length){
+    S.phrases.splice(i,1);S.selPh=Math.min(i,S.phrases.length-1);S.selW=-1;
+    HIST.t=0;changed();toast('Останнє слово й порожню фразу видалено. Ctrl+Z — скасувати');return;
+  }
+  // If a later word previously inherited the removed word's delay, keep
+  // its actual onset. The rest of the alignment/custom style is untouched.
+  for(const w of p.words){const old=shown.get(w);if(Math.abs(wShow(p,w)-old)>.001)w.show=r2(old);}
+  p._n=p.words.length; // deletion must not trigger automatic voice re-alignment
+  S.selPh=i;S.selW=p.words.length?Math.min(k,p.words.length-1):-1;
+  HIST.t=0; changed(p);
+  if(S.selW>=0){seekTo(p,wordPreviewTime(p,p.words[S.selW]));revealWordEditor(false);}
+  toast('Слово видалено. Ctrl+Z — скасувати');
+}
 function selectPhrase(i, k) { S.selPh = i; S.selW = k; renderPhrases(); }
 function changed(p) { setDirty(true); renderPhrases(); schedFrame(p); }
-function changedWord(p, w, which) { setDirty(true); renderPhrases(); seekTo(p, which === 'hide' ? wHide(p, w) - 0.05 : wShow(p, w) + 0.15); schedFrame(p); }
+function changedWord(p, w, which) { setDirty(true); renderPhrases(); seekTo(p, wordPreviewTime(p,w,which==='hide')); schedFrame(p); }
 function addWord(i, at) {
   const p = S.phrases[i]; at = at == null ? p.words.length : at;
   const prev = p.words[at - 1], next = p.words[at];
   const s = prev ? prev.e : p.start, e = next ? next.s : Math.min(p.end, s + 0.5);
   p.words.splice(at, 0, {text: '', s: r2(s), e: r2(Math.max(e, s + 0.1))});
-  S.selPh = i; S.selW = at; setDirty(true); renderPhrases();
+  S.selPh = i; S.selW = at; HIST.t=0; setDirty(true); renderPhrases(); revealWordEditor(true);
 }
 function moveWord(src, toI, toK) {
   const [fi, fk] = src.split(':').map(Number), from = S.phrases[fi], to = S.phrases[toI];
@@ -4281,8 +4336,19 @@ function tlTimeAt(clientX) {                 // час під курсором (
     }
     drawTL();
   });
-  function finishTimelineDrag() {
-    const d = TL.drag; TL.drag = null; TL.snapT = null; if (!d || d.kind === 'seek' || !d.moved) return;
+  function finishTimelineDrag(event) {
+    const d = TL.drag; TL.drag = null; TL.snapT = null; if (!d || d.kind === 'seek') return;
+    if(!d.moved){
+      // A click on a word strip is selection, not a resize operation.
+      // Do not jump on a cancelled drag / window blur.
+      if(d.kind==='w'&&event?.type==='mouseup'){
+        const p=S.phrases[d.i],w=p?.words[d.k];if(!w)return;
+        $('#studioInspector [data-t=tText]')?.click();
+        const f=$('#phFind');if(f?.value){f.value='';f.dispatchEvent(new Event('input'));}
+        seekTo(p,wordPreviewTime(p,w));revealWordEditor(false);
+      }
+      return;
+    }
     if (d.kind === 'p' && JSON.stringify(S.phrases[d.i]) === d.snap) { drawTL(); return; }
     sortPhrases(); setDirty(true); renderPhrases(); schedFrame(S.phrases[S.selPh]);
   }
@@ -4904,7 +4970,7 @@ function histPush() {
 function histGo(d) {
   const j = HIST.i + d; if (j < 0 || j >= HIST.stack.length) return;
   HIST.i = j; HIST.lock = true; HIST.t = 0;
-  S.phrases = JSON.parse(HIST.stack[j]); S.selW = -1; S.selPh = Math.min(S.selPh, S.phrases.length - 1);
+  S.phrases = JSON.parse(HIST.stack[j]); S.selW = -1; S.selPh = S.phrases.length?Math.max(0,Math.min(S.selPh,S.phrases.length-1)):-1;
   renderPhrases(); drawTL(); setDirty(true); schedFrame(); HIST.lock = false; histUi();
 }
 function histUi() { const u = $('#btnUndo'), r = $('#btnRedo'); if (!u) return; u.disabled = HIST.i <= 0; r.disabled = HIST.i >= HIST.stack.length - 1; }
@@ -5377,10 +5443,10 @@ phraseEditor = function (p, i) {
   const ed = _phraseEditor4(p, i), w = p.words[S.selW], h = ed.querySelector('.weh');
   if (w && h) {
     const s = document.createElement('select'); s.className = 'fsel wbig'; s.title = 'Великим чи звичайним показати це слово (у шаблонах з великими словами і в «Зірці»)';
-    [['', 'Розмір: авто'], ['1', 'Велике'], ['0', 'Звичайне'], ['a', 'Рукописне (акцент)']].forEach(([v, n]) => s.add(new Option(n, v)));
+    [['', 'Авто'], ['1', 'Велике'], ['0', 'Звичайне'], ['a', 'Рукописне (акцент)']].forEach(([v, n]) => s.add(new Option(n, v)));
     s.value = w.accent ? 'a' : w.big == null ? '' : (w.big ? '1' : '0');
     s.onchange = () => { delete w.big; delete w.accent; if (s.value === 'a') w.accent = true; else if (s.value !== '') w.big = s.value === '1'; changed(p); };
-    h.querySelector('[data-a=reset]').before(s);
+    const label=document.createElement('label');label.className='word-select';label.textContent='Розмір';s.setAttribute('aria-label','Розмір слова');label.appendChild(s);h.querySelector('.word-style').appendChild(label);
   }
   return ed;
 };
@@ -6100,11 +6166,12 @@ renderPhrases = function () { _renderPhrases10();
 // --- додав чи прибрав слово у фразі — її час сам підганяється до голосу
 const _changed10 = changed;
 changed = function (p) {
+  if(!p)return _changed10(p);
   const n = p.words.length;
   if (p._n != null && p._n !== n && S.cur && S.cur.env && S.cur.env.length) {
-    const i = S.phrases.indexOf(p);
-    api('/api/snap', {pid: S.cur.pid, phrases: cleanPhrases(), index: i}).then(r => {
-      const q = r.phrases[i]; if (!q || q.words.length !== p.words.length) return;
+    const i = S.phrases.indexOf(p), pid=S.cur.pid, request=cleanPhrases(), snapshot=JSON.stringify(request[i]);
+    api('/api/snap', {pid, phrases: request, index: i}).then(r => {
+      const q = r.phrases[i]; if (!q || q.words.length !== p.words.length || S.cur?.pid!==pid || S.phrases[i]!==p || JSON.stringify(cleanPhrases()[i])!==snapshot) return;
       p.words.forEach((w, k) => { w.s = q.words[k].s; w.e = q.words[k].e; delete w.show; delete w.hide; });
       p.start = q.start; p.end = q.end; fixPhrase(p); setDirty(true); renderPhrases(); drawTL(); schedFrame(p);
       toast('Час слів фрази підігнано до голосу', 2500); }).catch(() => {});
@@ -6311,12 +6378,12 @@ const _phraseEditor12 = phraseEditor;
 phraseEditor = function (p, i) {
   const ed = _phraseEditor12(p, i), w = p.words[S.selW], h = ed.querySelector('.weh');
   if (w && h) {
-    const C = [['', 'Колір: як усі'], ['#ff4d4d', 'Червоний'], ['#ffc14d', 'Золотий'], ['#ff7bd5', 'Рожевий'], ['#4de1ff', 'Блакитний'], ['#7dff8a', 'Зелений'], ['#ffffff', 'Білий']];
+    const C = [['', 'Як усі'], ['#ff4d4d', 'Червоний'], ['#ffc14d', 'Золотий'], ['#ff7bd5', 'Рожевий'], ['#4de1ff', 'Блакитний'], ['#7dff8a', 'Зелений'], ['#ffffff', 'Білий']];
     const s = document.createElement('select'); s.className = 'fsel wbig'; s.title = 'Виділити це слово кольором (у «Зірці» і на весь екран у великих словах)';
     C.forEach(([v, n]) => s.add(new Option(n, v))); s.value = w.color || '';
     s.style.color = w.color || '';
     s.onchange = () => { if (s.value) w.color = s.value; else delete w.color; changed(p); };
-    h.querySelector('[data-a=reset]').before(s);
+    const label=document.createElement('label');label.className='word-select';label.textContent='Колір';s.setAttribute('aria-label','Колір слова');label.appendChild(s);h.querySelector('.word-style').appendChild(label);
   }
   return ed;
 };
@@ -8011,9 +8078,9 @@ function focusMode(on) {
 // --- Д74: «Що нового» після оновлення
 (function () {
   const NEWS = [
-    ['Новий інспектор', 'Вибрана фраза і час завжди зверху. Параметри тексту, анімацій, вигляду та звуку розділено на зрозумілі картки й групи'],
-    ['Поява і зникнення фраз', 'Налаштовуй ефекти окремо на шкалі часу: без переходу, проявлення або згасання, розмиття, масштаб. Змінюй тривалість та застосовуй кожну фазу до всього тексту'],
-    ['Перегляд і збереження', 'Позначки переходів на шкалі, живий перегляд для ліричних роликів, скасування масових змін. Анімації враховуються і у фінальному відео'],
+    ['Зручне редагування слів', 'Поле тексту займає всю ширину інспектора. Розмір, колір та час появи/зникнення розташовані окремо; нічого не обрізається навіть у вузькій панелі.'],
+    ['Видалення окремого слова', 'Вибирай слово у фразі або на шкалі часу, редагуй текст, переходь стрілками між словами чи видаляй його. Текст і прев’ю змінюються одразу.'],
+    ['Точний час і скасування', 'Видалення слова не запускає повторне вирівнювання й не зсуває інші слова. Ctrl+Z повертає видалене слово; Enter завершує редагування без додавання порожнього слова.'],
   ];
   api('/api/lyric_config').then(c => {
     const v = String(c.build || c.version || ''), seen = LS.get('avt_seen_ver');

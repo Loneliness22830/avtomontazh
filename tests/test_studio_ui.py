@@ -169,6 +169,64 @@ def main():
                     assert page.evaluate("S.phrases[1].words[0].text") == 'Другий'
                     page.locator('#btnRedo').click()
                     assert page.evaluate("S.phrases[1].words[0].text") == 'Змінений'
+                    # Word editor: the old flex row compressed the input to
+                    # a sliver and pushed deletion offscreen. Exercise narrow,
+                    # default and wide adjustable inspector widths.
+                    page.locator('#phList .phc[data-i="1"] .chip[data-k="0"]').click()
+                    assert page.locator('.wtext').input_value() == 'Змінений'
+                    for width in (260,370,560):
+                        page.evaluate("(w)=>document.querySelector('#sResult .res').style.setProperty('--studio-inspector',w+'px')",width)
+                        page.wait_for_timeout(100)
+                        dims=page.evaluate("""()=>{const el=document.querySelector('.wed'),r=el.getBoundingClientRect(),i=el.querySelector('.wtext').getBoundingClientRect();
+                          return {outer:r.width,input:i.width,overflow:[...el.querySelectorAll('input,select,button')].map(c=>[c.className,c.getBoundingClientRect()]).filter(([_,b])=>b.width&&(b.left<r.left-1||b.right>r.right+1)).map(([c])=>c)}}""")
+                        assert dims['input']>=dims['outer']-32 and dims['input']>=145,dims
+                        assert not dims['overflow'],dims
+                        assert page.locator('.wed [data-a="del"]').is_enabled()
+                    page.evaluate("document.querySelector('#sResult .res').style.removeProperty('--studio-inspector')")
+                    page.locator('.wtext').fill('Змінений текст')
+                    assert page.locator('#studioSelText').inner_text().startswith('Змінений текст')
+                    assert page.locator('#phList .phc.sel .chip.on').inner_text()=='Змінений текст'
+                    page.locator('.wtext').press('Enter')
+                    assert page.evaluate("S.phrases[1].words.length")==4
+                    page.locator('.wtext').fill('Змінений')
+                    page.locator('.wtext').press('Enter')
+                    if screenshot_dir: page.locator('.wed').screenshot(path=str(Path(screenshot_dir)/'word-inspector.png'))
+                    page.locator('.wed [data-a="next"]').click()
+                    assert page.locator('.wtext').input_value()=='рядок'
+                    page.locator('.wed [data-a="prev"]').click()
+                    assert page.locator('.wtext').input_value()=='Змінений'
+                    before_words=page.evaluate("JSON.stringify(S.phrases)")
+                    expected_onsets=page.evaluate("S.phrases[1].words.slice(1).map(w=>wShow(S.phrases[1],w))")
+                    before_neighbours=page.evaluate("JSON.stringify([S.phrases[0],S.phrases[2]])")
+                    requested_snap=[]
+                    page.on('request',lambda req:requested_snap.append(req.url) if req.url.endswith('/api/snap') else None)
+                    page.locator('.wed [data-a="del"]').click()
+                    assert page.locator('.wtext').input_value()=='рядок'
+                    assert page.evaluate("S.phrases[1].words.map(w=>w.text)")==['рядок','для','монтажу']
+                    assert page.evaluate("S.phrases[1].words.map(w=>wShow(S.phrases[1],w))")==expected_onsets
+                    assert page.evaluate("JSON.stringify([S.phrases[0],S.phrases[2]])")==before_neighbours
+                    page.wait_for_timeout(350)
+                    assert not requested_snap,requested_snap
+                    page.locator('#btnUndo').click()
+                    assert page.evaluate("JSON.stringify(S.phrases)")==before_words
+                    page.locator('#btnRedo').click()
+                    assert page.evaluate("S.phrases[1].words.length")==3
+                    page.locator('#btnUndo').click()
+                    assert page.evaluate("JSON.stringify(S.phrases)")==before_words
+                    # Deleting the final word removes the empty phrase;
+                    # all three deletions are individually undoable.
+                    page.locator('#phList .phc[data-i="2"] .chip[data-k="0"]').click()
+                    for _ in range(3):page.locator('.wed [data-a="del"]').click()
+                    assert page.evaluate("S.phrases.length")==2
+                    for _ in range(3):page.locator('#btnUndo').click()
+                    assert page.evaluate("JSON.stringify(S.phrases)")==before_words
+                    page.evaluate("selectPhrase(1,-1)")
+                    page.locator('#tlFit').click()
+                    word_point=page.evaluate("()=>{const p=S.phrases[1],w=p.words[0];return {x:(wShow(p,w)+wHide(p,w))/2*tlPps()-TL.off,y:TL.pad+16+TL.rowP+8+TL.rowW/2}}")
+                    page.locator('#tlCanvas').click(position=word_point)
+                    assert page.evaluate("S.selPh===1 && S.selW===0")
+                    assert page.locator('.wtext').input_value()=='Змінений'
+                    assert page.evaluate("document.querySelector('#video').currentTime>=wShow(S.phrases[1],S.phrases[1].words[0]) && document.querySelector('#video').currentTime<wHide(S.phrases[1],S.phrases[1].words[0])")
                     # Inspector groups, per-phrase motion, bulk apply and undo.
                     page.locator('.tabs button[data-t="tLyric"]').click()
                     assert page.locator('#tLyric .studio-ins-group').count() >= 5
@@ -301,10 +359,17 @@ def main():
                     page.evaluate("selectPhrase(1,-1)")
                     page.locator('#studioMotion_enter').select_option('blur')
                     page.locator('#studioMotion_exit').select_option('fade')
+                    # Delete a different selected word and verify the rendered
+                    # project (not just local DOM state) retains the deletion.
+                    page.locator('.tabs button[data-t="tText"]').click()
+                    page.locator('#phList .phc[data-i="2"] .chip[data-k="2"]').click()
+                    page.locator('.wed [data-a="del"]').click()
+                    assert page.evaluate("S.phrases[2].words.map(w=>w.text)")==['Остання','фраза']
                     page.locator('#btnApply').click()
                     page.wait_for_function("!S.dirty && document.querySelector('#sResult').classList.contains('on')", timeout=90000)
                     saved=json.loads(clip.with_suffix('.avt.json').read_text(encoding='utf-8'))
                     assert saved['phrases'][1]['words'][0]['text']=='Змінений'
+                    assert [w['text'] for w in saved['phrases'][2]['words']]==['Остання','фраза']
                     assert abs(saved['phrases'][1]['start']-changed_time)<.03
                     assert saved['phrases'][1]['motion']=={'enter':'blur','enter_ms':300,'exit':'fade','exit_ms':300}
                     assert not saved['phrases'][0].get('motion') and not saved['phrases'][2].get('motion')

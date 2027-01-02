@@ -414,3 +414,35 @@ html[data-studio] .studio-motion-demo{height:34px;display:flex;align-items:cente
 html[data-studio] .studio-motion-demo small{color:var(--tx2);font-size:10px}
 html[data-studio] .studio-motion-demo span{font-size:14px}
 html[data-studio] #tMotion>.studio-insintro{margin-bottom:7px}
+
+/* Word inspector: never pack the editable text, selects, timing and
+   destructive actions into a single non-wrapping row. */
+html[data-studio] #studioInspector .phc,
+html[data-studio] #studioInspector .ped,
+html[data-studio] #studioInspector .wed {min-width:0;max-width:100%;box-sizing:border-box}
+html[data-studio] #studioInspector .pedrow {display:grid;grid-template-columns: minmax(0,1fr);gap:8px;min-width:0}
+html[data-studio] #studioInspector .pedrow>.btn {justify-self:start;max-width:100%;white-space:normal}
+html[data-studio] #studioInspector .wed {padding:10px;gap:10px;background:var(--studio-inset);border:1px solid var(--studio-border);border-left:3px solid var(--ac)}
+html[data-studio] #studioInspector .weh {display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:10px;min-width:0}
+html[data-studio] #studioInspector .word-heading {display:flex;align-items:center;justify-content:space-between;gap:5px;min-width:0}
+html[data-studio] #studioInspector .word-heading b {font-size:13px;color:var(--tx);overflow-wrap:anywhere}
+html[data-studio] #studioInspector .word-heading b span {font-weight:500;color:var(--tx2);font-size:11px}
+html[data-studio] #studioInspector .word-nav {display:flex;gap:4px;flex:none}
+html[data-studio] #studioInspector .word-nav .btn {width:29px;height:28px;padding:0}
+html[data-studio] #studioInspector .word-label,
+html[data-studio] #studioInspector .word-select {display:flex;flex-direction:column;align-items:stretch;gap:4px;min-width:0;color:var(--tx2);font-size:11px}
+html[data-studio] #studioInspector .weh .wtext {display:block;width:100%!important;min-width:0!important;height:42px!important;padding:8px 10px!important;font-size:16px!important;font-weight:600;color:var(--tx)!important;border-color:var(--ac)!important;box-sizing:border-box}
+html[data-studio] #studioInspector .word-style {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,112px),1fr));gap:7px;min-width:0}
+html[data-studio] #studioInspector .word-style select {display:block;width:100%!important;min-width:0!important;max-width:100%;height:34px!important;padding:5px 6px!important;font-size:12px}
+html[data-studio] #studioInspector .word-times {display:grid;gap:8px;min-width:0}
+html[data-studio] #studioInspector .tf {display:grid;grid-template-columns:minmax(0,1fr);gap:4px;min-width:0;width:100%}
+html[data-studio] #studioInspector .tf .lbl {min-width:0;font-size:11px;color:var(--tx2)}
+html[data-studio] #studioInspector .tf-controls {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 29px 29px;align-items:center;gap:4px;min-width:0}
+html[data-studio] #studioInspector .tf .tin {min-width:0!important;width:100%!important;padding:5px 6px!important;font-size:12px;font-variant-numeric:tabular-nums;height:33px!important}
+html[data-studio] #studioInspector .tf-controls .btn {min-width:0!important;width:100%;height:33px;padding:3px 2px!important;font-size:11px;white-space:nowrap;display:grid;place-items:center}
+html[data-studio] #studioInspector .word-actions {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,112px),1fr));gap:6px;min-width:0;margin-top:1px}
+html[data-studio] #studioInspector .word-actions .btn {width:100%;min-width:0!important;white-space:normal;min-height:34px;padding:5px 6px!important}
+html[data-studio] #studioInspector .word-actions [data-a=del] {border-color:var(--red)!important}
+html[data-studio] #studioInspector .word-note {color:var(--tx2);font-size:10.5px;line-height:1.4;overflow-wrap:anywhere}
+html[data-studio] #studioInspector .phc .chip {overflow-wrap:anywhere;white-space:normal;min-width:0}
+html[data-studio] #studioInspector .phc .chip.on {box-shadow:0 0 0 1px var(--ac)!important}
