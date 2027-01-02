@@ -1,8 +1,8 @@
 {
  "app": "avtomontazh",
- "version": "120",
- "date": "2027-01-01",
- "commit": "b27ab0df733562ac9bddce23de31058e26a24b22",
+ "version": "121",
+ "date": "2027-01-02",
+ "commit": "787508cfde35b7bafe862d426e9e8eaf0b483fe1",
  "libs": 1,
  "files": {
   "README.txt": {
@@ -10,31 +10,31 @@
    "size": 2014
   },
   "app.py": {
-   "sha256": "b100ad90ca0b90a4cac8d53ccd53c67c49c6369dbff1d613faa76984978504d7",
+   "sha256": "b43780a348ec52b82331dcdd8863c65dfb91a661d9469cc3b0de8290090fd333",
    "size": 7749
   },
   "build_app.py": {
-   "sha256": "5f07b21801d9baee378694138090f87bb7e80b4bd036d6f4fc0c34a32ff92c9f",
+   "sha256": "22b28478a17d878b266964c86d59cfaa2c68203092fb32c5a5bb69f97b4a1406",
    "size": 23070
   },
   "core.py": {
-   "sha256": "f4ba4b7dc8d32b7b87c89d5559cfc8831f2b7e264e47cc18f79c05620498a0ae",
+   "sha256": "09104243e6f890ac51e9a680c9c6684509f7a4fef883dd527e5e2c5bdd7ef4fc",
    "size": 30277
   },
   "desktop.py": {
-   "sha256": "761ba0a613ea3c101b3fcbc5602b3a6785b688621e156f0985de075d8321023a",
+   "sha256": "ed0c4dcc960a2d4d83c181b3f1cc54bc9cbbdca6377c581b34d925a8f20e500b",
    "size": 23205
   },
   "engine.py": {
-   "sha256": "c1bc33943861fa6e735344aea9a7d385121c738d37815476dc4c3074991b10ee",
-   "size": 139459
+   "sha256": "79e88312eec5475dd006b48291b23925160a953556a267089e5e3825a5d918a9",
+   "size": 144759
   },
   "extras.py": {
-   "sha256": "a4fef080ada5dfb7dcd955922705c9a8039d7425ab307cb586457b533c834410",
+   "sha256": "42b803dc2c164152fbcf1b89baa6b237ab403c0722e66163c6c2909521e724bb",
    "size": 80730
   },
   "falign.py": {
-   "sha256": "76d6ac8137b11ef13d43f76b09ddad4e65dacd20720391b0269a43df04b8095e",
+   "sha256": "9188add65b96006ed66c1b56d18eb5f2d40be3a81729a7079331cbfdde90c118",
    "size": 4981
   },
   "fonts/AvtAccent-Italic.ttf": {
@@ -122,44 +122,44 @@
    "size": 155033
   },
   "laptop.py": {
-   "sha256": "9e11a8f4c4a96cc83a2fc549dd2e5102d3df0773039e8b8ed85a7a3a297f565f",
+   "sha256": "b7d96d9752915f749de835071721db2de86bc8828773594f2ec0b0800760dafd",
    "size": 20518
   },
   "library.py": {
-   "sha256": "5f0d9125f563e760efebb2b91f3119d789d87328f3134ec12fa8426befe86173",
+   "sha256": "bd126d80234018961da86fe0a3deb5ad9d2547b24ecb41bb86417c5bbc8a17e0",
    "size": 21726
   },
   "lyric.py": {
-   "sha256": "bb145611acbb14be37676819d9216fe0a4b3d66cc8f86fd8e6c9e4cdf79cbd04",
-   "size": 221813
+   "sha256": "38b8de71dadc668e529842b30f08bd0ccbc5a08bdc5fa8ba67b6bdf59ac6420f",
+   "size": 224473
   },
   "production.py": {
-   "sha256": "97b8f99acad3b9fb3ef7b8b9980551819e371d3f51838aab7880abffef833ca7",
-   "size": 125594
+   "sha256": "9b8a9562980644ce9069d84bf2db1af215115c1a8c7e959a3f23b7967e0f7a01",
+   "size": 125733
   },
   "qr.py": {
-   "sha256": "c0e6c6f77a6b1c515abfdc0ccce69a03476eeb8bfe9b6ef858cbccc2ff4a17ac",
+   "sha256": "b7900716d85b856e8e0c194f825b29c961d3be38a901c0c3c2db7e31e2b2a0da",
    "size": 7996
   },
   "remote.py": {
-   "sha256": "04c968c02c81265a48adc7a251e334bf7272cd5200d2dc3b7bfdf7b1851058ba",
+   "sha256": "fa67527cbeb1be905ef3b6d1a4bcfb068f677e0bd92ed5ed47fc36138166cf47",
    "size": 13606
   },
   "rqueue.py": {
-   "sha256": "c8989738489aedf3f90f8c7befbe79912a5fefb81c7052df1b937214ef7ac40b",
+   "sha256": "c10a3a334491bd4051c372061a1de3dadee68d61737145b62bbc7974d15ba927",
    "size": 22047
   },
   "server.py": {
-   "sha256": "85b3f1153bd8c690f875b18008a88acc115469795aa05946f6cf994bcffc8faa",
+   "sha256": "a7ae33d1fa6b5be3baccaee130dfef58bfdf51698c27aa95e103ec74550699d2",
    "size": 56670
   },
   "setup_tasks.py": {
-   "sha256": "458c39ceefa8a95cb79c17ac458fe9d2bb94bebd538746ddc814066c8d9a1015",
+   "sha256": "f633f2fab852041b3e9008bc4baa382e8995888c5d15cb932292e0958620a56d",
    "size": 11460
   },
   "styles.py": {
-   "sha256": "82dd88becb993a8d32ad363d05f8bdd1367d7bda130d59b0a4ef4b3625f40a1b",
-   "size": 56688
+   "sha256": "23f28c6abf0662caedf67a56c0af8ad135b38de9695d64a5f9cceb7ce342a21a",
+   "size": 57169
   },
   "ui/batch.css": {
    "sha256": "fd35a4fa8a6009a2c3bb1ab2ada0f4b62fa7571ef40c348f036804f75b8c753d",
@@ -174,8 +174,8 @@
    "size": 134084
   },
   "ui/index.html": {
-   "sha256": "8c67d9b1fa55fef16355d17a7bdc319591108d5972e3632ce0ee8dd67e59a72e",
-   "size": 1080643
+   "sha256": "1a74c49f2a8cab35bc49a430c4eb8e2ba4116a359dfe20af9ff45e9dd53c86fa",
+   "size": 1082010
   },
   "ui/live/LICENSE.txt": {
    "sha256": "aee17c27c1f3adcd54e9898faa6584bf18205299a89a0cec20d95d7a3c3b68af",
@@ -202,19 +202,19 @@
    "size": 62695
   },
   "ui/studio.css": {
-   "sha256": "b296b1736ffc3aad01804e0851e63bf333219667a1e9fe8ba0697daeea0b75a9",
-   "size": 34091
+   "sha256": "77acecd18f688008e1c181315299161dc54399bebd1573d206fef05e5438d979",
+   "size": 42907
   },
   "ui/studio.js": {
-   "sha256": "601ac1eefe7fc13dd5454c1bb78f5ba2007c52d5878299dadaeef84a70f25619",
-   "size": 22809
+   "sha256": "e258d41c9ffce407e0670d1fd7b35a1e341819356a45cde6ef88bd8f8fbecb32",
+   "size": 34842
   },
   "updates.py": {
-   "sha256": "02663b1ad7193c4bdfad18b23376ef74d90522761f52d5c34c5e17f046594c56",
+   "sha256": "db651aca658167f25ea572b8b76852491e53ab394cf4f2e02cdbc2a8103fe2d1",
    "size": 20897
   },
   "worker.py": {
-   "sha256": "6178ce5638fdd66bb2ca56068b544e10f81e10fd40ceb46711b901e9c06cb53d",
+   "sha256": "88e3efe1ff6899dfc5c16e5e23a783e16d635a48eb6ecf3ef2dc66aefa7b7e83",
    "size": 23191
   }
  },
@@ -227,6 +227,25 @@
   "version": "111"
  },
  "history": [
+  {
+   "version": "121",
+   "name": "1.3.0",
+   "date": "2027-01-02",
+   "news": [
+    [
+     "Новий інспектор",
+     "Вибрана фраза і час завжди зверху. Параметри тексту, анімацій, вигляду та звуку розділено на зрозумілі картки й групи."
+    ],
+    [
+     "Поява і зникнення фраз",
+     "Налаштовуй ефекти окремо на шкалі часу: без переходу, проявлення або згасання, розмиття, масштаб. Змінюй тривалість та застосовуй кожну фазу до всього тексту."
+    ],
+    [
+     "Перегляд і збереження",
+     "Позначки переходів на шкалі, живий перегляд для ліричних роликів, скасування масових змін. Анімації враховуються і у фінальному відео."
+    ]
+   ]
+  },
   {
    "version": "120",
    "name": "1.2.2",
@@ -919,5 +938,5 @@
    ]
   }
  ],
- "name": "1.2.2"
+ "name": "1.3.0"
 }
