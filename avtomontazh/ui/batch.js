@@ -43,10 +43,18 @@
     </div>
     <div class="batch-submit"><div><b id="batchTotal">0 пісень · 0 роликів</b><span id="batchStatus">Автовибір фрагментів виконується у фоні.</span></div><button class="b2 accent" id="batchSubmit" type="button" disabled>${icon('play')} Створити пакет</button></div>`);
   queue.before(tabs,panel);sec.classList.add('batch-workspace');
-  const B={songs:[],selected:new Set(),entries:new Map(),focus:null,opened:false,loading:false,poll:null,templateKeys:new Set(),saving:false,mode:'prepare',detailsToken:0,init:false,queueState:null};
+  let saved={};try{saved=JSON.parse(LS.get('avt_batch_prefs','{}'))||{};}catch(_){}
+  const B={songs:[],selected:new Set(saved.ids||[]),entries:new Map(Object.entries(saved.entries||{})),focus:saved.focus||null,opened:false,loading:false,poll:null,templateKeys:new Set(saved.templates||[]),saving:false,mode:saved.mode==='queue'?'queue':'prepare',detailsToken:0,init:false,queueState:null};
+  const prefsIds=['batchLength','batchFormat','batchLang','batchQuality','batchVol','batch8d','batchMp3','batchDraft','batchSearch'];
+  function persistBatch(){
+    if(!B.init)return;
+    const fields=Object.fromEntries(prefsIds.map(id=>{const e=$('#'+id);return [id,e.type==='checkbox'?e.checked:e.value];}));
+    const entries={};for(const [id,a] of B.entries){entries[id]={mode:a.mode,range:a.range};}
+    LS.set('avt_batch_prefs',JSON.stringify({fields,ids:[...B.selected],templates:[...B.templateKeys],focus:B.focus,mode:B.mode,entries}));
+  }
   const sel=()=>[...B.selected].filter(id=>B.songs.some(s=>s.id===id));
   const templates=()=>[...B.templateKeys];
-  const entry=id=>{if(!B.entries.has(id))B.entries.set(id,{mode:'auto',range:null,detail:null});return B.entries.get(id);};
+  const entry=id=>{if(!B.entries.has(id))B.entries.set(id,{mode:'auto',range:null,detail:null});const a=B.entries.get(id);if(a.lyrics===undefined){const lyric=LS.get('avt_batch_lyric_'+id,null);if(lyric!==null)a.lyrics=lyric;}return a;};
   const song=id=>B.songs.find(s=>s.id===id);
   const display=s=>s.artist?s.artist+' — '+s.title:s.title||s.file;
   const length=()=>clamp(Math.round(+$('#batchLength').value||30),2,600);
@@ -56,7 +64,7 @@
     $('#batchTemplateCount').textContent=k?'('+k+' вибрано)':'';
     $('#batchListInfo').textContent=filtered().length+' з '+B.songs.length+' · вибрано '+n+(B.hidden?' · вже готових: '+B.hidden:'');
     $('#batchSubmit').disabled=B.saving || !n || !k || n*k>500 || !B.init;
-    $('#batchStatus').textContent=n*k>500?'За один пакет можна створити до 500 роликів.':B.queueState?.paused?'Черга призупинена. Пакет чекатиме на запуск.':'Автовибір фрагментів виконується у фоні.';};
+    $('#batchStatus').textContent=n*k>500?'За один пакет можна створити до 500 роликів.':B.queueState?.paused?'Черга призупинена. Пакет чекатиме на запуск.':'Автовибір фрагментів виконується у фоні.';persistBatch();};
   function list(){
     const rows=filtered(),host=$('#batchSongs'),f=document.createDocumentFragment();
     for(const s of rows){
@@ -78,16 +86,27 @@
     $('#batchFormat').value=SG.look.format||'vertical';
     for(const [k,n] of S.cfg.langs||[])$('#batchLang').add(new Option(n,k));
     $('#batchLang').value=$('#aLang')?.value||'';
-    $('#batchQuality').value=S.quality||'fast';$('#batchVol').value=Math.round((S.volume||1)*100);
+    $('#batchQuality').value=S.quality||'fast';$('#batchVol').value=Math.round((S.volume??1)*100);
     $('#batch8d').checked=!!S.eightD;$('#batchMp3').checked=!!S.mp3;$('#batchDraft').checked=!!$('#aDraft')?.checked;
-    B.templateKeys.add(SG.look.template||'star');
-    const t=$('#batchTemplates');
-    for(const [k,v] of Object.entries(SG.templates)){
-      if(typeof tplHidden==='function'&&tplHidden(k)&&!B.templateKeys.has(k))continue;
-      const l=node('label','batch-template',`<input type="checkbox" value="${esc(k)}" ${B.templateKeys.has(k)?'checked':''}><span>${esc(v.name)}</span>`);
-      l.querySelector('input').onchange=e=>{e.target.checked?B.templateKeys.add(k):B.templateKeys.delete(k);summary();};t.append(l);
-    }summary();
+    const fields=saved.fields||{};
+    for(const id of prefsIds)if(Object.hasOwn(fields,id)){const el=$('#'+id);if(el.type==='checkbox')el.checked=!!fields[id];else if(el.tagName!=='SELECT'||[...el.options].some(o=>o.value===String(fields[id])))el.value=String(fields[id]);}
+    if(!Object.hasOwn(saved,'templates'))B.templateKeys.add(SG.look.template||'star');
+    templateList();summary();
   }
+  function templateList(){
+    if(!B.init)return;
+    const all=[...Object.entries(SG.templates).map(([k,v])=>[k,v.name]),...(PREFS.presets||[]).map(n=>['m:'+n,'★ '+n])];
+    const available=all.filter(([k])=>!window.tplHidden||!tplHidden(k));
+    const valid=new Set(available.map(([k])=>k));
+    for(const k of B.templateKeys)if(!valid.has(k))B.templateKeys.delete(k);
+    const t=$('#batchTemplates');t.replaceChildren();
+    for(const [k,name] of available){
+      const l=node('label','batch-template',`<input type="checkbox" value="${esc(k)}" ${B.templateKeys.has(k)?'checked':''}><span>${esc(name)}</span>`);
+      l.querySelector('input').onchange=e=>{e.target.checked?B.templateKeys.add(k):B.templateKeys.delete(k);summary();};t.append(l);
+    }
+    summary();
+  }
+  window.addEventListener('avt-template-catalog',()=>{if(B.opened)templateList();});
   async function refresh(quiet=false){
     if(B.loading)return;B.loading=true;if(!quiet)$('#batchListInfo').textContent='Завантажую бібліотеку…';
     try{const r=await api('/api/batch/library');B.songs=r.songs||[];B.hidden=r.completed_hidden||0;
@@ -95,7 +114,7 @@
       for(const id of B.selected)if(!valid.has(id))B.selected.delete(id);
       if(B.focus&&!valid.has(B.focus)){pauseAudio();B.focus=null;B.detailsToken++;B.waveObserver?.disconnect();
         const d=$('#batchSongDetail');d.classList.add('batch-detail-empty');d.textContent='Натисни назву пісні зліва, щоб вибрати її фрагмент.';}
-      B.loading=false;list();syncInit();
+      B.loading=false;list();syncInit();if(B.opened&&B.focus&&song(B.focus)&&!entry(B.focus).detail&&!B.restoring){B.restoring=true;focus(B.focus).finally(()=>B.restoring=false);}
       clearTimeout(B.poll);if(r.scanning&&B.opened)B.poll=setTimeout(()=>refresh(true),1800);
     }catch(e){if(!quiet)toast(e.message,5000,true);}finally{B.loading=false;}
   }
@@ -149,7 +168,7 @@
     const wave=$('#batchWave');wave.onclick=e=>{const r=wave.getBoundingClientRect();try{audio.currentTime=clamp((e.clientX-r.left)/r.width*D,0,D);}catch(_){}drawWave(a);};
     audio.ontimeupdate=()=>{if(current())drawWave(a);};
     if(B.waveObserver)B.waveObserver.disconnect();B.waveObserver=new ResizeObserver(()=>{if(current())drawWave(a);});B.waveObserver.observe(wave);
-    const lyr=$('#batchLyrics');lyr.value=a.lyrics??(d.lyrics||d.lyrics_full||'');lyr.oninput=()=>{a.lyrics=lyr.value;};
+    const lyr=$('#batchLyrics');lyr.value=a.lyrics??(d.lyrics||d.lyrics_full||'');lyr.oninput=()=>{a.lyrics=lyr.value;LS.set('avt_batch_lyric_'+s.id,a.lyrics);persistBatch();};
     $('#batchSuggest').onclick=async e=>{const b=e.currentTarget;b.disabled=true;const spot=$('#batchSuggestions');spot.textContent='Аналізую пісню…';
       try{const r=await api('/api/best_starts',{song:s.id,length:Math.min(length(),D),count:3,lyrics:a.lyrics??d.lyrics});
         if(!current())return;spot.replaceChildren();for(const rg of r.ranges||[]){if(rg[1]-rg[0]<2)continue;const k=node('button','b2 small',fmt(rg[0])+' – '+fmt(rg[1]));k.type='button';k.onclick=()=>{a.range=rg.map(Number);man();try{audio.currentTime=a.range[0];}catch(_){}};spot.append(k);}
@@ -169,7 +188,7 @@
       if(a.lyrics!==undefined)o.lyrics=a.lyrics;items.push(o);
     }
     const base={...lyricBody(),lyric:{...SG.look,format:$('#batchFormat').value},format:$('#batchFormat').value,
-      quality:$('#batchQuality').value,language:$('#batchLang').value,volume:clamp(+$('#batchVol').value||100,20,300)/100,
+      quality:$('#batchQuality').value,language:$('#batchLang').value,volume:clamp(Number($('#batchVol').value),0,300)/100,
       eight_d:$('#batch8d').checked,mp3:$('#batchMp3').checked,draft:$('#batchDraft').checked};
     const chosen=tpls.map(t=>t===(SG.look.template||'star')?null:t);
     B.saving=true;summary();pauseAudio();
@@ -180,9 +199,10 @@
   function switchMode(mode){
     B.mode=mode;sec.classList.toggle('batch-preparing',mode==='prepare');panel.classList.toggle('hidden',mode!=='prepare');queue.classList.toggle('hidden',mode==='prepare');
     $('#batchPrepare').classList.toggle('accent',mode==='prepare');$('#batchQueue').classList.toggle('accent',mode==='queue');
-    if(mode==='prepare'){B.opened=true;syncInit();refresh();if(B.focus&&song(B.focus)&&entry(B.focus).detail)detail(song(B.focus),entry(B.focus));}
-    else{B.opened=false;clearTimeout(B.poll);pauseAudio();loadQueue();}
+    if(mode==='prepare'){B.opened=true;syncInit();templateList();refresh();if(B.focus&&song(B.focus)&&entry(B.focus).detail)detail(song(B.focus),entry(B.focus));}
+    else{B.opened=false;clearTimeout(B.poll);pauseAudio();loadQueue();}persistBatch();
   }
+  panel.addEventListener('change',persistBatch);
   $('#batchPrepare').onclick=()=>switchMode('prepare');$('#batchQueue').onclick=()=>switchMode('queue');
   const oldShow=show;show=function(id,...args){const r=oldShow(id,...args);
     if(id==='secQueue'&&sec.classList.contains('on'))switchMode(B.mode);
@@ -204,7 +224,42 @@
     };
     const sync=()=>{const counts={start:OUTS.filter(o=>o.review_state==='start'&&!o.published).length,unpub:OUTS.filter(o=>o.review_state!=='start'&&!o.published).length,pub:OUTS.filter(o=>!!o.published).length,all:OUTS.length};
       rt.querySelectorAll('button').forEach(b=>{const k=b.dataset.review;b.classList.toggle('on',RF===k);b.setAttribute('aria-pressed',String(RF===k));b.querySelector('span').textContent=counts[k];});};
-    const oldOut=renderOutputs;renderOutputs=function(...args){const r=oldOut(...args);sync();return r;};sync();
+    function songDoneButton(o){
+      const b=node('button','b2 small output-song-done','♫ У готове');b.type='button';b.dataset.songDone='';
+      b.title='Перенести використану пісню «'+o.song_name+'» до «Готове»';b.setAttribute('aria-label','Пісню в Готове');
+      return b;
+    }
+    const isDone=o=>[...(SG.done||[]),...(SG.gone||[])].some(x=>x.id===o.song_id);
+    function decorateSongs(){
+      if(RF!=='unpub')return;
+      const by=new Map(OUTS.map(o=>[o.path,o]));
+      for(const row of ready.querySelectorAll('.rc[data-path],.xtr[data-path]')){
+        const o=by.get(row.dataset.path);if(!o?.song_id)continue;
+        const container=row.classList.contains('xtr')?row.querySelector('.xra'):row;if(!container)continue;
+        let b=container.querySelector('[data-song-done]');
+        if(!b){b=songDoneButton(o);container.appendChild(b);}
+        const done=isDone(o);b.disabled=done||document.body.classList.contains('rselm');
+        b.textContent=row.classList.contains('xtr')?(done?'✓':'♫✓'):(done?'✓ Пісня готова':'♫ У готове');
+        b.title=done?'Пісня вже у «Готове»':'Перенести пісню «'+o.song_name+'» до «Готове»';
+      }
+    }
+    ready.addEventListener('click',async e=>{
+      const b=e.target.closest('[data-song-done]');if(!b)return;
+      e.stopPropagation();e.preventDefault();if(b.disabled)return;
+      const row=b.closest('[data-path]'),o=OUTS.find(x=>x.path===row?.dataset.path);
+      if(!o||RF!=='unpub')return;
+      b.disabled=true;
+      try{
+        if(SG.sel===o.song_id&&typeof lyrDirty==='function'&&lyrDirty())await saveLyrics(true);
+        const r=await api('/api/outputs/song_done',{path:o.path});
+        SG.lib=r.songs;doneSet(r);
+        if(SG.sel===o.song_id){$('#audio').pause();SG.sel=null;$('#sgD').classList.add('hidden');$('#sgEmpty')?.classList.remove('hidden');}
+        renderSongs();decorateSongs();toast(r.already?'Пісня вже у «Готове»':'Пісню перенесено до «Готове»');
+      }catch(x){b.disabled=false;toast(x.message,5000,true);}
+    },true);
+    const oldOut=renderOutputs;renderOutputs=function(...args){const r=oldOut(...args);sync();decorateSongs();return r;};
+    const table=$('#xTable');if(table)new MutationObserver(()=>{if(RF==='unpub')decorateSongs();}).observe(table,{childList:true});
+    sync();decorateSongs();
   }
   if(sec.classList.contains('on'))switchMode('prepare');
 })();

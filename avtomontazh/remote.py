@@ -10,7 +10,7 @@ from production import list_outputs
 from rqueue import QUEUE, queue_state, queue_save, ensure_queue_runner
 from server import Handler, QuietServer
 
-MODULE_VERSION = "122"
+MODULE_VERSION = "123"
 REMOTE = {"server": None, "port": 0, "token": "", "ip": ""}
 
 

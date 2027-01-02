@@ -3047,22 +3047,62 @@ html.asleep *,html.asleep *::before,html.asleep *::after{animation:none!importan
 // ================================================================ v73: усе, що запам'ятовує вікно (ціль, вигляд, сортування, чернетки),
 // має копію у файлі програми. Сховище вікна прив'язане до адреси й профілю, тож раніше після повного перезапуску воно було порожнє.
 (function () {
-  const SV = window.__UIS || {}, T = 'avt__t', big = 200000; let L; try { L = window.localStorage; L.getItem(T); } catch (e) { return; }
-  const mine = k => typeof k === 'string' && k.startsWith('avt') && k !== T;
-  const keys = () => { const r = []; for (let i = 0; i < L.length; i++) { const k = L.key(i); if (mine(k)) r.push(k); } return r; };
-  const have = keys(), t = +(L.getItem(T) || 0), newer = !!t && (SV.t || 0) > t + 5;     // файл новіший за сховище (інша адреса, інше вікно) — береться він
-  for (const [k, v] of Object.entries(SV.d || {})) { try { if (newer || L.getItem(k) === null) L.setItem(k, v); } catch (e) {} }
-  if (newer) have.forEach(k => { if (!(k in (SV.d || {}))) L.removeItem(k); });
-  let box = {}, tm = 0;
-  const flush = bye => { tm = 0; const b = box; box = {}; if (!Object.keys(b).length) return; const s = JSON.stringify({d: b});
-    try { L_set.call(L, T, String(Date.now() / 1000)); } catch (e) {}
-    if (bye && navigator.sendBeacon) navigator.sendBeacon('/api/ui_state', s); else fetch('/api/ui_state', {method: 'POST', body: s}).catch(() => {}); };
-  const put = (k, v) => { if (!mine(k) || (v !== null && v.length > big)) return; box[k] = v; if (!tm) tm = setTimeout(flush, 500); };
-  const L_set = Storage.prototype.setItem, L_del = Storage.prototype.removeItem;
-  Storage.prototype.setItem = function (k, v) { const r = L_set.call(this, k, v); if (this === L) put(String(k), String(v)); return r; };
-  Storage.prototype.removeItem = function (k) { const r = L_del.call(this, k); if (this === L) put(String(k), null); return r; };
-  window.addEventListener('pagehide', () => flush(true));
-  keys().forEach(k => { const v = L.getItem(k); if ((SV.d || {})[k] !== v) put(k, v); });
+  const SV=window.__UIS||{}, T='avt__t', R='avt__r', big=200000;
+  let L;try{L=window.localStorage;L.getItem(T);}catch(e){return;}
+  const L_set=Storage.prototype.setItem,L_del=Storage.prototype.removeItem;
+  const mine=k=>typeof k==='string'&&k.startsWith('avt')&&!k.startsWith('avt__');
+  const keys=()=>{const r=[];for(let i=0;i<L.length;i++){const k=L.key(i);if(mine(k))r.push(k);}return r;};
+  let localRev={};try{localRev=JSON.parse(L.getItem(R)||'{}')||{};}catch(_){}
+  const serverRev=SV.r||{}, serverData=SV.d||{}, legacy=Math.round(+(L.getItem(T)||0)*1000);
+  const box=new Map();let tm=0,inflight=false,retry=300;
+  const saveRev=()=>{try{L_set.call(L,R,JSON.stringify(localRev)); L_set.call(L,T,String(Date.now()/1000));}catch(_){}};
+  for(const k of new Set([...keys(),...Object.keys(localRev),...Object.keys(serverData),...Object.keys(serverRev)])){
+    if(!mine(k))continue;
+    const local=L.getItem(k),remote=Object.hasOwn(serverData,k)?serverData[k]:null;
+    let lr=Number(localRev[k])||(local!==null?legacy:0),sr=Number(serverRev[k])||(remote!==null?Math.round((SV.t||0)*1000):0);
+    if(sr>=lr&&(sr||remote!==null)){
+      try{if(remote===null)L_del.call(L,k);else L_set.call(L,k,remote);}catch(_){}
+      localRev[k]=sr;
+    }else if(lr>sr||local!==null&&remote===null){
+      lr=lr||Date.now();localRev[k]=lr;box.set(k,{v:local,r:lr});
+    }
+  }
+  saveRev();
+  function payload(entries){const d=Object.create(null),r=Object.create(null);for(const [k,x] of entries){d[k]=x.v;r[k]=x.r;}return JSON.stringify({d,r});}
+  const schedule=(delay=160)=>{if(!tm)tm=setTimeout(()=>{tm=0;flush();},delay);};
+  async function flush(){
+    if(inflight||!box.size)return;
+    // Small batches keep close-window writes cheap; large drafts go as a
+    // normal request and remain in localStorage until acknowledged.
+    const entries=[...box], b=[];let len=0;
+    for(const row of entries){const n=JSON.stringify(row).length;if(b.length&&len+n>45000)break;b.push(row);len+=n;}
+    inflight=true;
+    try{
+      const res=await fetch('/api/ui_state',{method:'POST',body:payload(b),keepalive:len<45000});
+      if(!res.ok||!(await res.json()).ok)throw Error('save');
+      for(const [k,x] of b)if(box.get(k)===x)box.delete(k);
+      retry=300;
+    }catch(_){retry=Math.min(5000,retry*2);}
+    finally{inflight=false;if(box.size)schedule(retry===300?5:retry);}
+  }
+  function put(k,v){
+    if(!mine(k)||(v!==null&&v.length>big))return;
+    const r=Math.max(Date.now(),(Number(localRev[k])||0)+1);
+    localRev[k]=r;saveRev();box.set(k,{v,r});schedule();
+  }
+  function closeFlush(){
+    if(!box.size)return;
+    // Duplicate in-flight writes are harmless: server ignores old revisions.
+    // Send small pending changes now; drafts exceeding the beacon quota stay local.
+    let batch=[],len=0;
+    const send=()=>{if(batch.length){const s=payload(batch);try{if(!navigator.sendBeacon||!navigator.sendBeacon('/api/ui_state',s))fetch('/api/ui_state',{method:'POST',body:s,keepalive:true}).catch(()=>{});}catch(_){}batch=[];len=0;}};
+    for(const row of box){const n=JSON.stringify(row).length;if(n>45000)continue;if(len+n>45000)send();batch.push(row);len+=n;}send();
+  }
+  Storage.prototype.setItem=function(k,v){const old=this===L?L.getItem(k):null,r=L_set.call(this,k,v);if(this===L&&old!==String(v))put(String(k),String(v));return r;};
+  Storage.prototype.removeItem=function(k){const old=this===L?L.getItem(k):null,r=L_del.call(this,k);if(this===L&&old!==null)put(String(k),null);return r;};
+  window.addEventListener('pagehide',closeFlush);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)closeFlush();else if(box.size)schedule();});
+  if(box.size)schedule();
   // власне вікно програми: повідомляємо йому тему (колір рамки) і що сторінка вже намальована
   window.HOSTWIN = (window.chrome && chrome.webview) || null;
   window.hostSay = s => { try { if (HOSTWIN) HOSTWIN.postMessage(s); } catch (e) {} };
@@ -4419,6 +4459,7 @@ $('#btnMakeDefault').onclick = async () => { try { await saveDefaults(S.style, '
 // ================================================================ навігація, тема, тости
 const NAV_OF = {secSongs: 'secSongs', secReady: 'secReady', secSettings: 'secSettings', sInput: 'sInput', sBatch: 'sInput'};
 function navTo(sec) {
+  if(['secHome','secSongs','secReady','secQueue','secSettings','secHelp','sInput'].includes(sec))try{localStorage.setItem('avt_last_section',sec);}catch(_){}
   show(sec);
   if (sec === 'secSongs' && !SG.loaded) loadLibrary();
   if (sec === 'secReady') loadOutputs();
@@ -4546,9 +4587,11 @@ async function openSong(id, quiet) {
   if (SG.sel !== id) return;
   if (!s.duration && SG.d.duration) { s.duration = SG.d.duration; renderSongs(); }
   SG.range = SG.d.range || null; SG.lyrSaved = SG.d.lyrics || '';
+  try{const pending=JSON.parse(LS.get('avt_range_pending_'+id,'null'));if(Array.isArray(pending)&&pending.length===2&&pending[0]>=0&&pending[1]<=SG.d.duration&&pending[1]-pending[0]>=2){SG.range=pending;queueRangeSave(id,pending);}}catch(_){}
+
   if (!SG.range) { try { const L = Math.min(20, s.duration); const r = await api('/api/best_start', {song: id, length: L});
     SG.range = [r.start, Math.min(s.duration, r.end || r.start + L)]; } catch (e) { SG.range = [0, Math.min(20, s.duration)]; } }
-  $('#dLyrics').value = SG.lyrSaved; lyrUi(); drawSongWave(); rangeUi(); songBadge(); renderSongVideos(); schedPreview();
+  $('#dLyrics').value = LS.get('avt_lyrics_draft_'+id,SG.lyrSaved); lyrUi(); drawSongWave(); rangeUi(); songBadge(); renderSongVideos(); schedPreview();
   $('#sgMake').disabled = false; $('#sgD').classList.remove('sgload');
 }
 function songBadge() {
@@ -4561,10 +4604,23 @@ function drawSongWave() { if (SG.d) spUi(); }
 function rangeUi() { const [a, b] = SG.range;
   if (document.activeElement !== $('#dFrom')) $('#dFrom').value = fmt(a); if (document.activeElement !== $('#dTo')) $('#dTo').value = fmt(b);
   $('#dLen').textContent = `${fmt0(a)} – ${fmt0(b)} · ${fmt0(b - a)}`; }
-let rangeSaveT = null;
-function setRange(a, b) { SG.range = [Math.round(a * 10) / 10, Math.round(b * 10) / 10];
-  if (spPlaying()) SP().dataset.to = spStopAt(SP().currentTime); drawSongWave(); rangeUi();
-  clearTimeout(rangeSaveT); const id = SG.sel; rangeSaveT = setTimeout(() => api('/api/song/' + id, {range: SG.range}).catch(() => {}), 500); }
+const rangePending=new Map();
+function queueRangeSave(id,range){
+  if(!id)return;
+  const prev=rangePending.get(id);if(prev)clearTimeout(prev.timer);
+  const value=JSON.stringify(range),key='avt_range_pending_'+id;
+  LS.set(key,value);
+  const record={value,range:[...range],timer:0};rangePending.set(id,record);
+  record.timer=setTimeout(async()=>{try{await api('/api/song/'+id,{range:record.range});
+    if(rangePending.get(id)===record){rangePending.delete(id);if(LS.get(key)===value)localStorage.removeItem(key);}
+  }catch(_){/* the pending local choice is restored when the song reopens */}},180);
+}
+window.addEventListener('pagehide',()=>{for(const [id,r] of rangePending){try{navigator.sendBeacon('/api/song/'+id,JSON.stringify({range:r.range}));}catch(_){}}});
+function setRange(a,b){
+  SG.range=[Math.round(a*10)/10,Math.round(b*10)/10];
+  if(spPlaying())SP().dataset.to=spStopAt(SP().currentTime);drawSongWave();rangeUi();
+  queueRangeSave(SG.sel,SG.range);
+}
 bindRange($('#dWave'), {D: () => SG.d && SG.d.duration, get: () => SG.range || [0, 0], free: () => true, set: setRange});
 $('#dFrom').addEventListener('change', () => { const r = applyRangeInput(SG.range, 'from', $('#dFrom').value, SG.d.duration); setRange(...r); });
 $('#dTo').addEventListener('change', () => { const r = applyRangeInput(SG.range, 'to', $('#dTo').value, SG.d.duration); setRange(...r); });
@@ -4657,10 +4713,11 @@ function lyrUi() { const n = $('#dLyrics').value.split('\n').filter(l => l.trim(
 $('#dLyrics').addEventListener('input', () => { lyrUi(); schedPreview(); });
 async function saveLyrics(quiet) {
   const id = SG.sel, text = $('#dLyrics').value.trim();
-  try { await api('/api/song/' + id, {lyrics: text}); SG.lyrSaved = text;
+  try { await api('/api/song/' + id, {lyrics: text}); if(SG.sel===id){SG.lyrSaved=text;if($('#dLyrics').value.trim()===text)localStorage.removeItem('avt_lyrics_draft_'+id);}
     const s = SG.lib.find(x => x.id === id); if (s) s.has_lyrics = !!text; renderSongs(); lyrUi(); if (!quiet) toast('Текст збережено'); }
   catch (e) { toast('Не вдалось зберегти текст: ' + e.message, 6000, true); }
 }
+$('#dLyrics').addEventListener('input',()=>{if(SG.sel){const k='avt_lyrics_draft_'+SG.sel,v=$('#dLyrics').value;if(v.trim()===SG.lyrSaved.trim())localStorage.removeItem(k);else LS.set(k,v);}});
 $('#dLyrSave').onclick = () => saveLyrics();
 $('#dLyrics').addEventListener('keydown', e => { if (e.key === 's' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveLyrics(); } });
 $('#dPaste').onclick = async () => { try { const t = await navigator.clipboard.readText(); if (!t.trim()) { toast('У буфері немає тексту'); return; }
@@ -4767,11 +4824,35 @@ function renderTemplates() {
     }
     tplStills();
   }
-  $$('#lkTpl .tpl').forEach(b => b.classList.toggle('on', b.dataset.k === cur));
+  $$('#lkTpl .tpl').forEach(b => b.classList.toggle('on', b.classList.contains('mine')?b.dataset.name===templateEditName:!templateEditName&&b.dataset.k===cur));
+}
+let lookChain=Promise.resolve(), lookRev=0, templateEditName="";
+function setTemplateEdit(name=""){
+  templateEditName=name;
+  const box=$('#lkEditTemplate');
+  if(box){box.classList.toggle('hidden',!name);box.querySelector('b').textContent=name||'';}
+}
+function queueLook(body){
+  const revision=++lookRev;
+  const task=lookChain.then(()=>api('/api/lyric_look',body));
+  lookChain=task.catch(()=>{});
+  return task.then(r=>{
+    if(revision===lookRev){SG.look=r.look;renderLook();schedPreview();}
+    if(r.edited && revision===lookRev)renderMyTemplates();
+    return r;
+  });
+}
+async function applyPersonalTemplate(name,edit=false){
+  setTemplateEdit("");const revision=++lookRev;
+  const task=lookChain.then(()=>api('/api/presets',{apply:name}));lookChain=task.catch(()=>{});
+  const r=await task;
+  if(revision===lookRev){SG.look=r.look;setTemplateEdit(edit?name:"");renderLook();schedPreview();}
+  return r;
 }
 async function pickTemplate(k) {
-  try { const r = await api('/api/lyric_look', {look: {template: k}}); SG.look = r.look; } catch (e) { toast(e.message, 6000, true); return; }
-  renderLook(); schedPreview(); toast('Шаблон «' + SG.templates[k].name + '» — для всіх нових роликів');
+  setTemplateEdit("");
+  try { await queueLook({look:{template:k}}); } catch(e){toast(e.message,6000,true);return;}
+  toast('Шаблон «'+SG.templates[k].name+'» — для всіх нових роликів');
 }
 // перемикачі оформлення — найважчий список на сторінці. Будується у вільну мить, а якщо він за екраном — тоді, коли до нього догортають
 const LKO = {dirty: false, seen: false, io: null, t: 0};
@@ -4794,17 +4875,16 @@ function renderLook() {
   $('#lkResetAll').classList.toggle('hidden', !changed);
 }
 async function saveLookMany(obj) {
-  Object.assign(SG.look, obj);
-  try { const r = await api('/api/lyric_look', {look: obj}); SG.look = r.look; } catch (e) { toast(e.message, 6000, true); }
-  renderLook(); schedPreview();
+  Object.assign(SG.look,obj);schedPreview();
+  const name=templateEditName;
+  try {await queueLook({look:{...obj},...(name?{preset_edit:name}:{})});}
+  catch(e){toast(e.message,6000,true);}
 }
-async function saveLook(k, v) {
-  SG.look[k] = v;
-  try { const r = await api('/api/lyric_look', {look: {[k]: v}}); SG.look = r.look; } catch (e) { toast(e.message, 6000, true); }
-  renderLook(); schedPreview();
-}
-$('#lkResetAll').onclick = () => confirmInline($('#lkResetAll'), 'Повернути все?', async () => {
-  const r = await api('/api/lyric_look', {reset: true}); SG.look = r.look; renderLook(); schedPreview(); toast('Оформлення стандартне'); });
+async function saveLook(k,v){return saveLookMany({[k]:v});}
+$('#lkResetAll').onclick=()=>confirmInline($('#lkResetAll'),'Повернути все?',async()=>{
+  try{await queueLook({reset:true,...(templateEditName?{preset_edit:templateEditName}:{})});toast('Оформлення стандартне');}
+  catch(e){toast(e.message,6000,true);}
+});
 function schedPreview() { clearTimeout(SG.prevT); SG.prevT = setTimeout(lookPreview, 140); }
 async function lookPreview() {
   if (!$('#secSongs').classList.contains('on') || !SG.sel) return;
@@ -4825,6 +4905,7 @@ $('#a8dP').onchange = () => { S.preset8d = $('#a8dP').value; savePrefs(); };
 $('#aMp3').onchange = () => { S.mp3 = $('#aMp3').checked; savePrefs(); };
 seg('aQ', v => { S.quality = v; savePrefs(); fetch('/api/prepare', {method: 'POST', body: JSON.stringify({quality: v})}); });
 $('#aLang').onchange = () => { $('#selLang').value = $('#aLang').value; try { localStorage.setItem('avt_lang', $('#aLang').value); } catch (e) {} };
+$('#selLang').onchange=()=>{$('#aLang').value=$('#selLang').value;localStorage.setItem('avt_lang',$('#selLang').value);};
 // --- готові ролики цієї пісні
 function renderSongVideos() {
   const box = $('#dVids'), v = SG.d.videos || []; $('#dVidsSec').classList.toggle('hidden', !v.length); box.innerHTML = '';
@@ -4917,7 +4998,7 @@ $('#stOpenSongs').onclick = () => api('/api/open_folder', {path: SG.dir || (S.ly
 $('#stOpenOut').onclick = () => api('/api/open_folder', {path: S.cfg ? S.cfg.out_dir : ''}).catch(() => {});
 seg('stTheme', v => { setTheme(v); api('/api/ui', {theme: v}).catch(() => {}); });
 $('#stLookReset').onclick = () => confirmInline($('#stLookReset'), 'Точно повернути?', async () => {
-  const r = await api('/api/lyric_look', {reset: true}); SG.look = r.look; if (SG.sel) renderLook(); toast('Оформлення повернуто до заводського'); });
+  setTemplateEdit('');await lookChain;const r = await api('/api/lyric_look', {reset: true}); SG.look = r.look; if (SG.sel) renderLook(); toast('Оформлення повернуто до заводського'); });
 $('#stDefStyle').onclick = () => $('#btnDefaults').click();
 
 // ================================================================ редактор: оформлення ліричного ролика
@@ -5270,14 +5351,14 @@ document.addEventListener('keydown', e => {
     const [inp] = box.querySelectorAll('input'), [ok, no] = box.querySelectorAll('button'); inp.focus();
     const done = () => { box.remove(); $('#lkPresetSave').classList.remove('hidden'); };
     no.onclick = done; inp.onkeydown = e => { if (e.key === 'Enter') ok.click(); if (e.key === 'Escape') done(); };
-    ok.onclick = async () => { const n = inp.value.trim(); if (!n) return; const r = await api('/api/presets', {save: n}); fillPresets(r.presets); done(); toast(`Набір «${n}» збережено`); };
+    ok.onclick = async () => { const n = inp.value.trim(); if (!n) return; await lookChain; const r = await api('/api/presets', {save: n}); fillPresets(r.presets); done(); toast(`Набір «${n}» збережено`); };
   };
   $('#lkPreset').onchange = async () => { const n = $('#lkPreset').value; if (!n) return;
-    const r = await api('/api/presets', {apply: n}); SG.look = r.look; renderLook(); schedPreview(); toast(`Застосовано набір «${n}»`); $('#lkPreset').value = ''; };
+    await applyPersonalTemplate(n); toast(`Застосовано набір «${n}»`); $('#lkPreset').value = ''; };
   api('/api/prefs', {}).then(r => { fillPresets(r.presets); PREFS = r; settingsUi(); }).catch(() => {});
 })();
 let PREFS = {};
-function fillPresets(list) { const s = $('#lkPreset'); s.innerHTML = '<option value="">Мої набори…</option>'; (list || []).forEach(n => s.add(new Option(n, n))); }
+function fillPresets(list) { if(typeof PREFS!=='undefined')PREFS.presets=list||[]; const s = $('#lkPreset'); s.innerHTML = '<option value="">Мої набори…</option>'; (list || []).forEach(n => s.add(new Option(n, n))); window.dispatchEvent(new Event('avt-template-catalog')); }
 // --- налаштування: назви файлів, додаткові папки, «На завантаження», резервні копії
 (function () {
   const anchor = $('#stStore').closest('.sec2');
@@ -5803,7 +5884,7 @@ function compareVideos(list) {
     if (!SG.sel) { toast('Спершу вибери пісню'); return; }
     const pres = PREFS.presets || [];
     const cards = [...Object.entries(SG.templates).filter(([k]) => !tplHidden(k)).map(([k, t]) => ({name: t.name, look: {...SG.look, ...t.look, template: k}, tpl: k})),
-      ...pres.map(n => ({name: '★ ' + n, preset: n}))];
+      ...pres.filter(n=>!tplHidden('m:'+n)).map(n => ({name: '★ ' + n, preset: n}))];
     const d = document.createElement('div'); d.className = 'player2';
     d.innerHTML = `<div class="pbox cmpbox"><div class="rowf"><b>Твоя пісня в різних шаблонах</b><span class="sp"></span><button class="b2">✕ Закрити</button></div>
       <div class="hint2" style="margin:4px 0 10px">Клік по картинці — вибрати це оформлення.</div><div class="tplcmp">${cards.map((c, k) => `<div data-k="${k}"><div class="ph"><i class="spin"></i></div><b>${esc(c.name)}</b></div>`).join('')}</div></div>`;
@@ -5811,7 +5892,7 @@ function compareVideos(list) {
     document.body.appendChild(d);
     const presLooks = pres.length ? (await api('/api/presets', {list: true}).catch(() => ({}))).looks || {} : {};
     d.querySelectorAll('.tplcmp > div').forEach(el => { const c = cards[+el.dataset.k];
-      el.onclick = async () => { if (c.preset) { const r = await api('/api/presets', {apply: c.preset}); SG.look = r.look; renderLook(); schedPreview(); toast(`Застосовано «${c.preset}»`); }
+      el.onclick = async () => { if (c.preset) { await applyPersonalTemplate(c.preset); toast(`Застосовано «${c.preset}»`); }
         else pickTemplate(c.tpl); d.remove(); }; });
     for (const [k, c] of cards.entries()) {
       const look = c.preset ? {...(presLooks[c.preset] || {})} : c.look;
@@ -5848,20 +5929,28 @@ $('#secHelp .help ul').insertAdjacentHTML('beforeend', `<li>Червоні сл�
   <li>Видалені ролики лежать у кошику 7 днів («Готові ролики» → «🗑 Кошик»).</li>`);
 // «Мої шаблони»: збережені набори — картками поруч із готовими шаблонами
 SG.myTpl = {};
+let myTemplateSeq=0;
 async function renderMyTemplates() {
-  const box = $('#lkTpl'); if (!box || !box.children.length) return;
-  box.querySelectorAll('.tpl.mine').forEach(x => x.remove());
-  let r; try { r = await api('/api/presets', {list: true}); } catch (e) { return; }
-  for (const [name, look] of Object.entries(r.looks || {})) {
-    const b = document.createElement('div'); b.className = 'tpl mine'; b.title = 'Мій шаблон (збережений набір). Клік — застосувати';
-    b.innerHTML = `<div class="tv"><div class="myph"><i class="spin"></i></div><span class="ck">★</span></div><div class="tn"><b>${esc(name)}</b><span>Мій шаблон · ${esc((SG.templates[look.template || 'star'] || {}).name || '')}</span></div>`;
-    b.onclick = async () => { const x = await api('/api/presets', {apply: name}); SG.look = x.look; renderLook(); schedPreview(); toast(`Застосовано «${name}»`); };
-    box.appendChild(b);
-    const key = JSON.stringify(look);
-    if (SG.myTpl[name] && SG.myTpl[name].key === key) { b.querySelector('.myph').innerHTML = `<img src="${SG.myTpl[name].url}">`; continue; }
-    api('/api/lyric_preview', {song: '', lyrics: '', look, format: 'vertical', style: S.wm, phrase: 1})
-      .then(p => { SG.myTpl[name] = {key, url: p.url}; b.querySelector('.myph').innerHTML = `<img src="${p.url}">`; }).catch(() => {});
+  const box=$('#lkTpl');if(!box||!box.children.length)return;
+  const seq=++myTemplateSeq;let r;try{r=await api('/api/presets',{list:true});}catch(e){return;}
+  if(seq!==myTemplateSeq)return;
+  const looks=r.looks||{};
+  const old=new Map([...box.querySelectorAll('.tpl.mine')].map(c=>[c.dataset.name,c]));
+  for(const [name,c] of old)if(!Object.hasOwn(looks,name))c.remove();
+  for(const [name,look] of Object.entries(looks)){
+    const key=JSON.stringify(look);let b=old.get(name);
+    if(b&&b._lookKey===key){b.classList.toggle('on',templateEditName===name);continue;}
+    if(b)b.remove();
+    b=document.createElement('div');b.className='tpl mine';b.dataset.name=name;b._lookKey=key;b.tabIndex=0;
+    b.classList.toggle('on',templateEditName===name);b.title='Мій шаблон. Клік — застосувати; ⋯ — керування';
+    b.innerHTML=`<div class="tv"><div class="myph"><i class="spin"></i></div><span class="ck">★</span></div><div class="tn"><b>${esc(name)}</b><span>Мій шаблон · ${esc((SG.templates[look.template||'star']||{}).name||'')}</span></div>`;
+    b.onclick=async e=>{if(e.target.closest('button'))return;try{await applyPersonalTemplate(name);toast(`Застосовано «${name}»`);}catch(x){toast(x.message,5000,true);}};
+    b.onkeydown=e=>{if(e.key==='Enter'&&e.target===b)b.click();};box.appendChild(b);
+    if(SG.myTpl[name]&&SG.myTpl[name].key===key){b.querySelector('.myph').innerHTML=`<img src="${SG.myTpl[name].url}">`;continue;}
+    api('/api/lyric_preview',{song:'',lyrics:'',look,format:look.format||'vertical',style:S.wm,phrase:1})
+      .then(p=>{if(!b.isConnected)return;SG.myTpl[name]={key,url:p.url};b.querySelector('.myph').innerHTML=`<img src="${p.url}">`;}).catch(()=>{});
   }
+  for(const name of Object.keys(SG.myTpl))if(!Object.hasOwn(looks,name))delete SG.myTpl[name];
 }
 const _renderTemplates5 = renderTemplates;
 renderTemplates = function () { const first = !$('#lkTpl') || !$('#lkTpl').children.length; _renderTemplates5(); if (first) renderMyTemplates(); };
@@ -6768,13 +6857,13 @@ lookOptions = function (box, look, onChange, withReset) {
     box.innerHTML = names.map(n => `<div class="opt psr" data-n="${esc(n)}"><span class="ell" style="max-width:220px">${esc(n)}</span><span class="sp"></span>
       <button class="b2 small ghost" data-a="ren">Перейменувати</button><button class="b2 small ghost" data-a="dup">Дублювати</button><button class="b2 small ghost danger" data-a="del">🗑</button></div>`).join('');
     $$('#psList .psr').forEach(rw => { const n = rw.dataset.n;
-      rw.querySelector('[data-a=dup]').onclick = async () => { try { const x = await api('/api/presets', {duplicate: n}); fillPresets(x.presets); renderPresetMgr(); toast('Набір продубльовано'); } catch (e) { toast(e.message, 5000, true); } };
-      rw.querySelector('[data-a=del]').onclick = e => confirmInline(e.target, 'Видалити?', async () => { const x = await api('/api/presets', {delete: n}); fillPresets(x.presets); renderPresetMgr(); toast(`Набір «${n}» видалено`); });
+      rw.querySelector('[data-a=dup]').onclick = async () => { try { const x = await api('/api/presets', {duplicate: n}); window.templatePlacement?.(n,x.name,true); fillPresets(x.presets); renderPresetMgr(); toast('Набір продубльовано'); } catch (e) { toast(e.message, 5000, true); } };
+      rw.querySelector('[data-a=del]').onclick = e => confirmInline(e.target, 'Видалити?', async () => { const x = await api('/api/presets', {delete: n}); window.templatePlacement?.(n,null);if(templateEditName===n)setTemplateEdit('');fillPresets(x.presets); renderPresetMgr(); toast(`Набір «${n}» видалено`); });
       rw.querySelector('[data-a=ren]').onclick = () => {
         const sp = rw.querySelector('span'); sp.innerHTML = `<input class="tin2" style="width:200px" maxlength="40">`; const inp = sp.querySelector('input'); inp.value = n; inp.focus(); inp.select();
         let saved = false;
         const save = async () => { if (saved) return; saved = true; const to = inp.value.trim(); if (!to || to === n) { renderPresetMgr(); return; }
-          try { const x = await api('/api/presets', {rename: n, to}); fillPresets(x.presets); toast(`Тепер «${to}»`); } catch (er) { toast(er.message, 5000, true); } renderPresetMgr(); };
+          try { const x = await api('/api/presets', {rename: n, to});window.templatePlacement?.(n,to);if(templateEditName===n)setTemplateEdit(to);fillPresets(x.presets); toast(`Тепер «${to}»`); } catch (er) { toast(er.message, 5000, true); } renderPresetMgr(); };
         inp.onkeydown = e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') renderPresetMgr(); }; inp.onblur = save; };
     });
   };
@@ -8078,9 +8167,10 @@ function focusMode(on) {
 // --- Д74: «Що нового» після оновлення
 (function () {
   const NEWS = [
-    ['Зручне редагування слів', 'Поле тексту займає всю ширину інспектора. Розмір, колір та час появи/зникнення розташовані окремо; нічого не обрізається навіть у вузькій панелі.'],
-    ['Видалення окремого слова', 'Вибирай слово у фразі або на шкалі часу, редагуй текст, переходь стрілками між словами чи видаляй його. Текст і прев’ю змінюються одразу.'],
-    ['Точний час і скасування', 'Видалення слова не запускає повторне вирівнювання й не зсуває інші слова. Ctrl+Z повертає видалене слово; Enter завершує редагування без додавання порожнього слова.'],
+    ['Точніша мова пісні', 'За текстом англійської пісні програма вибирає English, а типові вигадані фрази розпізнавання на кшталт «Дякую за перегляд!» відкидає. Двомовний текст зберігається.'],
+    ['Налаштування залишаються', 'Виправлено збереження стану вікна, параметрів пакетного монтажу, фрагментів пісень, оформлення та чернеток. Після перезапуску відкривається остання основна вкладка.'],
+    ['Керування шаблонами', 'Меню ⋯ біля шаблону: редагування особистого шаблону або копії вбудованого, перейменування, дублювання, видалення особистих, приховування та власні вкладки. Зміни шаблону зберігаються автоматично.'],
+    ['Пісня в «Готове»', 'Біля ролика у вкладці «Не викладено» є кнопка, яка переносить саме використану пісню до «Готове», не чіпаючи файли чи статус публікації.'],
   ];
   api('/api/lyric_config').then(c => {
     const v = String(c.build || c.version || ''), seen = LS.get('avt_seen_ver');
@@ -8681,7 +8771,7 @@ playVideo = function (src, title, outputPath) {
     $('#xTable').innerHTML = `<div class="xtr xth">${COLS.map(([k, n]) => `<button data-k="${k}" class="${k === sortK ? 'on' : ''}">${n}${k === sortK ? (sortD > 0 ? ' ▲' : ' ▼') : ''}</button>`).join('')}<span></span></div>` +
       L.map(o => { const d = new Date(o.time * 1000); let gh = '';
         if (sortK === 'time') { const gr = grpOf(o.time); if (gr !== lastG) { lastG = gr; gh = `<div class="xgrp"><span>${gr}</span><em>${L.filter(x => grpOf(x.time) === gr).length}</em></div>`; } }   // Д101
-        return gh + `<div class="xtr${sels.has(o.path) ? ' sel' : ''}" data-path="${esc(o.path)}" tabindex="0" draggable="true" title="${esc(o.title)}"><span class="xn"><img src="${o.thumb}" alt="" loading="lazy"><span class="ell">${hl(o.title)}</span></span><span>${d.toLocaleDateString('uk-UA')} ${d.toLocaleTimeString('uk-UA', {hour: '2-digit', minute: '2-digit'})}</span><span>${esc(tplName(o.template))}</span><span>${esc(FN[o.format] || o.format || '—')}</span><span class="xr">${MB(o.size)}</span><span>${o.published ? '<b class="ok3">викладено</b>' : o.review_state === 'start' ? '<b class="review-badge">початок</b>' : 'не викладено'}${o.has8d ? ' <em>8D</em>' : ''}</span><span class="xra"><button class="rb" data-x="del" title="У кошик — лише цей ролик">${icon('trash')}</button><button class="rb" data-x="more" title="Ще дії">${icon('more')}</button></span></div>`; }).join('');
+        return gh + `<div class="xtr${sels.has(o.path) ? ' sel' : ''}" data-path="${esc(o.path)}" tabindex="0" draggable="true" title="${esc(o.title)}"><span class="xn"><img src="${o.thumb}" alt="" loading="lazy"><span class="ell">${hl(o.title)}</span></span><span>${d.toLocaleDateString('uk-UA')} ${d.toLocaleTimeString('uk-UA', {hour: '2-digit', minute: '2-digit'})}</span><span>${esc(tplName(o.template))}</span><span>${esc(FN[o.format] || o.format || '—')}</span><span class="xr">${MB(o.size)}</span><span>${o.published ? '<b class="ok3">викладено</b>' : o.review_state === 'start' ? '<b class="review-badge">початок</b>' : 'не викладено'}${o.has8d ? ' <em>8D</em>' : ''}</span><span class="xra">${RF==='unpub'&&o.song_id?'<button class="rb output-song-done" data-song-done title="Пісню в Готове" aria-label="Пісню в Готове">♫✓</button>':''}<button class="rb" data-x="del" title="У кошик — лише цей ролик">${icon('trash')}</button><button class="rb" data-x="more" title="Ще дії">${icon('more')}</button></span></div>`; }).join('');
     $('#xTable').querySelectorAll('.xth [data-k]').forEach(b => b.onclick = () => { if (sortK === b.dataset.k) sortD = -sortD; else { sortK = b.dataset.k; sortD = b.dataset.k === 'title' ? 1 : -1; }
       LS.set('avt_rsort', sortK); LS.set('avt_rsortd', sortD > 0 ? 'asc' : 'desc'); table(); });
   }
@@ -10824,23 +10914,32 @@ tlTimeAt = function (clientX) {
   draw();
 })();
 
+// Personal template editing is explicit, and changes are committed atomically
+// as the user changes the appearance controls.
+(function(){
+  const anchor=$('#lkOpts');if(!anchor)return;
+  const box=document.createElement('div');box.id='lkEditTemplate';box.className='tpledit hidden';
+  box.innerHTML='<div><small>РЕДАГУВАННЯ ШАБЛОНУ</small><b></b><span>Зміни оформлення зберігаються автоматично.</span></div><button type="button" class="b2 accent small">Готово</button>';
+  anchor.before(box);box.querySelector('button').onclick=async()=>{await lookChain;setTemplateEdit("");renderMyTemplates();toast('Шаблон збережено');};
+})();
 // ================================================================ шаблони: сховати, розкласти по своїх вкладках
 // Шаблон лежить в одному місці: у загальному списку, у твоїй вкладці або серед схованих. Нічого не видаляється.
 (function () {
   const box = $('#lkTpl'); if (!box) return;
-  const HID = '-', KEY = 'avt_tpltabs'; let D = {tabs: [], at: {}}, cur = '', org = false; const sel = new Set();
+  const HID='-',ALL='*',KEY='avt_tpltabs';let D={tabs:[],at:{}},cur=LS.get('avt_tpltabs_current',ALL),org=false; const sel = new Set();
   try { const x = JSON.parse(LS.get(KEY) || '{}'); D = {tabs: Array.isArray(x.tabs) ? x.tabs : [], at: x.at && typeof x.at === 'object' ? x.at : {}}; } catch (e) {}
-  const save = () => LS.set(KEY, JSON.stringify(D));
-  const keyOf = c => c.dataset.k || 'm:' + ((c.querySelector('.tn b') || {}).textContent || '');
+  const save=()=>{LS.set(KEY,JSON.stringify(D));LS.set('avt_tpltabs_current',cur);window.dispatchEvent(new Event('avt-template-catalog'));};
+  const keyOf=c=>c.dataset.k||'m:'+(c.dataset.name||'');
   const cardsAll = () => [...box.querySelectorAll('.tpl')];
   const place = k => { const p = D.at[k]; return p === HID || D.tabs.some(t => t.id === p) ? p : ''; };
   window.tplHidden = k => D.at[k] === HID;
   const plural = n => n % 10 === 1 && n % 100 !== 11 ? 'шаблон' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? 'шаблони' : 'шаблонів';
-  const nameOf = p => p === HID ? 'Сховані' : p ? D.tabs.find(t => t.id === p).name : 'Усі шаблони';
+  const nameOf=p=>p===HID?'Сховані':p===ALL?'Усі шаблони':p?(D.tabs.find(t=>t.id===p)?.name||'Без вкладки'):'Без вкладки';
+  window.templatePlacement=(oldName,newName,duplicate=false)=>{if(oldName===newName&&!duplicate)return;const old='m:'+oldName,p=D.at[old];if(p&&newName)D.at['m:'+newName]=p;if(!duplicate)delete D.at[old];save();draw();};
   const bar = document.createElement('div'); bar.className = 'tptabs'; const obar = document.createElement('div'); obar.className = 'tporg hidden'; const empty = document.createElement('div'); empty.className = 'tpempty hidden';
   function mount() { const m = $('#lkMood') || box; if (bar.nextElementSibling !== obar || !bar.isConnected) { m.before(bar); bar.after(obar); box.before(empty); } }
   function put(keys, p, quiet) {
-    const was = keys.map(k => [k, D.at[k]]); keys.forEach(k => { if (p) D.at[k] = p; else delete D.at[k]; }); save(); sel.clear(); org = false; draw();
+    if(p===ALL)p='';const was = keys.map(k => [k, D.at[k]]); keys.forEach(k => { if (p) D.at[k] = p; else delete D.at[k]; }); save(); sel.clear(); org = false; draw();
     if (!quiet) toastUndo(`${keys.length === 1 ? 'Шаблон' : keys.length + ' ' + plural(keys.length)} → «${nameOf(p)}»`, () => { was.forEach(([k, v]) => { if (v) D.at[k] = v; else delete D.at[k]; }); save(); draw(); });
   }
   function toastUndo(text, undo) { document.querySelectorAll('.tpundo').forEach(x => x.remove()); const t = document.createElement('div'); t.className = 'tpundo'; t.innerHTML = `<span></span><button class="b2 small">Повернути</button>`; t.firstChild.textContent = text;
@@ -10849,22 +10948,64 @@ tlTimeAt = function (clientX) {
   function ask(old, done) { const i = document.createElement('input'); i.className = 'tin2 tpname'; i.maxLength = 24; i.placeholder = 'Назва вкладки'; i.value = old || ''; let end = false;
     const fin = ok => { if (end) return; end = true; const v = i.value.trim(); i.remove(); done(ok && v ? v : null); };
     i.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') fin(true); if (e.key === 'Escape') fin(false); }; i.onblur = () => fin(true); return i; }
-  function newTab(keys) { const i = ask('', n => { if (!n) { draw(); return; } const t = {id: 't' + Date.now().toString(36), name: n}; D.tabs.push(t); save(); if (keys && keys.length) put(keys, t.id); else { cur = t.id; draw(); } });
+  function newTab(keys) { const i = ask('', n => { if (!n) { draw(); return; } const t = {id: 't' + Date.now().toString(36), name: n}; D.tabs.push(t); save(); if (keys && keys.length) put(keys, t.id); else { cur = t.id; save(); draw(); } });
     const add = bar.querySelector('[data-add]'); add.replaceWith(i); i.focus(); }
   // --- меню картки
   let menu = null; const shut = () => { if (menu) { menu.remove(); menu = null; } };
-  function openMenu(keys, x, y) { shut(); const at = keys.length === 1 ? place(keys[0]) : null; menu = document.createElement('div'); menu.className = 'xcm tpmenu';
-    const it = (a, ic, t, dis) => `<button data-p="${esc(a)}"${dis ? ' disabled' : ''}>${icon(ic)} ${esc(t)}</button>`;
-    menu.innerHTML = `<div class="xcmh">Перемістити${keys.length > 1 ? ' вибрані: ' + keys.length : ''}</div>` + (at !== '' ? it('', 'grid', 'До всіх шаблонів') : '') + D.tabs.filter(t => t.id !== at).map(t => it(t.id, 'folder', t.name)).join('') +
-      `<button data-new>${icon('plus')} Нова вкладка…</button>` + (at !== HID ? '<hr>' + it(HID, 'moon', 'Сховати') : '');
-    document.body.appendChild(menu); const r = menu.getBoundingClientRect(); menu.style.left = Math.min(x, innerWidth - r.width - 10) + 'px'; menu.style.top = Math.min(y, innerHeight - r.height - 10) + 'px';
-    menu.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { shut(); put(keys, b.dataset.p); }); menu.querySelector('[data-new]').onclick = () => { shut(); bar.scrollIntoView({block: 'nearest'}); newTab(keys); }; }
+  function dialog(title,message,value,commit){
+    const layer=document.createElement('div');layer.className='player2 tpldialog';
+    layer.innerHTML='<div class="pbox"><div class="rowf"><b></b><span class="sp"></span><button class="b2 small" data-cancel>✕</button></div><p class="hint2"></p><div class="tpl-dlg-field"></div><div class="rowf"><span class="sp"></span><button class="b2" data-cancel>Скасувати</button><button class="b2 accent" data-ok>Підтвердити</button></div></div>';
+    layer.querySelector('b').textContent=title;layer.querySelector('p').textContent=message;
+    let input=null;if(value!==null){input=document.createElement('input');input.className='tin2';input.maxLength=40;input.value=value;input.placeholder='Назва шаблону';layer.querySelector('.tpl-dlg-field').append(input);}
+    const close=()=>layer.remove();
+    layer.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=close);
+    layer.onclick=e=>{if(e.target===layer)close();};
+    const ok=layer.querySelector('[data-ok]');ok.onclick=async()=>{const name=input?input.value.trim():"";if(input&&!name)return;ok.disabled=true;
+      try{await commit(name);close();}catch(e){toast(e.message,5000,true);ok.disabled=false;}};
+    layer.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();close();}else if(e.key==='Enter'&&input){e.preventDefault();ok.click();}};
+    document.body.append(layer);if(input){input.focus();input.select();}
+  }
+  async function editPersonal(name){
+    await applyPersonalTemplate(name,true);window.revealStep?.($('#lkEditTemplate'));$('#lkEditTemplate')?.scrollIntoView({block:'nearest',behavior:'instant'});toast('Зміни шаблону зберігаються автоматично');
+  }
+  function manage(key,a){
+    const mine=key.startsWith('m:'),name=mine?key.slice(2):SG.templates[key]?.name||key;
+    if(a==='edit'){
+      if(mine){editPersonal(name).catch(e=>toast(e.message,5000,true));return;}
+      dialog('Редагувати копію','Вбудований шаблон лишається незмінним. Створи свій варіант.',name+' · мій',async n=>{
+        await lookChain;const t=SG.templates[key];if(!t)throw Error('Шаблон недоступний');
+        const r=await api('/api/presets',{save:n,create:true,look:{...SG.look,...t.look,template:key}});fillPresets(r.presets);
+        if(place(key)&&place(key)!==HID)put(['m:'+n],place(key),true);await editPersonal(n);
+      });return;
+    }
+    if(!mine)return;
+    if(a==='rename')dialog('Перейменувати шаблон','Оформлення й вкладка збережуться.',name,async n=>{
+      await lookChain;const x=await api('/api/presets',{rename:name,to:n});templatePlacement(name,n);if(templateEditName===name)setTemplateEdit(n);fillPresets(x.presets);toast('Шаблон перейменовано');
+    });
+    if(a==='duplicate')lookChain.then(()=>api('/api/presets',{duplicate:name})).then(x=>{templatePlacement(name,x.name,true);fillPresets(x.presets);toast('Створено копію шаблону');}).catch(e=>toast(e.message,5000,true));
+    if(a==='delete')dialog('Видалити шаблон',`Видалити «${name}»? Уже створені відео не зміняться.`,null,async()=>{
+      await lookChain;const x=await api('/api/presets',{delete:name});if(templateEditName===name)setTemplateEdit("");templatePlacement(name,null);fillPresets(x.presets);toast('Особистий шаблон видалено');
+    });
+  }
+  function openMenu(keys,x,y){
+    shut();if(!keys.length)return;const at=keys.length===1?place(keys[0]):null;
+    menu=document.createElement('div');menu.className='xcm tpmenu';
+    const it=(a,ic,t)=>`<button data-p="${esc(a)}">${icon(ic)} ${esc(t)}</button>`;
+    const single=keys.length===1,mine=single&&keys[0].startsWith('m:');
+    const ops=single?`<div class="xcmh">Керування шаблоном</div><button data-manage="edit">${icon('pencil')} ${mine?'Редагувати':'Редагувати копію'}</button>${mine?`<button data-manage="rename">${icon('pencil')} Перейменувати</button><button data-manage="duplicate">${icon('copy')} Дублювати</button><button class="danger" data-manage="delete">${icon('trash')} Видалити</button>`:''}<hr>`:'';
+    menu.innerHTML=ops+`<div class="xcmh">Перемістити${single?'':' вибрані: '+keys.length}</div>`+(at!==''?it('','grid','Без вкладки'):'')+D.tabs.filter(t=>t.id!==at).map(t=>it(t.id,'folder',t.name)).join('')+
+      `<button data-new>${icon('plus')} Нова вкладка…</button>`+(at!==HID?'<hr>'+it(HID,'moon','Сховати'):it('','grid','Відновити у каталозі'));
+    document.body.append(menu);const r=menu.getBoundingClientRect();menu.style.left=Math.max(8,Math.min(x,innerWidth-r.width-10))+'px';menu.style.top=Math.max(8,Math.min(y,innerHeight-r.height-10))+'px';
+    menu.querySelectorAll('[data-manage]').forEach(b=>b.onclick=()=>{const a=b.dataset.manage;shut();manage(keys[0],a);});
+    menu.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const p=b.dataset.p;shut();put(keys,p);});
+    menu.querySelector('[data-new]').onclick=()=>{shut();bar.scrollIntoView({block:'nearest'});newTab(keys);};
+  }
   document.addEventListener('pointerdown', e => { if (menu && !menu.contains(e.target)) shut(); }, true); document.addEventListener('scroll', shut, {capture: true, passive: true});
   document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (menu) { shut(); e.stopPropagation(); } else if (org) { org = false; sel.clear(); draw(); } }, true);
   // --- картки: «⋯», правий клік, перетягування на вкладку, вибір кількох
   let drag = null;
   function dress(c) { if (c._tp) return; c._tp = true; c.draggable = true;
-    const b = document.createElement('button'); b.className = 'tpm'; b.title = 'Перемістити або сховати'; b.setAttribute('aria-label', b.title); b.textContent = '⋯'; (c.querySelector('.tv') || c).appendChild(b);
+    const b = document.createElement('button'); b.className = 'tpm'; b.title = 'Керувати шаблоном'; b.setAttribute('aria-label', b.title); b.textContent = '⋯'; (c.querySelector('.tv') || c).appendChild(b);
     b.onclick = e => { e.stopPropagation(); const r = b.getBoundingClientRect(); openMenu([keyOf(c)], r.left, r.bottom + 6); };
     c.addEventListener('dragstart', e => { const k = keyOf(c); drag = org && sel.has(k) ? [...sel] : [k]; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', 'avt-tpl'); TPV.leave(); document.documentElement.classList.add('tpdrag'); });
     c.addEventListener('dragend', () => { drag = null; document.documentElement.classList.remove('tpdrag'); }); }
@@ -10875,20 +11016,21 @@ tlTimeAt = function (clientX) {
     const q = a => obar.querySelector(`[data-a=${a}]`); q('all').onclick = () => { cardsAll().filter(c => !c.classList.contains('toff') && !c.classList.contains('hidden')).forEach(c => { sel.add(keyOf(c)); c.classList.add('tpsel'); }); orgBar(); };
     q('mv').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); openMenu([...sel], r.left, r.bottom + 6); }; if (q('hd')) q('hd').onclick = () => put([...sel], HID); q('ok').onclick = () => { org = false; sel.clear(); draw(); }; }
   function draw() {
-    if (!box.children.length) return; mount(); const L = cardsAll(), n = {}; L.forEach(c => { dress(c); const p = place(keyOf(c)); n[p] = (n[p] || 0) + 1; });
-    if (cur === HID && !n[HID] || cur && cur !== HID && !D.tabs.some(t => t.id === cur)) cur = '';
-    L.forEach(c => { const k = keyOf(c); c.classList.toggle('toff', place(k) !== cur); c.classList.toggle('tpsel', org && sel.has(k)); }); box.classList.toggle('orging', org);
+    if (!box.children.length) return; mount(); if(bar.querySelector('input.tpname'))return; const L = cardsAll(), n = {}; L.forEach(c => { dress(c); const p = place(keyOf(c)); n[p] = (n[p] || 0) + 1; });
+    if(cur===HID&&!n[HID]||cur!==ALL&&cur!==HID&&cur!==''&&!D.tabs.some(t=>t.id===cur))cur=ALL;
+    n[ALL]=L.length-(n[HID]||0);
+    L.forEach(c => { const k = keyOf(c); c.classList.toggle('toff',cur===ALL?place(k)===HID:place(k)!==cur); c.classList.toggle('tpsel', org && sel.has(k)); }); box.classList.toggle('orging',org);box.classList.toggle('tpl-managed-view',cur!==ALL||org);
     const T = (p, name, cls = '') => `<button class="tptab ${cls}${p === cur ? ' on' : ''}" data-p="${esc(p)}">${esc(name)}<em>${n[p] || 0}</em></button>`;
-    bar.innerHTML = T('', 'Усі шаблони') + D.tabs.map(t => T(t.id, t.name, 'own')).join('') + (n[HID] ? T(HID, 'Сховані') : '') + `<button class="tptab add" data-add title="Створити свою вкладку">${icon('plus')} Вкладка</button><span class="sp"></span>` +
-      (cur && cur !== HID ? `<button class="tpi" data-ren title="Перейменувати вкладку">${icon('pencil')}</button><button class="tpi" data-del title="Прибрати вкладку. Шаблони повернуться до всіх">${icon('trash')}</button>` : '') + `<button class="b2 small${org ? ' accent' : ''}" data-org title="Вибрати кілька шаблонів одразу">Впорядкувати</button>`;
-    bar.querySelectorAll('[data-p]').forEach(b => { b.onclick = () => { cur = b.dataset.p; sel.clear(); draw(); };
+    bar.innerHTML=T(ALL,'Усі шаблони')+(D.tabs.length?T('','Без вкладки'):'')+D.tabs.map(t => T(t.id, t.name, 'own')).join('') + (n[HID] ? T(HID, 'Сховані') : '') + `<button class="tptab add" data-add title="Створити свою вкладку">${icon('plus')} Вкладка</button><span class="sp"></span>` +
+      (cur && cur !== HID && cur!==ALL ? `<button class="tpi" data-ren title="Перейменувати вкладку">${icon('pencil')}</button><button class="tpi" data-del title="Прибрати вкладку. Шаблони повернуться до всіх">${icon('trash')}</button>` : '') + `<button class="b2 small${org ? ' accent' : ''}" data-org title="Вибрати кілька шаблонів одразу">Впорядкувати</button>`;
+    bar.querySelectorAll('[data-p]').forEach(b => { b.onclick = () => { cur=b.dataset.p;sel.clear();save();draw(); };
       b.ondragover = e => { if (!drag) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; b.classList.add('over'); }; b.ondragleave = () => b.classList.remove('over'); b.ondrop = e => { e.preventDefault(); e.stopPropagation(); if (drag) put(drag, b.dataset.p); }; });
     const add = bar.querySelector('[data-add]'); add.onclick = () => newTab(); add.ondragover = e => { if (drag) { e.preventDefault(); add.classList.add('over'); } }; add.ondragleave = () => add.classList.remove('over'); add.ondrop = e => { e.preventDefault(); e.stopPropagation(); const k = drag; if (k) newTab(k); };
     const ren = bar.querySelector('[data-ren]'); if (ren) { const t = D.tabs.find(x => x.id === cur), b = bar.querySelector(`[data-p="${cur}"]`);
       ren.onclick = () => { const i = ask(t.name, v => { if (v) { t.name = v; save(); } draw(); }); b.replaceWith(i); i.focus(); i.select(); }; b.ondblclick = ren.onclick;
-      bar.querySelector('[data-del]').onclick = () => { const old = JSON.stringify(D); Object.keys(D.at).forEach(k => { if (D.at[k] === t.id) delete D.at[k]; }); D.tabs = D.tabs.filter(x => x !== t); cur = ''; save(); draw(); toastUndo(`Вкладку «${t.name}» прибрано`, () => { D = JSON.parse(old); save(); draw(); }); }; }
+      bar.querySelector('[data-del]').onclick = () => { const old = JSON.stringify(D); Object.keys(D.at).forEach(k => { if (D.at[k] === t.id) delete D.at[k]; }); D.tabs = D.tabs.filter(x => x !== t); cur=ALL;save();draw();toastUndo(`Вкладку «${t.name}» прибрано`, () => { D = JSON.parse(old); save(); draw(); }); }; }
     bar.querySelector('[data-org]').onclick = () => { org = !org; sel.clear(); draw(); };
-    const none = !n[cur]; empty.classList.toggle('hidden', !none); if (none) empty.innerHTML = cur ? '<b>Тут поки порожньо</b><span>Перетягни сюди шаблон зі списку «Усі шаблони» або натисни на картці ⋯</span>' : '<b>Усі шаблони розкладені по вкладках</b><span>Відкрий потрібну вкладку вгорі</span>';
+    const none = !n[cur]; empty.classList.toggle('hidden', !none); if(none)empty.innerHTML='<b>Тут поки порожньо</b><span>Перетягни шаблон на вкладку або скористайся ⋯</span>';
     orgBar();
   }
   const _rt = renderTemplates; renderTemplates = function (...a) { const r = _rt(...a); draw(); return r; };
@@ -10972,7 +11114,7 @@ tlTimeAt = function (clientX) {
 // ================================================================ старт
 (async () => {
   const pr = loadPrefs();
-  Object.assign(S, {eightD: !!pr.eightD, preset8d: pr.preset8d || 'soft', volume: pr.volume || 1, mp3: !!pr.mp3,
+  Object.assign(S, {eightD: !!pr.eightD, preset8d: pr.preset8d || 'soft', volume: Number.isFinite(pr.volume) ? Math.max(0,Math.min(1,pr.volume)) : 1, mp3: !!pr.mp3,
     perSong: pr.perSong || 3, bStart: pr.bStart || 'start', mode: pr.mode || 'single', quality: pr.quality || 'fast',
     format: pr.format || 'vertical'});
   $('#eightD').checked = S.eightD; $('#mp3In').checked = S.mp3; setSeg('segModel', S.quality); setSeg('segFormat', S.format);
@@ -10986,21 +11128,22 @@ tlTimeAt = function (clientX) {
     for (const [k, n] of c.presets8d) { $('#sel8d').add(new Option(n, k)); $('#st8d').add(new Option(n, k)); }
     let saved = null; try { saved = JSON.parse(localStorage.getItem('avt_wm') || 'null'); } catch (e) {}
     S.wm = {wm_on: c.style.wm_on, wm_text: c.style.wm_text, wm_opacity: c.style.wm_opacity, wm_size: c.style.wm_size};
-    setWm({...(saved || {}), wm_opacity: c.style.wm_opacity, wm_size: c.style.wm_size});
+    setWm(saved || {});
   } catch (e) { toast('Програма не відповідає. Перезапусти її.', 6000); }
   $('#sel8d').value = S.preset8d;
   if (S.quality !== 'fast') fetch('/api/prepare', {method: 'POST', body: JSON.stringify({quality: S.quality})});
   try { const lc = await api('/api/lyric_config'); S.lyricCfg = lc; SG.look = lc.look; SG.factory = lc.factory; SG.themes = lc.themes; SG.formats = lc.formats; SG.templates = lc.templates; if (lc.warnings && lc.warnings.length) setTimeout(() => toast(lc.warnings.join(' '), 15000, true), 1500);
     try { SG.fonts = (await api('/api/fonts')).fonts; } catch (e) { SG.fonts = []; }
-    SG.dir = lc.songs_dir; if (lc.ui && lc.ui.theme) setTheme(lc.ui.theme);
+    SG.dir = lc.songs_dir; if (lc.ui && lc.ui.theme) setTheme(LS.get('avt_theme',lc.ui.theme));
     for (const [k, n] of S.cfg.langs) $('#aLang').add(new Option(n, k));
     for (const [k, n] of S.cfg.presets8d) $('#a8dP').add(new Option(n, k));
     try { $('#aLang').value = localStorage.getItem('avt_lang') || ''; } catch (e) {}
     $('#selLang').value = $('#aLang').value; renderLook(); audioUi(); } catch (e) {}
-  try { setTheme(window.__TH || localStorage.getItem('avt_theme') || curTheme()); } catch (e) {}
+  try { setTheme(localStorage.getItem('avt_theme') || window.__TH || curTheme()); } catch (e) {}
   $('#stAbout').textContent = 'Автомонтаж · ліричні ролики з тексту пісні та монтаж на відео';
   loadLibrary(); loadOutputs();
   renderInput();
+  const last=LS.get('avt_last_section','');if(['secHome','secSongs','secReady','secQueue','secSettings','secHelp','sInput'].includes(last)&&$('#'+last))navTo(last);
   let pinging=false, pendingTrayNav='';
   const trayPing=async()=>{if(pinging)return;pinging=true;
     try{const r=await api('/api/ping',{tray_ui:true});if(r.navigate)pendingTrayNav=r.navigate;

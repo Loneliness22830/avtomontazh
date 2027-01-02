@@ -4,7 +4,7 @@
 Інші модулі: library (пісні), production (створення ролика), extras (додаткове), rqueue (черга),
 server (запити від вікна), desktop (вікно, трей, запуск). Точка входу — app.py.
 """
-MODULE_VERSION = "122"
+MODULE_VERSION = "123"
 import hashlib
 import json
 import mimetypes
@@ -103,16 +103,16 @@ except Exception:
     _FA = None
     FILE_WARNINGS.append("Не знайдено файл falign.py поруч з app.py — заміни файли з останнього архіву.")
 for _m, _name in ((E, "engine.py"), (LY, "lyric.py"), (ST, "styles.py"), *(((_FA, "falign.py"),) if _FA else ())):
-    if str(getattr(_m, "MODULE_VERSION", "")) != "122":
+    if str(getattr(_m, "MODULE_VERSION", "")) != "123":
         FILE_WARNINGS.append(f"Файл {_name} не тієї версії — заміни його на файл з останнього архіву.")
 try:
-    if 'MODULE_VERSION = "122"' not in (Path(__file__).with_name("worker.py")).read_text(encoding="utf-8"):
+    if 'MODULE_VERSION = "123"' not in (Path(__file__).with_name("worker.py")).read_text(encoding="utf-8"):
         FILE_WARNINGS.append("Файл worker.py не тієї версії — заміни його на файл з останнього архіву.")
 except OSError:
     FILE_WARNINGS.append("Не знайдено файл worker.py поруч з app.py.")
 
-APP_VERSION = os.environ.get("AVT_FAKE_VERSION") or "122"      # номер збірки: за ним порівнюються оновлення, лише зростає
-APP_NAME = os.environ.get("AVT_FAKE_NAME") or "1.3.1"          # версія, яку бачить людина
+APP_VERSION = os.environ.get("AVT_FAKE_VERSION") or "123"      # номер збірки: за ним порівнюються оновлення, лише зростає
+APP_NAME = os.environ.get("AVT_FAKE_NAME") or "1.3.2"          # версія, яку бачить людина
 UI_DIR = E.APP_DIR / "ui"
 for _asset in ("studio.css", "studio.js", "batch.css", "batch.js"):
     if not (UI_DIR / _asset).is_file():
@@ -352,41 +352,57 @@ def host_poll(r):
 
 # ================================================================ пам'ять вікна ==
 UI_STATE_FILE = E.DATA_DIR / "ui_state.json"
-_UIS = {"d": None, "t": 0.0, "lock": threading.Lock()}
+_UIS = {"d": None, "r": {}, "t": 0.0, "lock": threading.Lock()}
 
 
 def ui_state():
-    """Те, що вікно запам'ятовує в собі (ціль, вигляд, сортування, чернетки) — копія у файлі, щоб не губилось."""
+    """Persistent window preferences, with per-key revision timestamps."""
     with _UIS["lock"]:
         if _UIS["d"] is None:
             try:
                 j = json.loads(UI_STATE_FILE.read_text(encoding="utf-8"))
                 _UIS["d"], _UIS["t"] = {str(k): str(v) for k, v in j["d"].items()}, float(j.get("t") or 0)
-            except (OSError, ValueError, KeyError, TypeError, AttributeError):
-                _UIS["d"], _UIS["t"] = {}, 0.0
-        return {"d": dict(_UIS["d"]), "t": _UIS["t"]}
+                _UIS["r"] = {str(k): int(v) for k, v in (j.get("r") or {}).items() if isinstance(v,(int,float))}
+                for k in _UIS["d"]:
+                    _UIS["r"].setdefault(k, int(_UIS["t"]*1000))
+            except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError):
+                _UIS["d"], _UIS["r"], _UIS["t"] = {}, {}, 0.0
+        return {"d": dict(_UIS["d"]), "r": dict(_UIS["r"]), "t": _UIS["t"]}
 
 
-def ui_state_put(ch):
+def ui_state_put(ch, rev=None):
+    """An older delayed / closing-window request cannot overwrite newer edits.
+    Deletions retain their revision across changing host ports."""
+    if not isinstance(ch, dict):
+        raise ValueError("Некоректні налаштування вікна")
     ui_state()
     with _UIS["lock"]:
-        d = _UIS["d"]
+        d, revisions = dict(_UIS["d"]), dict(_UIS["r"])
+        now = time.time()
         for k, v in ch.items():
-            if not str(k).startswith("avt"):
+            if not isinstance(k,str) or not k.startswith("avt") or k.startswith("avt__"):
                 continue
-            if v is None:
-                d.pop(k, None)
-            elif isinstance(v, str) and len(v) <= 200000:
-                d[k] = v
-        while sum(len(v) for v in d.values()) > 4_000_000:       # запобіжник: найбільші записи (старі чернетки) — геть
-            d.pop(max(d, key=lambda k: len(d[k])))
-        _UIS["t"] = time.time()
-        try:
-            tmp = UI_STATE_FILE.with_suffix(".tmp")
-            tmp.write_text(json.dumps({"t": _UIS["t"], "d": d}, ensure_ascii=False), encoding="utf-8")
-            safe_replace(tmp, UI_STATE_FILE)
-        except OSError as e:
-            log(f"Не вдалось записати пам'ять вікна: {e}")
+            if v is not None and (not isinstance(v,str) or len(v)>200000):
+                raise ValueError("Запис налаштувань завеликий")
+            if isinstance(rev,dict) and k in rev:
+                try: stamp = int(rev[k])
+                except (ValueError,TypeError,OverflowError): continue
+                if stamp <= revisions.get(k,0): continue
+            else:
+                stamp=max(int(now*1000),revisions.get(k,0)+1)
+            if v is None: d.pop(k,None)
+            else: d[k]=v
+            revisions[k]=stamp
+        while sum(len(v) for v in d.values()) > 4_000_000:
+            k=max(d,key=lambda k:len(d[k]));d.pop(k)
+            revisions[k]=max(int(now*1000),revisions.get(k,0))
+        # Keep deletion tombstones bounded without dropping live revisions.
+        for k in sorted((k for k in revisions if k not in d),key=revisions.get)[:-3000]:
+            revisions.pop(k,None)
+        E.DATA_DIR.mkdir(parents=True,exist_ok=True)
+        # Commit the in-memory state only after the disk write succeeds.
+        write_safely(UI_STATE_FILE,json.dumps({"t":now,"d":d,"r":revisions},ensure_ascii=False))
+        _UIS.update(d=d,r=revisions,t=now)
 
 
 # ================================================================ jobs ==

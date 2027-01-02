@@ -61,3 +61,10 @@
 /* Видимі цілі перетягування у всіх трьох статусах. */
 #secReady.review-dragging :is(.review-tabs button:not([data-review=all]),#xSide [data-drop]:not([data-drop=trash]),#rFilt button:is([data-v=start],[data-v=unpub],[data-v=pub])){outline:1px dashed var(--ac);outline-offset:2px}
 #secReady .review-drop-hot{background:var(--sel)!important;color:var(--tx)!important;border-color:var(--ac)!important;outline:2px solid var(--ac)!important;outline-offset:2px;box-shadow:0 0 0 4px color-mix(in srgb,var(--ac) 18%,transparent)}
+/* Keep the song action separate from the publication action, available in
+   both card and table views. */
+#secReady .output-song-done {white-space:normal;min-width:0;font-size:11px;color:var(--ac)!important}
+#secReady .xra .output-song-done {width:auto;padding:0 3px;font-size:10px}
+#secReady .rc>.output-song-done {display:flex!important;justify-content:center;align-items:center;min-height:32px;width:100%;box-sizing:border-box;padding:5px 6px;border-color:var(--ac)!important}
+#secReady .xtr:has(.output-song-done) .xra{opacity:1;gap:3px;padding-inline:3px!important}
+#secReady .xtr:has(.output-song-done) .xra .rb{width:22px;min-width:0;padding:0}

@@ -446,3 +446,20 @@ html[data-studio] #studioInspector .word-actions [data-a=del] {border-color:var(
 html[data-studio] #studioInspector .word-note {color:var(--tx2);font-size:10.5px;line-height:1.4;overflow-wrap:anywhere}
 html[data-studio] #studioInspector .phc .chip {overflow-wrap:anywhere;white-space:normal;min-width:0}
 html[data-studio] #studioInspector .phc .chip.on {box-shadow:0 0 0 1px var(--ac)!important}
+
+/* Personal template catalog: visible actions, persistent categories, explicit edit state. */
+html[data-studio] .tpledit {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;margin:10px 0;border:1px solid var(--ac);border-left:3px solid var(--ac);border-radius:8px;background:var(--studio-inset)}
+html[data-studio] .tpledit.hidden {display:none!important}
+html[data-studio] .tpledit>div {display:flex;flex-direction:column;gap:3px;min-width:0}
+html[data-studio] .tpledit b {overflow-wrap:anywhere;color:var(--tx)}
+html[data-studio] .tpledit small {font-size:10px;letter-spacing:.5px;color:var(--ac)}
+html[data-studio] .tpledit span {font-size:11px;color:var(--tx2)}
+html[data-studio] .tpledit button {flex:none}
+#lkTpl.tpl-managed-view .tpl:not(.toff) {display:block!important}
+#lkTpl.tpl-managed-view .tpl.toff {display:none!important}
+html[data-studio] .tpldialog .pbox {max-width:440px;width:calc(100% - 32px)}
+html[data-studio] .tpldialog p {margin:13px 0;line-height:1.5}
+html[data-studio] .tpldialog .tpl-dlg-field input {width:100%;height:38px;margin:0 0 15px}
+html[data-studio] .tpmenu {max-height: min(560px, calc(100vh - 20px));overflow-y:auto}
+
+html[data-studio] #lkTpl .tpm{opacity:1;z-index:4}

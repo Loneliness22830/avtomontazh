@@ -3,7 +3,7 @@
 Окремий процес розпізнавання. Тримає моделі в пам'яті між роликами,
 отримує команди (JSON-рядки) через stdin і повідомляє прогрес через stdout.
 """
-MODULE_VERSION = "122"          # має збігатися з версією app.py
+MODULE_VERSION = "123"          # має збігатися з версією app.py
 import json
 import os
 import re
@@ -253,8 +253,9 @@ def cmd_recognize(cid, a):
     # мова видна з тексту шматка: модель не вгадує її сама, а загальна настройка не повинна псувати пісню іншою мовою
     inside = E.lyrics_inside(a.get("lyrics", ""), start, duration)
     a = {**a, "language": E.pick_language(a.get("language", ""), inside)}
+    hint = E.lyrics_hint(a.get("lyrics", ""), start, duration)
     key = hashlib.md5(json.dumps([str(song), st.st_size, st.st_mtime, round(start, 2), round(duration, 2),
-                                  prof, a["language"], "voc9"]).encode()).hexdigest()
+                                  prof, a["language"], inside, hint, "voc10"]).encode()).hexdigest()
     E.CACHE_DIR.mkdir(parents=True, exist_ok=True)
     cache = E.CACHE_DIR / f"{key}.words.json"
     # відділений голос кешується окремо від моделі розпізнавання: зміна якості чи мови — без повторного відділення
@@ -307,7 +308,6 @@ def cmd_recognize(cid, a):
                "-vn", "-af", VOICE_FILTER, "-ac", "1", "-ar", "16000", str(audio)])
         env = []
     emit(id=cid, type="stage", stage="recognize", message="Розпізнаю слова…")
-    hint = E.lyrics_hint(a.get("lyrics", ""), start, duration)
     kw = dict(language=a["language"] or None, word_timestamps=True,
               beam_size=prof["beam"], best_of=1, temperature=[0.0, 0.2, 0.4],
               condition_on_previous_text=False, initial_prompt=hint or None,
@@ -315,7 +315,7 @@ def cmd_recognize(cid, a):
               no_speech_threshold=0.75)
     extra = dict(hallucination_silence_threshold=2.0,    # не вигадувати слова у програшах
                  language_detection_segments=4)           # мову визначати по кількох шматках, а не по першому
-    if mixed_lang(inside) and not a.get("language"):
+    if E.mixed_lyrics(inside) and not a.get("language"):
         extra["multilingual"] = True                      # укр. і англ. рядки в одній пісні — мова по кожному шматку
         emit(id=cid, type="progress", v=0.01, message="У тексті дві мови — розпізнаю кожен рядок своєю")
     lang = []
@@ -340,8 +340,9 @@ def cmd_recognize(cid, a):
                     out.append({"text": w.word.strip(), "s": round(w.start, 3), "e": round(w.end, 3),
                                 "p": round(float(getattr(w, "probability", 1.0) or 0), 2)})
             emit(id=cid, type="progress", v=min(1.0, seg.end / duration), message=seg.text.strip()[:120])
-        return out
+        return E.filter_asr_words(out, a["language"], inside)
     words = listen()
+    detected = lang[-1] if lang else None
     # голос є, а слів майже немає — модель збилася. Пробуємо без підказки, потім ще й без вирізання тиші
     for over in ({"initial_prompt": None}, {"initial_prompt": None, "vad_filter": False, "temperature": [0.2, 0.5, 0.8]}):
         if not E.heard_badly(words, env, duration):
@@ -351,6 +352,7 @@ def cmd_recognize(cid, a):
         worth = lambda ws: sum(max(0.05, min(1.0, w["p"])) for w in ws if len(E.norm(w["text"])) <= 30)
         if worth(again) > worth(words):
             words = again
+            detected=lang[-1] if lang else detected
     # голос є, а слів немає кілька секунд поспіль: дослухаємо саме ці місця окремо
     for a0, b0 in E.silent_holes(words, env, duration)[:4]:
         a1, b1 = max(0.0, a0 - 0.15), min(duration, b0 + 0.15)
@@ -358,12 +360,11 @@ def cmd_recognize(cid, a):
         part = E.CACHE_DIR / f"{key}.hole.wav"
         try:
             E.run([E.FFMPEG, "-y", "-v", "error", "-ss", f"{a1:.3f}", "-t", f"{b1 - a1:.3f}", "-i", str(audio), "-ac", "1", "-ar", "16000", str(part)])
-            # мова — та сама, що в усьому шматку: короткий уривок модель інакше «чує» англійською і перекладає
-            heard = "".join(w["text"] for w in words)
-            cyr = len(re.findall(r"[а-яіїєґё]", heard.lower())) > 0.6 * max(1, len(E.norm(heard)))
-            own = {"language": a.get("language") or ("uk" if cyr and lang[0] not in ("uk", "ru", "be", "bg", "sr", "mk") else lang[0])}
+            # Keep the language of the accepted full-clip pass, not a
+            # previous rejected attempt or an isolated hallucinated Cyrillic word.
+            own = {"language": a.get("language") or detected}
             if extra.get("multilingual"):
-                own["multilingual"] = False
+                own["language"] = None
             more = listen(part, initial_prompt=None, vad_filter=False, **own)
             more = [{**w, "s": round(w["s"] + a1, 3), "e": round(w["e"] + a1, 3)} for w in more if len(E.norm(w["text"])) <= 30]
             more = [w for w in more if a0 - 0.1 <= w["s"] < b0 - 0.05]
@@ -378,6 +379,7 @@ def cmd_recognize(cid, a):
             env = E.voice_envelope(audio)
         except Exception:
             env = []
+    words=E.filter_asr_words(words, a["language"], inside)
     cache.write_text(json.dumps({"words": words, "env": env}, ensure_ascii=False), encoding="utf-8")
     try:
         audio.unlink()

@@ -4,7 +4,7 @@ from core import *
 from library import *
 from production import *
 
-MODULE_VERSION = "122"
+MODULE_VERSION = "123"
 
 
 # ============================================================ черга роликів ==
@@ -95,9 +95,16 @@ def queue_restore(wait):
 def _queue_items(base, tpls, song):
     """Підготувати записи без запису в живу чергу; весь пакет додається разом."""
     items = []
+    presets=load_settings().get("presets") or {}
     for t in tpls:
         r = json.loads(json.dumps(base))
-        if t:
+        if isinstance(t,str) and t.startswith("m:"):
+            name=t[2:]
+            if name not in presets:raise ValueError("Особистий шаблон більше недоступний")
+            look={**LY.LYRIC_DEFAULTS,**presets[name]}
+            if r.get("format"):look["format"]=r["format"]
+            r["lyric"]=look
+        elif t:
             if t not in LY.TEMPLATES:
                 raise ValueError("Шаблон більше недоступний")
             look = {**(r.get("lyric") or {}), **LY.TEMPLATES[t]["look"], "template": t}
@@ -106,7 +113,7 @@ def _queue_items(base, tpls, song):
                     look[k] = r["lyric"][k]
             r["lyric"] = look
         items.append({"id": uuid.uuid4().hex[:8], "req": r, "status": "waiting", "error": "", "video": "",
-                      "title": Path(song["name"]).stem, "template": LY.TEMPLATES.get((r.get("lyric") or {}).get("template") or "star", {}).get("name", ""),
+                      "title": Path(song["name"]).stem, "template": t[2:] if isinstance(t,str) and t.startswith("m:") else LY.TEMPLATES.get((r.get("lyric") or {}).get("template") or "star", {}).get("name", ""),
                       "range": r.get("range"), "batch_auto": bool(r.get("batch_auto")), "added": time.time()})
     return items
 
@@ -155,7 +162,8 @@ def queue_batch_add(req):
     base.pop("range", None)
     base.pop("full", None)
     tpls = req.get("templates") or [None]
-    if not isinstance(tpls, list) or any(t is not None and t not in LY.TEMPLATES for t in tpls):
+    presets=load_settings().get("presets") or {}
+    if not isinstance(tpls,list) or any(t is not None and (not isinstance(t,str) or (t not in LY.TEMPLATES and not(t.startswith("m:") and t[2:] in presets))) for t in tpls):
         raise ValueError("Вибери доступний шаблон")
     tpls = list(dict.fromkeys(tpls))
     if len(selections) * len(tpls) > 500:

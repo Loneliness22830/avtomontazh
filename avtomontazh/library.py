@@ -2,7 +2,7 @@
 """Автомонтаж — Бібліотека пісень: папки, обкладинки, тексти, шаблони-приклади."""
 from core import *
 
-MODULE_VERSION = "122"
+MODULE_VERSION = "123"
 
 
 # ============================================================ бібліотека пісень з папки
@@ -401,6 +401,76 @@ def pick_folder():
 
 def lyric_look():
     return {**LY.LYRIC_DEFAULTS, **(load_settings().get("lyric") or {})}
+
+
+
+def _look_fields(raw):
+    if not isinstance(raw,dict):
+        raise ValueError("Некоректне оформлення")
+    return {k:v for k,v in raw.items() if k in LY.LYRIC_DEFAULTS or k=="format"}
+
+
+def edit_lyric_look(req):
+    """Save global defaults and, only in explicit template editing mode,
+    the named personal template in the same atomic settings transaction."""
+    from core import _save_settings
+    with SETTINGS_LOCK:
+        st=load_settings()
+        old=st.get("lyric") or {}
+        look={} if req.get("reset") else _look_fields(req.get("look") or {})
+        if not req.get("reset"):
+            t=look.get("template")
+            if t and t in LY.TEMPLATES and t!=old.get("template","star"):
+                look={**LY.TEMPLATES[t]["look"],**{k:v for k,v in look.items() if k!="theme"}}
+                keep=("logo_text","logo_speed","format","size","logo_img","logo_pos","logo_op","logo_size","grade","bg_media","bg_dim","bg_list","bg_every","bg_trans","particles","text_auto")
+                look={**{k:v for k,v in old.items() if k in keep},**look,"template":t}
+            else:look={**old,**look}
+        st["lyric"]=look
+        result={**LY.LYRIC_DEFAULTS,**look}
+        name=req.get("preset_edit")
+        if name:
+            pres=dict(st.get("presets") or {})
+            if name not in pres:raise ValueError("Цей шаблон вже видалено")
+            pres[name]=_look_fields(result)
+            st["presets"]=pres
+        _save_settings(st)
+        return {"ok":True,"look":result,"edited":name or ""}
+
+
+def manage_presets(req):
+    """Personal templates only; the factory catalogue remains usable by
+    old projects. Listing is read-only; changes are serialized with defaults."""
+    from core import _save_settings
+    with SETTINGS_LOCK:
+        st=load_settings();pres=dict(st.get("presets") or {})
+        dirty=False;created=""
+        if req.get("save"):
+            name=str(req["save"]).strip()[:40]
+            if not name:raise ValueError("Вкажи назву шаблону")
+            if req.get("create") and name in pres:raise ValueError("Шаблон з такою назвою вже існує")
+            look=_look_fields(req["look"]) if "look" in req else {**LY.LYRIC_DEFAULTS,**(st.get("lyric") or {})}
+            if look.get("template") and look["template"] not in LY.TEMPLATES:raise ValueError("Невідомий базовий шаблон")
+            pres[name]=_look_fields(look);dirty=True;created=name
+        elif req.get("delete"):
+            if req["delete"] in pres:pres.pop(req["delete"]);dirty=True
+        elif req.get("rename"):
+            old=req["rename"];new=str(req.get("to") or "").strip()[:40]
+            if not new or old not in pres:raise ValueError("Вкажи нову назву")
+            if new in pres and new!=old:raise ValueError(f"Набір «{new}» уже є")
+            pres={(new if k==old else k):v for k,v in pres.items()};dirty=True;created=new
+        elif req.get("duplicate"):
+            old=req["duplicate"]
+            if old not in pres:raise ValueError("Такого шаблону немає")
+            base=old[:29]+" (копія)";new=base;n=2
+            while new in pres:new=f"{base} {n}";n+=1
+            pres[new]=json.loads(json.dumps(pres[old]));dirty=True;created=new
+        elif req.get("apply"):
+            name=req["apply"]
+            if name not in pres:raise ValueError("Такого шаблону немає")
+            st["lyric"]=dict(pres[name]);dirty=True
+        if dirty:
+            st["presets"]=pres;_save_settings(st)
+        return {"ok":True,"presets":sorted(pres),"look":{**LY.LYRIC_DEFAULTS,**(st.get("lyric") or {})},"looks":pres,"name":created}
 
 
 PREVIEW_LOCK = threading.Lock()

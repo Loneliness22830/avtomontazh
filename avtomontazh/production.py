@@ -4,7 +4,7 @@ from core import *
 from core import _save_settings
 from library import *
 
-MODULE_VERSION = "122"
+MODULE_VERSION = "123"
 
 
 def run_lyric(req):
@@ -388,13 +388,15 @@ def _list_outputs():
             _thumb_later(f, th, st)
             th = None
         pf = project_file(f)
-        tpl, fmt, _ = _proj_meta(pf)
+        tpl, fmt, source_song = _proj_meta(pf)
         out.append({"title": f.stem, "path": str(f), "folder": str(f.parent), "time": st.st_mtime,
                     "published": pubs.get(str(f), ""), "note": notes.get(str(f), ""),
                     "review_state": "pub" if pubs.get(str(f)) else "start" if review.get(str(f.resolve())) else "unpub",
                     "size": st.st_size, "video": f"/media/{register_file(f, 'result')}",
                     "thumb": f"/media/{register_file(th, 'thumb')}" if th else "",
-                    "has8d": E.eight_d_path(f).exists(), "editable": pf.exists(), "template": tpl, "format": fmt})
+                    "has8d": E.eight_d_path(f).exists(), "editable": pf.exists(), "template": tpl, "format": fmt,
+                    "song_id": song_id(Path(source_song)) if isinstance(source_song,str) and source_song else "",
+                    "song_name": Path(source_song).stem if isinstance(source_song,str) and source_song else ""})
     out.sort(key=lambda x: -x["time"])
     return out[:300]
 
@@ -407,6 +409,30 @@ def output_review_state(path):
     st = load_settings()
     key = str(f)
     return "pub" if (st.get("published") or {}).get(key) else "start" if (st.get("video_review") or {}).get(key) else "unpub"
+
+
+
+def finish_output_song(path):
+    """Finish the *exact* song used by an unpublished video. Do not guess
+    by the video title and never move or delete any files."""
+    f=Path(path).resolve()
+    if output_review_state(f)!="unpub" or f.parent.name in ("На завантаження","Підсумки року"):
+        raise ValueError("Ролик має бути у вкладці «Не викладено»")
+    _,_,source=_proj_meta(project_file(f))
+    if not isinstance(source,str) or not source:
+        raise ValueError("Не знайдено джерело пісні у проєкті")
+    sid=song_id(Path(source))
+    lib=scan_library()
+    row=next((x for x in lib["songs"] if x["id"]==sid),None)
+    already=next((x for x in lib["done"]+lib["gone"] if x["id"]==sid),None)
+    if already:
+        return {"ok":True,"n":0,"already":True,"song_id":sid,**lib}
+    if not row:
+        raise ValueError("Пісні з цього проєкту зараз немає в бібліотеці")
+    if songs_done([sid],True)!=1:
+        raise ValueError("Пісня вже недоступна")
+    outputs_changed()
+    return {"ok":True,"n":1,"song_id":sid,**scan_library()}
 
 
 def mark_new_output(path):

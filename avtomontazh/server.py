@@ -8,7 +8,7 @@ from extras import *
 from rqueue import *
 from updates import updates_state, updates_action, work_left
 
-MODULE_VERSION = "122"
+MODULE_VERSION = "123"
 
 
 def _desk():
@@ -436,7 +436,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": True, "balloon": msg, "busy": busy, "hidden": TRAY["hidden"],
                                        "quit": TRAY.get("quitting", False)}, ascii_only=True)
             if u.path == "/api/ui_state":                 # вікно щось запам'ятало — тримаємо копію у файлі
-                ui_state_put(self.read_json().get("d") or {})
+                r = self.read_json()
+                ui_state_put(r.get("d") or {}, r.get("r"))
                 return self.send_json({"ok": True})
             if u.path == "/api/host":                     # власне вікно програми чекає на вказівки
                 return self.send_json(host_poll(self.read_json()), ascii_only=True)
@@ -497,23 +498,7 @@ class Handler(BaseHTTPRequestHandler):
                     keep["lyrics_src"] = req.get("lyrics_src") or None
                 return self.send_json({"ok": True, "data": save_song_data(sid, **keep)})
             if u.path == "/api/lyric_look":
-                req = self.read_json()
-                look = {} if req.get("reset") else {k: v for k, v in (req.get("look") or {}).items()
-                                                     if k in LY.LYRIC_DEFAULTS or k == "format"}
-                if not req.get("reset"):
-                    old = load_settings().get("lyric") or {}
-                    t = look.get("template")
-                    if t and t in LY.TEMPLATES and t != old.get("template", "star"):
-                        # новий шаблон — беремо його налаштування (тему, ефекти), напис і формат лишаємо свої
-                        look = {**LY.TEMPLATES[t]["look"], **{k: v for k, v in look.items() if k != "theme"}}
-                        look = {**{k: v for k, v in old.items() if k in ("logo_text", "logo_speed", "format", "size", "logo_img",
-                                                                         "logo_pos", "logo_op", "logo_size", "grade", "bg_media", "bg_dim", "bg_list", "bg_every", "bg_trans",
-                                                                         "particles", "text_auto")},
-                                **look, "template": t}
-                    else:
-                        look = {**old, **look}
-                set_setting("lyric", look)
-                return self.send_json({"ok": True, "look": lyric_look()})
+                return self.send_json(edit_lyric_look(self.read_json()))
             if u.path == "/api/remote":                      # Н30: телефон як пульт
                 import remote as RM
                 r = self.read_json()
@@ -582,6 +567,8 @@ class Handler(BaseHTTPRequestHandler):
                 if r.get("confirm") is True:
                     return self.send_json(review_output(r.get("path", "")))
                 return self.send_json({"ok": True, "review_state": output_review_state(r.get("path", ""))})
+            if u.path == "/api/outputs/song_done":
+                return self.send_json(finish_output_song(self.read_json().get("path","")))
             if u.path == "/api/outputs/bulk":                # Н66/Н67: кілька роликів разом
                 r = self.read_json()
                 paths = [x for x in (r.get("paths") or []) if isinstance(x, str)]
@@ -612,34 +599,7 @@ class Handler(BaseHTTPRequestHandler):
                     make_backup()
                 return self.send_json({"ok": True, "items": list_backups()})
             if u.path == "/api/presets":
-                r = self.read_json()
-                pres = load_settings().get("presets") or {}
-                if r.get("save"):
-                    pres[r["save"].strip()[:40]] = {k: v for k, v in lyric_look().items() if not k.startswith("_")}
-                elif r.get("delete"):
-                    pres.pop(r["delete"], None)
-                elif r.get("rename"):                                       # Н81
-                    new = str(r.get("to") or "").strip()[:40]
-                    if not new or r["rename"] not in pres:
-                        raise ValueError("Вкажи нову назву")
-                    if new in pres and new != r["rename"]:
-                        raise ValueError(f"Набір «{new}» уже є")
-                    pres = {(new if k == r["rename"] else k): v for k, v in pres.items()}
-                elif r.get("duplicate"):
-                    if r["duplicate"] not in pres:
-                        raise ValueError("Такого набору немає")
-                    base, n = r["duplicate"][:32] + " (копія)", 2
-                    new = base
-                    while new in pres:
-                        new = f"{base} {n}"
-                        n += 1
-                    pres[new] = json.loads(json.dumps(pres[r["duplicate"]]))
-                elif r.get("apply"):
-                    if r["apply"] not in pres:
-                        raise ValueError("Такого набору немає")
-                    set_setting("lyric", pres[r["apply"]])
-                set_setting("presets", pres)
-                return self.send_json({"ok": True, "presets": sorted(pres), "look": lyric_look(), "looks": pres})
+                return self.send_json(manage_presets(self.read_json()))
             if u.path == "/api/prefs":                      # налаштування програми (назви файлів, папки…)
                 r = self.read_json()
                 for k in ("name_pattern", "upload_dir_on", "cache_limit_gb", "lead_in", "folder_pattern", "ui_theme", "make_cover", "show_short", "lyrics_auto"):

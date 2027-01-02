@@ -3,7 +3,7 @@
 Рушій автомонтажу (без вікна): розпізнавання пісні, фрази, стилі й анімації тексту,
 монтаж кількох відео з переходами, прев'ю-проксі та фінальний експорт через FFmpeg.
 """
-MODULE_VERSION = "122"          # має збігатися з версією app.py
+MODULE_VERSION = "123"          # має збігатися з версією app.py
 import difflib
 import hashlib
 import json
@@ -273,12 +273,14 @@ def fake_words(duration, lyrics):
     return words
 
 
-def recognize(song, start, duration, model="medium", language="uk", lyrics="",
+def recognize(song, start, duration, model="medium", language="", lyrics="",
               separate=True, log=print, fresh=False, progress=None, stage=None):
     """Повертає список слів з таймінгами (відносно start). Результат кешується."""
     st = Path(song).stat()
+    inside = lyrics_inside(lyrics, start, duration)
+    language = pick_language(language, inside)
     key = hashlib.md5(json.dumps([str(song), st.st_size, st.st_mtime, round(start, 2),
-                                  round(duration, 2), model, language, separate]).encode()).hexdigest()
+                                  round(duration, 2), model, language, separate, inside, "asr10"]).encode()).hexdigest()
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     cache = CACHE_DIR / f"{key}.words.json"
     if os.environ.get("AVT_FAKE_ASR"):
@@ -304,7 +306,7 @@ def recognize(song, start, duration, model="medium", language="uk", lyrics="",
     if stage:
         stage("recognize")
     prompt = " ".join(lyrics.split())[:200]
-    words = transcribe(audio, model, language, prompt, separate, log, progress, duration)
+    words = filter_asr_words(transcribe(audio, model, language, prompt, separate, log, progress, duration), language, inside)
     cache.write_text(json.dumps(words, ensure_ascii=False), encoding="utf-8")
     try:
         audio.unlink()
@@ -532,31 +534,101 @@ def lyrics_inside(text, start, duration):
     return clean_lyrics_text(text)
 
 
-def lyrics_language(text):
-    """Мова тексту за літерами: uk, ru або порожньо, якщо певності немає чи рядки різними мовами."""
-    t = (text or "").lower()
-    cyr = len(re.findall(r"[а-яіїєґё]", t))
-    lat = len(re.findall(r"[a-z]", t))
-    if cyr < 25 or lat > 0.08 * cyr:
-        return ""
-    uk, ru = len(re.findall(r"[іїєґ]", t)), len(re.findall(r"[ыэъё]", t))
-    return "uk" if uk >= 3 and uk > 4 * ru else "ru" if ru >= 3 and ru > 4 * uk else ""
-
-
+# English recognition requires words, not just Latin letters: Polish,
+# German, Spanish and French also use the Latin alphabet.
+_EN_MARKERS = set("i you your yours me my mine we our they their them he she his her it its the and but when where what why how who which with without from into over under through never ever always still just can could would should will might must don't can't won't isn't aren't not am is was were are have has had been did does".split())
+_CYR_RE = re.compile(r"[а-яіїєґё]", re.I)
+_LAT_RE = re.compile(r"[a-z]", re.I)
 CYR_LANGS = {"uk", "ru", "be", "bg", "sr", "mk", "kk"}
 
 
+def mixed_lyrics(text):
+    t = clean_lyrics_text(text)
+    cyr, lat = len(_CYR_RE.findall(t)), len(_LAT_RE.findall(t))
+    return min(cyr, lat) >= 8 and min(cyr, lat) >= .15 * (cyr + lat)
+
+
+def lyrics_language(text):
+    """Conservative language evidence in the lyric text, not a guess from its alphabet."""
+    t = clean_lyrics_text(text).lower().replace("’", "'")
+    cyr, lat = len(_CYR_RE.findall(t)), len(_LAT_RE.findall(t))
+    if mixed_lyrics(t):
+        return ""
+    if cyr >= 12 and lat <= .08 * cyr:
+        uk, ru = len(re.findall(r"[іїєґ]", t)), len(re.findall(r"[ыэъё]", t))
+        return "uk" if uk >= 2 and uk > 4 * ru else "ru" if ru >= 2 and ru > 4 * uk else ""
+    if lat >= 8 and cyr <= .08 * lat:
+        tokens = re.findall(r"[a-z]+(?:'[a-z]+)?", t)
+        hits = [w for w in tokens if w in _EN_MARKERS]
+        distinct = set(hits)
+        # Short lines (e.g. "I ... you") only count with English-specific
+        # pronouns/contractions; never equate every Latin text with English.
+        strong = distinct & {"you", "your", "my", "the", "with", "don't", "can't", "won't", "we", "they", "she", "he", "what", "where"}
+        if len(distinct) >= 2 and strong and len(hits) >= max(2, len(tokens) * .19) and len(tokens) >= 3:
+            return "en"
+    return ""
+
+
 def pick_language(chosen, inside):
-    """Мова розпізнавання. Вибір у налаштуваннях діє на всі пісні, тому рядки шматка головніші: якщо літери тексту
-    йому суперечать, береться мова тексту, а коли її не видно напевно — модель визначає сама (порожній рядок)."""
-    t = (inside or "").lower()
-    cyr, lat = len(re.findall(r"[а-яіїєґё]", t)), len(re.findall(r"[a-z]", t))
-    own = lyrics_language(inside)
-    if not chosen or cyr + lat < 25:
-        return chosen or own
-    if chosen in CYR_LANGS:
-        return "" if lat > 0.2 * (cyr + lat) else chosen
-    return own if cyr > 0.2 * (cyr + lat) else chosen
+    """A reliable sung-text language beats the global preference; ambiguous
+    Latin texts fall back to detection rather than being declared English."""
+    t = clean_lyrics_text(inside)
+    own = lyrics_language(t)
+    if mixed_lyrics(t):
+        return ""
+    if own:
+        return own
+    cyr, lat = len(_CYR_RE.findall(t)), len(_LAT_RE.findall(t))
+    if not chosen or cyr + lat < 15:
+        return chosen or ""
+    if chosen in CYR_LANGS and lat > .2 * (cyr + lat):
+        return ""
+    if chosen not in CYR_LANGS and cyr > .2 * (cyr + lat):
+        return ""
+    return chosen
+
+
+# Exact stock outro sentences that Whisper may insert into instrumental
+# passages. Do not remove ordinary words or lines present in the reference.
+_ASR_OUTROS = tuple(tuple(x.split()) for x in (
+    "дякую за перегляд", "спасибо за просмотр", "thanks for watching",
+    "thank you for watching", "дякуємо за перегляд"
+))
+
+
+def filter_asr_words(words, language="", reference=""):
+    """Remove canned hallucinations and Cyrillic intrusions when English is
+    explicitly selected or supported by the provided text. Preserve timings,
+    user-supplied bilingual lyrics and actual matching outro lines."""
+    ref = [norm(t["text"]) for t in parse_lyrics(reference or "")]
+    refset = set(ref)
+    en_only=language=="en" and not mixed_lyrics(reference)
+    def in_reference(seq):
+        return any(ref[j:j+len(seq)] == list(seq) for j in range(max(0, len(ref)-len(seq)+1)))
+    out = []
+    for w in words or []:
+        text = w.get("text", "")
+        token = norm(text)
+        if not token:
+            continue
+        if en_only and _CYR_RE.search(text) and not _LAT_RE.search(text) and token not in refset:
+            continue
+        out.append(w)
+    norms = [norm(w.get("text", "")) for w in out]
+    kept, i = [], 0
+    while i < len(out):
+        drop = 0
+        for seq in _ASR_OUTROS:
+            if norms[i:i+len(seq)] != list(seq) or in_reference(seq):
+                continue
+            part = out[i:i+len(seq)]
+            if all(float(b["s"]) - float(a["e"]) <= 1.5 for a,b in zip(part, part[1:])):
+                drop = len(seq);break
+        if drop:
+            i += drop
+        else:
+            kept.append(out[i]);i += 1
+    return kept
 
 
 def lyrics_hint(text, start, duration):

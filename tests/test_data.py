@@ -12,6 +12,62 @@ core.E.DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 
 class Data(unittest.TestCase):
+    def test_asr_language_and_hallucination_filter(self):
+        E=core.E
+        english="I found my keys and you have the map."
+        self.assertEqual(E.pick_language("",english),"en")
+        self.assertEqual(E.pick_language("uk",english),"en")
+        self.assertEqual(E.pick_language("uk","Bonjour, je suis dans la ville"),"")
+        self.assertEqual(E.pick_language("pl","To jest piękny dzień w mieście"),"pl")
+        self.assertEqual(E.pick_language("en","I see your map // Я бачу твою карту"),"en")
+        mixed=english+"\nЯ бачу карту і я йду до міста"
+        self.assertEqual(E.pick_language("en",mixed),"")
+        def ws(text):return [{"text":w,"s":i*.3,"e":i*.3+.25,"p":.9} for i,w in enumerate(text.split())]
+        sample=ws("I found my keys Дякую за перегляд! and the map")
+        self.assertEqual([x["text"] for x in E.filter_asr_words(sample,"en",english)],["I","found","my","keys","and","the","map"])
+        self.assertEqual(E.filter_asr_words(ws("Дякую за перегляд!"),"", ""),[])
+        self.assertEqual(E.filter_asr_words(ws("Дякую за перегляд!"),"uk","Дякую за перегляд!"),ws("Дякую за перегляд!"))
+        self.assertEqual(E.filter_asr_words(ws("I бачу карту"),"",mixed),ws("I бачу карту"))
+        self.assertEqual(E.filter_asr_words(ws("Thank you for your help"),"en",""),ws("Thank you for your help"))
+        self.assertEqual(E.filter_asr_words(ws("Thank you for watching"),"en","Thank you for watching"),ws("Thank you for watching"))
+
+    def test_ui_state_revisions(self):
+        stamp=int(time.time()*1000)
+        core.ui_state_put({"avt_persist_test":"new"},{"avt_persist_test":stamp+3})
+        core.ui_state_put({"avt_persist_test":"old"},{"avt_persist_test":stamp+2})
+        self.assertEqual(core.ui_state()["d"]["avt_persist_test"],"new")
+        core.ui_state_put({"avt_persist_test":None},{"avt_persist_test":stamp+4})
+        core.ui_state_put({"avt_persist_test":"stale"},{"avt_persist_test":stamp+3})
+        self.assertNotIn("avt_persist_test",core.ui_state()["d"])
+        core._UIS["d"]=None
+        self.assertEqual(core.ui_state()["r"]["avt_persist_test"],stamp+4)
+        self.assertNotIn("avt_persist_test",core.ui_state()["d"])
+
+    def test_template_autosave_and_personal_queue(self):
+        from unittest.mock import patch
+        old=core.load_settings()
+        try:
+            L.manage_presets({"save":"Fixture","create":True,"look":{"template":"star","size":1.1}})
+            before=core.SETTINGS_FILE.read_bytes()
+            with patch.object(core,"_save_settings",side_effect=AssertionError("read writes settings")):
+                self.assertIn("Fixture",L.manage_presets({"list":True})["presets"])
+            self.assertEqual(core.SETTINGS_FILE.read_bytes(),before)
+            L.manage_presets({"apply":"Fixture"})
+            L.edit_lyric_look({"look":{"size":1.35},"preset_edit":"Fixture"})
+            self.assertEqual(L.manage_presets({"list":True})["looks"]["Fixture"]["size"],1.35)
+            self.assertEqual(L.lyric_look()["size"],1.35)
+            with self.assertRaises(ValueError):L.manage_presets({"save":"Fixture","create":True})
+            self.assertEqual(L.manage_presets({"rename":"Fixture","to":"Renamed"})["name"],"Renamed")
+            copy=L.manage_presets({"duplicate":"Renamed"})["name"]
+            items=Q._queue_items({"format":"square","lyric":{"template":"star"}},["m:"+copy],{"name":"test.wav"})
+            self.assertEqual(items[0]["req"]["lyric"]["size"],1.35)
+            self.assertEqual(items[0]["req"]["lyric"]["format"],"square")
+            L.manage_presets({"delete":copy})
+            self.assertNotIn(copy,L.manage_presets({"list":True})["presets"])
+            self.assertEqual(items[0]["req"]["lyric"]["size"],1.35)
+        finally:
+            with core.SETTINGS_LOCK:core._save_settings(old)
+
     def test_locked_song_is_not_wiped(self):
         L.save_song_data("aa", lyrics="мій текст")
         real, n = Path.read_text, [0]
