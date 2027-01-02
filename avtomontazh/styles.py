@@ -7,7 +7,7 @@ import random
 
 import engine as E
 
-MODULE_VERSION = "120"
+MODULE_VERSION = "121"
 
 
 def cuts(phrases):
@@ -74,9 +74,9 @@ class Pen:
     def w_big(self, s, size):
         return (self.mb.width(s, size) if self.mb else len(s) * size * 0.5) * self.sx / 100
 
-    def ev(self, layer, a, b, txt):
+    def ev(self, layer, a, b, txt, owner=None):
         if b - a > 0.015:
-            self.L.append(self.X.ev(layer, a, b, txt))
+            self.L.append(self.X.ev(layer, a, b, txt, owner=owner))
 
     def shape(self, layer, a, b, color, path, x=0, y=0, tags=""):
         self.ev(layer, a, b, f"{{\\an7\\pos({x:.0f},{y:.0f})\\bord0\\shad0\\1c{self.col(color)}{tags}\\p1}}{path}{{\\p0}}")
@@ -631,6 +631,7 @@ def laptop_phrases(L, info, phrases, total, W, H, st, T, dark, light, seed, intr
         return a, bl * V.k * 1.15
 
     ease = lambda x: 1 - (1 - x) ** 3 * math.cos(x * 2.2)   # пружно: швидко рушає й м'яко стає
+    has_motion = any(E.phrase_motion(ph) for ph in phrases)
     marks = [intro] + [ph["start"] for ph in phrases] + [T1]
     for m in range(len(marks) - 1):                         # відрізок m: поточний рядок m−1 (0 — ще до пісні)
         a, b, cur = marks[m], marks[m + 1], m - 1
@@ -640,6 +641,9 @@ def laptop_phrases(L, info, phrases, total, W, H, st, T, dark, light, seed, intr
         off0 = rows[cur - 1][0] if cur > 0 else rows[0][0] - .10
         go = min(.52, (b - a) * .9) if abs(off1 - off0) > 1e-4 else 0
         for j in range(max(0, cur - 3), min(len(rows), cur + 7)):
+            motion = E.phrase_motion(phrases[j])
+            if (j < cur and "exit" in motion) or (j > cur and "enter" in motion):
+                continue
             y0, ln = rows[j]
             late = min(.16, max(0, j - cur) * .035) if go > .4 else 0      # нижні рядки рушають трохи пізніше
             n, on = 0, j == cur
@@ -662,6 +666,10 @@ def laptop_phrases(L, info, phrases, total, W, H, st, T, dark, light, seed, intr
 
                 def put(t0, t1, va, vb, aa, ab, ba, bb, ghost=1.0, layer=5):
                     """Один відрізок руху: рядок їде від va до vb, прозорість aa→ab."""
+                    if "exit" in motion:
+                        t1 = min(t1, phrases[j]["_end"])
+                    if "enter" in motion and t0 < phrases[j]["start"] - .005:
+                        return
                     if t1 - t0 < .008 or max(aa, ab) < .02:
                         return
                     (xa, ya), (xb, yb) = S.at(ua, va), S.at(ua, vb)
@@ -678,7 +686,7 @@ def laptop_phrases(L, info, phrases, total, W, H, st, T, dark, light, seed, intr
                     else:
                         body = plain
                     P.ev(layer, t0, t1, f"{{\\an4{pos}{S.rot}\\fn{fam}{S.font(size, px)}\\q2\\bord0\\shad0\\1c{X.col(white)}{al(aa)}\\blur{ba:.1f}"
-                                        + (f"\\t({chg})" if chg else "") + f"}}{body}")
+                                        + (f"\\t({chg})" if chg else "") + f"}}{body}", owner=j if has_motion else None)
                 if not go:
                     put(a, b, v(off1), v(off1), a1, a1, l1, l1)
                     continue

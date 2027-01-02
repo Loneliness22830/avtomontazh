@@ -335,3 +335,82 @@ html[data-studio].studio-editing .nav .navi :is(.nbadge,.cnt){
     pointer-events:none;box-sizing:border-box;z-index:2
   }
 }
+
+/* Inspector 1.3: readable selection context, compact tabs and scannable cards. */
+html[data-studio] #studioInspector .studio-inshead{padding:12px 13px 10px}
+html[data-studio] #studioInspector .studio-inshead b{font-size:15px}
+html[data-studio] #studioSelection{font-size:10px;color:var(--tx2);white-space:nowrap}
+html[data-studio] .studio-selected{margin:9px 10px 0;padding:9px 10px;border:1px solid var(--studio-border);border-left:3px solid var(--ac);background:var(--studio-inset);border-radius:8px;flex:none;min-width:0}
+html[data-studio] .studio-selected-top{display:flex;align-items:center;justify-content:space-between;gap:5px;color:var(--tx2);font-size:10px;letter-spacing:.32px}
+html[data-studio] #studioSelTime{font:600 11px ui-monospace,Consolas,monospace;color:var(--tx);letter-spacing:0;white-space:nowrap}
+html[data-studio] #studioSelText{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;font-size:13px;line-height:1.35;margin-top:4px;color:var(--tx)}
+html[data-studio] #studioInspector .tabs{margin:10px 10px 4px!important;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;overflow:visible!important;padding:3px!important}
+html[data-studio] #studioInspector .tabs button{min-width:0!important;white-space:nowrap;padding:0 3px!important;font-size:11.5px!important;height:32px!important}
+html[data-studio] #studioInspector .tabs button.hidden{display:none!important}
+html[data-studio] #studioInspector .pane{padding:8px 10px 16px!important;overflow-x:hidden;scrollbar-width:thin;will-change:auto!important}
+html[data-studio] #studioInspector .pane > .hint{line-height:1.5;color:var(--tx2)}
+html[data-studio] .studio-insintro{display:flex;flex-direction:column;gap:4px;margin:2px 1px 10px;color:var(--tx2);font-size:12px;line-height:1.45}
+html[data-studio] .studio-insintro b{color:var(--tx);font-size:14px;font-weight:650}
+html[data-studio] .studio-insintro.small{font-size:11px;margin-top:8px}
+html[data-studio] .studio-ins-empty{border:1px dashed var(--studio-border);padding:16px 12px;border-radius:9px;color:var(--tx2);font-size:12px;text-align:center;line-height:1.5}
+html[data-studio] .studio-ins-group{border:1px solid var(--studio-border-soft);background:var(--studio-inset);border-radius:9px;margin:0 0 8px;overflow:hidden}
+html[data-studio] .studio-ins-group>summary{display:flex;align-items:center;justify-content:space-between;gap:6px;cursor:pointer;list-style:none;padding:10px 11px;min-height:44px;user-select:none}
+html[data-studio] .studio-ins-group>summary::-webkit-details-marker{display:none}
+html[data-studio] .studio-ins-group>summary::before{display:none!important}
+html[data-studio] .studio-ins-group>summary>span{display:flex;flex-direction:column;gap:3px;min-width:0}
+html[data-studio] .studio-ins-group>summary b{font-size:13px;font-weight:650;color:var(--tx)}
+html[data-studio] .studio-ins-group>summary small{font-size:10.5px;color:var(--tx2);line-height:1.3;font-weight:400}
+html[data-studio] .studio-ins-group>summary i{width:7px;height:7px;border-bottom:2px solid var(--tx2);border-right:2px solid var(--tx2);transform:rotate(-45deg);margin:0 4px;flex:none}
+html[data-studio] .studio-ins-group[open]>summary i{transform:rotate(45deg)}
+html[data-studio] .studio-ins-group[open]>summary{border-bottom:1px solid var(--studio-border-soft)}
+html[data-studio] .studio-ins-group-body{padding:2px 10px 6px;min-width:0}
+html[data-studio] .studio-ins-group-body>.f{margin:0!important;padding:9px 0;border-bottom:1px solid var(--studio-border-soft);min-width:0}
+html[data-studio] .studio-ins-group-body>.f:last-child{border-bottom:0}
+html[data-studio] .studio-ins-group-body>.sec{display:none}
+html[data-studio] .studio-ins-group-body .lab{font-size:12px;color:var(--tx2)}
+html[data-studio] .studio-ins-group-body .opt{gap:6px!important;padding:8px 0!important;min-width:0;flex-wrap:wrap;align-items:center}
+html[data-studio] .studio-ins-group-body .opt>span:first-child{font-size:12px;line-height:1.4;flex:1 1 120px;min-width:0;overflow-wrap:anywhere}
+html[data-studio] .studio-ins-group-body .opt>span.sp{flex:1 0 3px!important;min-width:0!important}
+html[data-studio] .studio-ins-group-body .opt>input[type=range]{flex:1 1 102px!important;min-width:68px;max-width:100%!important}
+html[data-studio] .studio-ins-group-body .opt>select,html[data-studio] .studio-ins-group-body .opt>input[type=text]{max-width:100%;width:min(100%,170px);min-width:85px;height:33px}
+html[data-studio] .studio-ins-group-body .opt>.exb{flex:none}
+html[data-studio] .studio-ins-group-body .opt>.bgopt{min-width:0}
+html[data-studio] .studio-ins-group-body .bgh{flex-wrap:wrap;gap:5px}
+html[data-studio] #studioInspector #eOpts{margin-top:0!important;border:0!important;background:transparent!important;padding:0!important}
+html[data-studio] #studioInspector #eTpl{padding:7px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:5px}
+html[data-studio] #studioInspector #eTpl button{min-width:0;white-space:normal;line-height:1.3;min-height:32px;padding:5px 7px;font-size:11px}
+html[data-studio] #studioInspector #eThemes{padding:7px 0}
+html[data-studio] .studio-motion-card{border:1px solid var(--studio-border);border-radius:10px;margin-bottom:9px;padding:11px;background:var(--studio-inset);display:flex;flex-direction:column;gap:7px}
+html[data-studio] .studio-motion-card header{display:flex;align-items:center;gap:9px;margin-bottom:2px}
+html[data-studio] .studio-motion-card header i{background:var(--phase);width:9px;height:24px;border-radius:3px;flex:none}
+html[data-studio] .studio-motion-card header div{display:flex;flex-direction:column;gap:2px}
+html[data-studio] .studio-motion-card header b{font-size:14px;color:var(--tx);font-weight:650}
+html[data-studio] .studio-motion-card header small,html[data-studio] .studio-motion-label,html[data-studio] .studio-motion-duration label{font-size:11px;color:var(--tx2)}
+html[data-studio] .studio-motion-card select{width:100%;height:36px;padding:5px 8px}
+html[data-studio] .studio-motion-duration{display:flex;align-items:center;justify-content:space-between;gap:8px}
+html[data-studio] .studio-motion-duration>div{display:flex;align-items:center;gap:6px;color:var(--tx2);font-size:11px}
+html[data-studio] .studio-motion-duration input{width:79px;text-align:right;height:30px;padding:4px 7px;font-family:ui-monospace,Consolas,monospace}
+html[data-studio] .studio-motion-duration input:disabled{opacity:.45}
+html[data-studio] .studio-motion-demo{height:40px;border:1px dashed var(--studio-border);border-radius:6px;display:grid;place-items:center;overflow:hidden}
+html[data-studio] .studio-motion-demo span{color:var(--tx);font-size:17px;font-weight:700;letter-spacing:.25px;transform-origin:center}
+html[data-studio] .studio-motion-actions{display:grid;grid-template-columns:1fr 1.25fr;gap:6px}
+html[data-studio] .studio-motion-actions button{justify-content:center;min-width:0;min-height:30px;padding:4px 5px;font-size:11px}
+html[data-studio] .studio-motion-actions .studio-apply-motion{border-color:color-mix(in srgb,var(--phase) 38%,var(--studio-border));background:color-mix(in srgb,var(--phase) 8%,var(--studio-inset))}
+html[data-studio] .studio-motion-jump{font-size:11px;padding:3px 8px;height:27px;white-space:nowrap}
+html[data-studio] .studio-tlhead .studio-legend{display:flex;align-items:center}
+@media(max-width:1050px){html[data-studio] .studio-tlhead .studio-legend{display:none}}
+/* Both phase controls fit in a typical inspector without a long scroll. */
+html[data-studio] .studio-motion-card{padding:9px;gap:5px;margin-bottom:7px}
+html[data-studio] .studio-motion-card header div{flex:1;min-width:0}
+html[data-studio] .studio-motion-card header button{font-size:10.5px;min-height:27px;padding:4px 6px;white-space:nowrap}
+html[data-studio] .studio-motion-card header i{height:22px}
+html[data-studio] .studio-motion-card select{height:33px}
+html[data-studio] .studio-motion-card .studio-motion-label{display:none}
+html[data-studio] .studio-motion-duration{justify-content:flex-start;gap:5px}
+html[data-studio] .studio-motion-duration input{width:62px;height:29px;padding:4px}
+html[data-studio] .studio-motion-duration>div{gap:4px}
+html[data-studio] .studio-motion-duration>.studio-apply-motion{margin-left:auto;min-height:29px;padding:4px 6px;font-size:10.5px;white-space:nowrap;border-color:color-mix(in srgb,var(--phase) 42%,var(--studio-border));background:color-mix(in srgb,var(--phase) 9%,var(--studio-inset))}
+html[data-studio] .studio-motion-demo{height:34px;display:flex;align-items:center;justify-content:center;gap:12px}
+html[data-studio] .studio-motion-demo small{color:var(--tx2);font-size:10px}
+html[data-studio] .studio-motion-demo span{font-size:14px}
+html[data-studio] #tMotion>.studio-insintro{margin-bottom:7px}

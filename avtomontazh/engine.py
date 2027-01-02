@@ -3,7 +3,7 @@
 Рушій автомонтажу (без вікна): розпізнавання пісні, фрази, стилі й анімації тексту,
 монтаж кількох відео з переходами, прев'ю-проксі та фінальний експорт через FFmpeg.
 """
-MODULE_VERSION = "120"          # має збігатися з версією app.py
+MODULE_VERSION = "121"          # має збігатися з версією app.py
 import difflib
 import hashlib
 import json
@@ -1623,6 +1623,135 @@ def write_ass(phrases, style, W, H, path, total=0.0):
     Path(path).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+# Phase transitions are independent of word timings and the global template.
+MOTION_KINDS = ("auto", "none", "fade", "blur", "zoom")
+
+
+def phrase_motion(ph):
+    raw = ph.get("motion")
+    if not isinstance(raw, dict):
+        return {}
+    out = {}
+    for side in ("enter", "exit"):
+        kind = raw.get(side)
+        if kind not in MOTION_KINDS or kind == "auto":
+            continue
+        out[side] = kind
+        if kind != "none":
+            try:
+                ms = int(float(raw.get(side + "_ms", 300)))
+            except (ValueError, TypeError, OverflowError):
+                ms = 300
+            out[side + "_ms"] = min(1500, max(50, ms))
+    return out
+
+
+def motion_duration(motion, side, start, end):
+    if motion.get(side) not in ("fade", "blur", "zoom"):
+        return 0
+    # The two phases never overlap; retain at least a third for the text.
+    return min(motion[side + "_ms"], max(0, round((end - start) * 1000) // 3))
+
+
+def _static_tags(head):
+    """Exclude nested ASS transforms when finding the initial scale/blur."""
+    out, i = [], 0
+    while i < len(head):
+        if head.startswith(r"\t(", i):
+            i += 3
+            depth = 1
+            while i < len(head) and depth:
+                depth += (head[i] == "(") - (head[i] == ")")
+                i += 1
+        else:
+            out.append(head[i])
+            i += 1
+    return "".join(out)
+
+
+def motion_body(body, a, b, ph_a, ph_b, motion):
+    """Apply phrase transition to an ASS text event, even if the template
+    subdivides the phrase into many word events. Absolute envelope is clipped
+    to the event, not restarted at every word. Leave legacy events untouched."""
+    if not motion or not body.startswith("{") or "}" not in body:
+        return body
+    event_ms = max(1, round((b - a) * 1000))
+    in_ms = motion_duration(motion, "enter", ph_a, ph_b)
+    out_ms = motion_duration(motion, "exit", ph_a, ph_b)
+    # A zero-duration override means no whole-phrase fade at that boundary.
+    enter = "enter" in motion and a <= ph_a + max(in_ms / 1000, .011) and b > ph_a - .011
+    exit_ = "exit" in motion and b >= ph_b - max(out_ms / 1000, .011) and a < ph_b + .011
+    if not (enter or exit_):
+        return body
+    i = body.index("}")
+    head, tail = body[1:i], body[i + 1:]
+    old = re.search(r"\\fad\(\s*(\d+)\s*,\s*(\d+)\s*\)", head)
+    old_in, old_out = (int(old[1]), int(old[2])) if old else (0, 0)
+    head = re.sub(r"\\fad\([^)]*\)", "", head)
+    def bounds(s, e):
+        return max(0, min(event_ms, round((s - a) * 1000))), max(0, min(event_ms, round((e - a) * 1000)))
+    def approach(t, s, e):
+        return max(0., min(1., (t - s) / max(.000001, e - s)))
+    i1, i2 = 0, min(event_ms, old_in)
+    o1, o2 = max(i2, event_ms - old_out), event_ms
+    aa, mm, zz = (255 if old_in else 0), 0, (255 if old_out else 0)
+    tags = ""
+    static = _static_tags(head)
+    def value(k, default):
+        m = re.findall(r"\\" + k + r"(-?[\d.]+)", static)
+        try:
+            return float(m[-1]) if m else default
+        except ValueError:
+            return default
+    # Supplement the opacity envelope with scalable blur/zoom. Respect the
+    # template's original x/y proportions and baseline blur.
+    def extra(kind, first, last, start, finish):
+        if kind == "blur":
+            base = value("blur", 0.)
+            v1, v2 = base + 12 * first, base + 12 * last
+            return f"\\blur{v1:.2f}\\t({start},{max(start + 1,finish)},\\blur{v2:.2f})"
+        if kind == "zoom":
+            sx, sy = value("fscx", 100.), value("fscy", 100.)
+            k1, k2 = 1 - .32 * first, 1 - .32 * last
+            return f"\\fscx{sx*k1:.2f}\\fscy{sy*k1:.2f}\\t({start},{max(start+1,finish)},\\fscx{sx*k2:.2f}\\fscy{sy*k2:.2f})"
+        return ""
+    if enter:
+        aa = mm = 0
+        i1 = i2 = 0
+        if in_ms:
+            end = ph_a + in_ms / 1000
+            i1, i2 = bounds(ph_a, end)
+            f0, f1 = 1-approach(a, ph_a, end), 1-approach(b, ph_a, end)
+            aa, mm = round(255*f0), round(255*f1)
+            tags += extra(motion["enter"], f0, f1, i1, i2)
+            # If this short word event ends mid-entrance, no sudden jump to
+            # opaque; the next event resumes at the same global opacity.
+            if not exit_ and b < end:
+                zz, o1, o2 = mm, event_ms, event_ms
+    if exit_:
+        o1 = o2 = event_ms
+        zz = mm
+        if out_ms:
+            start = ph_b - out_ms / 1000
+            o1, o2 = bounds(start, ph_b)
+            f0, f1 = approach(a, start, ph_b), approach(b, start, ph_b)
+            if not enter and a >= start:
+                aa = mm = round(255*f0)
+                i1 = i2 = 0
+            zz = round(255*f1)
+            # Do not overwrite entrance scale or blur before its transform.
+            # An exit transform starts from current (normal) style.
+            ext = extra(motion["exit"], f0, f1, o1, o2)
+            if enter and f0 == 0:
+                ext = ext[ext.index(r"\t("):] if ext else ""
+            tags += ext
+    o1 = max(i2, o1)
+    o2 = max(o1, o2)
+    if aa or mm or zz:
+        tags += f"\\fade({aa},{mm},{zz},{i1},{i2},{o1},{o2})"
+    return "{" + head + tags + "}" + tail
+
+
 def phrase_events(ph, st, W, H):
     ph = {**ph, "words": [w for w in ph["words"] if str(w.get("text", "")).strip()]}   # порожні місця не показуємо
     if not ph["words"]:
@@ -1722,9 +1851,10 @@ def phrase_events(ph, st, W, H):
     text_head = f"{{{head}\\1c&H{col}&\\bord0\\shad0{tb}}}"
     ts, te = ass_time(s), ass_time(e)
     evs = []
+    motion = phrase_motion(ph)
     if st["glow"] > 0:
-        evs.append(f"Dialogue: 0,{ts},{te},Main,,0,0,0,,{glow_head}{join(glow_parts)}")
-    evs.append(f"Dialogue: 1,{ts},{te},Main,,0,0,0,,{text_head}{join(text_parts)}")
+        evs.append(f"Dialogue: 0,{ts},{te},Main,,0,0,0,,{motion_body(glow_head + join(glow_parts), s, e, s, e, motion)}")
+    evs.append(f"Dialogue: 1,{ts},{te},Main,,0,0,0,,{motion_body(text_head + join(text_parts), s, e, s, e, motion)}")
     return evs
 
 

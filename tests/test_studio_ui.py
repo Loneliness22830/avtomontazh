@@ -169,6 +169,45 @@ def main():
                     assert page.evaluate("S.phrases[1].words[0].text") == 'Другий'
                     page.locator('#btnRedo').click()
                     assert page.evaluate("S.phrases[1].words[0].text") == 'Змінений'
+                    # Inspector groups, per-phrase motion, bulk apply and undo.
+                    page.locator('.tabs button[data-t="tLyric"]').click()
+                    assert page.locator('#tLyric .studio-ins-group').count() >= 5
+                    assert page.locator('#eOpts .opt').count() >= 20
+                    if screenshot_dir: page.screenshot(path=str(Path(screenshot_dir)/'inspector-style.png'))
+                    page.locator('#studioMotionJump').click()
+                    assert page.locator('#tMotion').is_visible()
+                    assert page.locator('#studioSelText').inner_text().startswith("Змінений")
+                    before_motion=page.evaluate("JSON.stringify(S.phrases)")
+                    page.locator('#studioMotion_enter').select_option('fade')
+                    page.locator('#studioMotionMs_enter').fill('400')
+                    page.locator('#studioMotionMs_enter').press('Tab')
+                    page.locator('#studioMotion_exit').select_option('zoom')
+                    assert page.evaluate("S.phrases[1].motion.enter_ms") == 400
+                    assert page.evaluate("S.phrases[1].motion.exit") == 'zoom'
+                    assert page.evaluate("!S.phrases[0].motion && !S.phrases[2].motion")
+                    assert page.evaluate("cleanPhrases()[1].motion.exit") == 'zoom'
+                    if screenshot_dir: page.screenshot(path=str(Path(screenshot_dir)/'inspector-motion.png'))
+                    page.locator('#studioMotionBody .studio-motion-card').first.locator('[data-all]').click()
+                    assert page.evaluate("S.phrases.every(p=>p.motion.enter==='fade'&&p.motion.enter_ms===400)")
+                    assert page.evaluate("S.phrases[1].motion.exit==='zoom'&&!S.phrases[0].motion.exit")
+                    page.locator('#btnUndo').click()
+                    assert page.evaluate("!S.phrases[0].motion && S.phrases[1].motion.exit==='zoom'")
+                    page.locator('#btnRedo').click()
+                    assert page.evaluate("S.phrases.every(p=>p.motion.enter==='fade')")
+                    rendered=page.evaluate("async()=> (await api('/api/scene',{pid:S.cur.pid,phrases:cleanPhrases(),style:S.style,lyric:S.lyricEdit})).ass")
+                    assert r"\fade(" in rendered
+                    # Context menu selects the correct timeline phrase and opens the inspector.
+                    page.locator('#tlFit').click()
+                    pos=page.evaluate("()=>({x:(S.phrases[2].start+S.phrases[2].end)/2*tlPps()-TL.off,y:TL.pad+16+12})")
+                    page.locator('#tlCanvas').click(button='right',position=pos)
+                    assert page.evaluate("S.selPh") == 2
+                    assert page.locator('#tMotion').is_visible()
+                    page.locator('#studioMotion_enter').select_option('auto')
+                    page.locator('#studioMotionBody .studio-motion-card').first.locator('[data-all]').click()
+                    page.evaluate("selectPhrase(1,-1)")
+                    page.locator('#studioMotion_exit').select_option('auto')
+                    assert page.evaluate("JSON.stringify(S.phrases)") == before_motion
+                    page.locator('.tabs button[data-t="tText"]').click()
                     # Close/adjacent cue boundaries: the old first-match
                     # hit-test grabbed the previous phrase even when the user
                     # selected the next phrase and pointed at its beginning.
@@ -258,17 +297,24 @@ def main():
                         page.screenshot(path=str(Path(screenshot_dir)/'editor.png'))
                     # Save via existing render path, then verify file and words
                     # survived serialisation, not simply UI state.
+                    page.locator('#studioMotionJump').click()
+                    page.evaluate("selectPhrase(1,-1)")
+                    page.locator('#studioMotion_enter').select_option('blur')
+                    page.locator('#studioMotion_exit').select_option('fade')
                     page.locator('#btnApply').click()
                     page.wait_for_function("!S.dirty && document.querySelector('#sResult').classList.contains('on')", timeout=90000)
                     saved=json.loads(clip.with_suffix('.avt.json').read_text(encoding='utf-8'))
                     assert saved['phrases'][1]['words'][0]['text']=='Змінений'
                     assert abs(saved['phrases'][1]['start']-changed_time)<.03
+                    assert saved['phrases'][1]['motion']=={'enter':'blur','enter_ms':300,'exit':'fade','exit_ms':300}
+                    assert not saved['phrases'][0].get('motion') and not saved['phrases'][2].get('motion')
                     assert clip.stat().st_size > 1000
                     description = clip.with_name(clip.stem + ' — опис.txt').read_text(encoding='utf-8')
                     assert 'MusicL.F.' in description.split('— Варіанти підпису —')[-1]
                     assert '00y.01h' in description.split('— Варіанти підпису —')[-1]
                     page.evaluate('(path)=>editVideo(path)',str(clip))
                     page.wait_for_function("S.cur && S.phrases[1].words[0].text==='Змінений'")
+                    page.wait_for_function("S.phrases[1].motion.enter==='blur' && S.phrases[1].motion.exit==='fade'")
                     # Batch configuration and queue remain separate, with per-song ranges.
                     page.evaluate("api('/api/queue/pause',{on:true})")
                     page.locator('.navi[data-sec="secQueue"]').click()

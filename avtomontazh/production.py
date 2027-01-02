@@ -4,7 +4,7 @@ from core import *
 from core import _save_settings
 from library import *
 
-MODULE_VERSION = "120"
+MODULE_VERSION = "121"
 
 
 def run_lyric(req):
@@ -1617,6 +1617,11 @@ def apply_edits(phrases):
     out = []
     for ph in phrases:
         ph = dict(ph)
+        motion = E.phrase_motion(ph)
+        if motion:
+            ph["motion"] = motion
+        else:
+            ph.pop("motion", None)
         if "text" in ph:
             if ph["text"].strip() != E.phrase_text(ph):
                 E.set_phrase_text(ph, ph["text"].strip())

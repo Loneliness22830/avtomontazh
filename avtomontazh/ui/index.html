@@ -2982,12 +2982,13 @@ html.asleep *,html.asleep *::before,html.asleep *::after{animation:none!importan
         <div class="path" id="outPath"></div>
       </div>
       <div class="card side">
-        <div class="tabs"><button class="on" data-t="tText">Текст</button><button data-t="tLook">Вигляд</button><button data-t="tLyric" class="hidden">Оформлення</button><button data-t="tSound">Звук і файли</button></div>
+        <div class="tabs"><button class="on" data-t="tText">Текст</button><button data-t="tMotion">Анімації</button><button data-t="tLook">Вигляд</button><button data-t="tLyric" class="hidden">Оформлення</button><button data-t="tSound">Звук і файли</button></div>
         <div class="pane" id="tText">
           <div class="hint" style="margin-bottom:8px">Клік по слову — змінити його текст і час появи/зникнення. Слова й фрази (за ⋮⋮) можна перетягувати. «＋» — порожнє місце для слова.</div>
           <div id="phList"></div>
           <button class="btn addph" id="btnAddPh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Порожня фраза в поточний момент</button>
         </div>
+        <div class="pane hidden" id="tMotion"></div>
         <div class="pane hidden" id="tLook">
           <div class="f"><div class="lab">Анімація появи</div><select id="stAnim"></select></div>
           <div class="f"><div class="lab">Шрифт</div><select id="stFont"></select></div>
@@ -3740,7 +3741,7 @@ function openEditor(item, from, keepTime) {
   $('#btnToSongs').classList.toggle('hidden', from !== 'songs');
   const lyr = item.kind === 'lyric';
   $('.tabs button[data-t=tLook]').classList.toggle('hidden', lyr); $('.tabs button[data-t=tLyric]').classList.toggle('hidden', !lyr);
-  if (lyr && !$('#tLook').classList.contains('hidden')) $('.tabs button[data-t=tText]').click();
+  if ((lyr && !$('#tLook').classList.contains('hidden')) || (!lyr && !$('#tLyric').classList.contains('hidden'))) $('.tabs button[data-t=tText]').click();
   S.lyricEdit = lyr ? {...(item.lyric || {})} : null; if (lyr) fillLyricPane();
   $('#verSeg').classList.toggle('hidden', !item.video8d); setSeg('verSeg', S.ver);
   $('#rTitle').textContent = from === 'batch' ? item.title : '';
@@ -3875,7 +3876,7 @@ const vNow = () => r2($('#video').currentTime || 0);
 S.selPh = 0; S.selW = -1;
 
 function cleanPhrases() {          // що відправляємо на сервер
-  return S.phrases.map(p => ({start: r2(p.start), end: r2(p.end), style: p.style,
+  return S.phrases.map(p => ({start: r2(p.start), end: r2(p.end), style: p.style, ...(p.motion && Object.keys(p.motion).length ? {motion: {...p.motion}} : {}),
     words: p.words.map(w => { const o = {text: (w.text || '').trim(), s: r2(w.s), e: r2(w.e)};
       if (w.show != null && w.show > p.start + 0.03) o.show = r2(w.show);
       if (w.hide != null && w.hide < p.end - 0.03) o.hide = r2(w.hide);
@@ -4130,6 +4131,14 @@ function drawTL() {
     g.save(); g.beginPath(); g.rect(x + 5, y0, ww - 10, TL.rowP - 4); g.clip();
     g.fillStyle = sel || isLight() ? ONACC() : '#e3ecf8'; g.font = '12px Segoe UI, system-ui, sans-serif';
     g.fillText(p.words.map(q => q.text.trim() || '…').join(' '), Math.max(x + 7, Math.min(7, x + ww - 60)), y0 + 17); g.restore();
+    // These are phase indicators, not resize handles. Their length matches
+    // the render engine's max-one-third-of-phrase duration.
+    const mo=p.motion||{}, cap=Math.max(0, Math.floor(Math.round((p.end-p.start)*1000)/3));
+    for (const [side,color] of [['enter','#5ce1bd'],['exit','#ffad83']]) {
+      if (!['fade','blur','zoom'].includes(mo[side])) continue;
+      const px=Math.min(realW/3, Math.min(cap,Math.max(50,Math.min(1500,+mo[side+'_ms']||300)))/1000*pps);
+      if(px>0) {g.fillStyle=color; g.fillRect(side==='enter'?x:x+realW-px,y0+TL.rowP-7,px,3);}
+    }
   });
   const p = S.phrases[S.selPh];
   if (p) {
@@ -8002,7 +8011,9 @@ function focusMode(on) {
 // --- Д74: «Що нового» після оновлення
 (function () {
   const NEWS = [
-    ['Перетягування готових роликів', 'Бери картку або рядок і перетягуй у «Початок», «Не викладено» чи «Викладено». Можна переносити кілька вибраних роликів; самі файли залишаються на місці'],
+    ['Новий інспектор', 'Вибрана фраза і час завжди зверху. Параметри тексту, анімацій, вигляду та звуку розділено на зрозумілі картки й групи'],
+    ['Поява і зникнення фраз', 'Налаштовуй ефекти окремо на шкалі часу: без переходу, проявлення або згасання, розмиття, масштаб. Змінюй тривалість та застосовуй кожну фазу до всього тексту'],
+    ['Перегляд і збереження', 'Позначки переходів на шкалі, живий перегляд для ліричних роликів, скасування масових змін. Анімації враховуються і у фінальному відео'],
   ];
   api('/api/lyric_config').then(c => {
     const v = String(c.build || c.version || ''), seen = LS.get('avt_seen_ver');

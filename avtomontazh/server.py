@@ -8,7 +8,7 @@ from extras import *
 from rqueue import *
 from updates import updates_state, updates_action, work_left
 
-MODULE_VERSION = "120"
+MODULE_VERSION = "121"
 
 
 def _desk():

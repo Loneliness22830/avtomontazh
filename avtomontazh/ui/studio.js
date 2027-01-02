@@ -98,9 +98,145 @@
     const details = $e('details','studio-text-tools','<summary>Інструменти тексту <span id="studioWarnings"></span></summary>');
     tools.before(details); details.append(tools); details.before(phInfo);
   } else ph.before(phInfo);
-  const tabNames = {tText:'Текст · час',tLook:'Вигляд',tLyric:'Стиль',tSound:'Звук · файли'};
+  const tabNames = {tText:'Фрази',tMotion:'Анімації',tLook:'Вигляд',tLyric:'Вигляд',tSound:'Звук'};
+
   inspector.querySelectorAll('.tabs button').forEach(b => { if (tabNames[b.dataset.t]) b.textContent = tabNames[b.dataset.t]; });
   $('#phFind')?.setAttribute('aria-label','Пошук у тексті ролика');
+  const focusSummary = $e('div','studio-selected');
+  focusSummary.innerHTML='<div class="studio-selected-top"><span>ВИБРАНА ФРАЗА</span><b id="studioSelTime">—</b></div><strong id="studioSelText">Вибери фразу на шкалі</strong>';
+  insHeader.after(focusSummary);
+  const motionPane = $('#tMotion'), options=[['auto','Як у шаблоні'],['none','Без переходу'],['fade','Плавне проявлення'],['blur','Через розмиття'],['zoom','Масштабування']];
+  const motionSides=[['enter','Поява','Від початку фрази','#5ce1bd'],['exit','Зникнення','До кінця фрази','#ffad83']];
+  motionPane.innerHTML='<div class="studio-insintro"><b>Переходи тексту</b><span>Окремо для вибраної фрази, без зміни часу слів.</span></div><div id="studioMotionEmpty" class="studio-ins-empty">Натисни фразу на шкалі часу, щоб налаштувати перехід.</div><div id="studioMotionBody"></div>';
+  const motionBody=$('#studioMotionBody'), moSelect={};
+  const demoBox=$e('div','studio-motion-demo','<small>Приклад переходу</small><span>Текст</span>');
+  for(const [side,label,description,color] of motionSides){
+    const card=$e('section','studio-motion-card');
+    card.style.setProperty('--phase',color);
+    card.innerHTML=`<header><i></i><div><b>${label}</b><small>${description}</small></div><button type="button" class="btn" data-preview>▶ Приклад</button></header>
+      <label class="studio-motion-label" for="studioMotion_${side}">Ефект</label><select id="studioMotion_${side}" aria-label="Ефект: ${label}">${options.map(([v,t])=>'<option value="'+v+'">'+(side==='exit'&&v==='fade'?'Плавне згасання':t)+'</option>').join('')}</select>
+      <div class="studio-motion-duration"><label for="studioMotionMs_${side}">Час</label><div><input type="number" id="studioMotionMs_${side}" aria-label="Тривалість: ${label}, мілісекунди" min="50" max="1500" step="50" value="300"><span>мс</span></div><button type="button" class="btn studio-apply-motion" data-all>До всіх фраз</button></div>`;
+    motionBody.append(card);
+    const sel=card.querySelector('select'), ms=card.querySelector('input'), demo=demoBox.querySelector('span');
+    moSelect[side]={card,sel,ms,demo,anim:null};
+    const change=()=>motionUpdate(side,false);
+    sel.onchange=change;ms.onchange=change;
+    card.querySelector('[data-all]').onclick=()=>motionUpdate(side,true);
+    card.querySelector('[data-preview]').onclick=()=>motionDemo(side);
+  }
+  motionBody.append(demoBox);
+  motionBody.insertAdjacentHTML('beforeend','<div class="studio-insintro small"><span>Кольорові смужки на шкалі показують тривалість переходів. Короткі фрази автоматично обмежують їх, щоб текст встиг читатися.</span></div>');
+  function motionKind(p,side){const k=p?.motion?.[side];return options.some(o=>o[0]===k)?k:'auto';}
+  function motionRefresh(){
+    const p=S.phrases?.[S.selPh];
+    $('#studioMotionEmpty').classList.toggle('hidden',!!p);motionBody.classList.toggle('hidden',!p);
+    if(!p)return;
+    for(const [side] of motionSides){
+      const c=moSelect[side],kind=motionKind(p,side);
+      c.sel.value=kind;c.ms.value=String(Math.min(1500,Math.max(50,+p.motion?.[side+'_ms']||300)));
+      c.ms.disabled=['auto','none'].includes(kind);
+      const actual=Math.min(+c.ms.value,Math.max(0,Math.floor(Math.round((p.end-p.start)*1000)/3)));
+      c.ms.title=c.ms.disabled?'Тривалість не потрібна':actual<+c.ms.value?'У цій короткій фразі фактично '+actual+' мс':'Тривалість переходу в мілісекундах';
+      c.card.querySelector('[data-all]').disabled=(S.phrases?.length||0)<2;
+      c.card.querySelector('[data-preview]').disabled=['auto','none'].includes(kind);
+      c.card.querySelector('[data-preview]').title=kind==='auto'?'Працює вбудована анімація шаблону':kind==='none'?'Текст переходить без окремої анімації':'Показати короткий приклад ефекту';
+    }
+  }
+  function motionUpdate(side, all){
+    const p=S.phrases?.[S.selPh];if(!p)return;
+    const c=moSelect[side],kind=c.sel.value,ms=Math.min(1500,Math.max(50,Math.round(+c.ms.value||300)));
+    let changed=false;
+    for(const ph of all?S.phrases:[p]){
+      const prev=JSON.stringify(ph.motion||{}),m={...ph.motion};
+      if(kind==='auto')delete m[side];else m[side]=kind;
+      if(kind==='auto'||kind==='none')delete m[side+'_ms'];else m[side+'_ms']=ms;
+      if(Object.keys(m).length)ph.motion=m;else delete ph.motion;
+      changed ||= prev!==JSON.stringify(ph.motion||{});
+    }
+    if(changed){
+      // Each explicit setting or bulk operation is a separate undo step.
+      HIST.t=0;setDirty(true);renderPhrases();schedFrame(p);
+      if(all)toast((side==='enter'?'Поява':'Зникнення')+' застосовано до '+S.phrases.length+' фраз');
+    }else motionRefresh();
+  }
+  function motionDemo(side){
+    const c=moSelect[side],kind=c.sel.value,p=S.phrases?.[S.selPh];if(!p||!['fade','blur','zoom'].includes(kind))return;
+    const ms=Math.min(+c.ms.value||300,Math.max(50,(p.end-p.start)*1000/3));
+    const hidden={opacity:0,filter:kind==='blur'?'blur(9px)':'blur(0px)',transform:kind==='zoom'?'scale(.68)':'scale(1)'};
+    const shown={opacity:1,filter:'blur(0px)',transform:'scale(1)'};
+    for(const v of Object.values(moSelect))v.anim?.cancel();
+    demoBox.querySelector('small').textContent=side==='enter'?'Приклад появи':'Приклад зникнення';
+    demoBox.scrollIntoView({block:'nearest',behavior:'instant'});
+    c.anim=c.demo.animate(side==='enter'?[hidden,shown]:[shown,hidden],{duration:Math.round(ms),easing:'linear',fill:'none'});
+  }
+  function openMotion(){
+    if(res.classList.contains('studio-preview-only'))showInspector(true);
+    inspector.querySelector('[data-t=tMotion]')?.click();
+    motionRefresh();
+  }
+  // Group the original controls without replacing handlers or rebuilding them
+  // on selection. The existing setting renderer still owns every value.
+  const groupOpen=new Map();
+  function makeGroup(title,subtitle,items,open=true){
+    const d=$e('details','studio-ins-group');
+    d.open=groupOpen.has(title)?groupOpen.get(title):open;
+    d.innerHTML=`<summary><span><b>${title}</b><small>${subtitle}</small></span><i aria-hidden="true"></i></summary><div class="studio-ins-group-body"></div>`;
+    d.addEventListener('toggle',()=>{if(d.isConnected)groupOpen.set(title,d.open);});
+    d.lastElementChild.append(...items);return d;
+  }
+  function groupStatic(pane,spec){
+    const used=new Set(),groups=[];
+    for(const [title,desc,selectors,open] of spec){
+      const nodes=selectors.flatMap(x=>[...pane.querySelectorAll(x)]).map(el=>el.matches('.f,.sec,.hint,button')?el:(el.closest('.f')||el)).filter(el=>el.parentElement===pane&&!used.has(el));
+      nodes.forEach(el=>used.add(el));if(nodes.length)groups.push(makeGroup(title,desc,nodes,open));
+    }
+    const rest=[...pane.children].filter(el=>!used.has(el));
+    if(rest.length)groups.push(makeGroup('Інше','Додаткові параметри',rest,false));
+    pane.replaceChildren(...groups);
+  }
+  groupStatic($('#tLook'),[
+    ['Типографіка','Шрифт, розмір і розташування',['#stFont','#stSize','#stPos','#stSpace','#stUpper'],true],
+    ['Колір і світіння','Палітра та обведення',['#stGlow','#stGlowS','.colors'],true],
+    ['Рух слів','Загальний стиль на весь ролик',['#stAnim'],false],
+    ['Водяний знак','Підпис і видимість',['#stWmOn','#stWmText','#stWmOp','#stWmSize','#btnMakeDefault','.sec'],false]
+  ]);
+  groupStatic($('#tSound'),[
+    ['Звук','Гучність і просторовий ефект',['#stVol','#stEightD','#st8d'],true],
+    ['Додаткові версії','Окреме аудіо і варіанти швидкості',['#stMp3','#stV_slowed','#stV_spedup'],false],
+    ['Файли ролика','Відкрити результати',['.sec','#fileList',':scope > .hint'],true]
+  ]);
+  function groupLyricOptions(){
+    const box=$('#eOpts');
+    if(!box)return;
+    const buckets=[
+      ['Текст і шрифти','Розмір, регістр, розкладка та слова',true,[]],
+      ['Фон і переходи','Фото, відео, кольори та перемикання',true,[]],
+      ['Ефекти відео','Рух, фактура, стікери та декоративні ефекти',false,[]],
+      ['Логотип і підпис','Зірка, швидкість обертання, назва та логотип',false,[]],
+      ['Інші параметри','Додаткові налаштування шаблону',false,[]]
+    ];
+    for(const row of [...box.children]){
+      const label=(row.querySelector('span')?.textContent||row.textContent||'').trim().toLowerCase();
+      const j=/логотип|зірк|підпис|напис|водян/.test(label)?3:/фон|обкладин|колір теми|градієнт|затемнен|перехід між/.test(label)||row.classList.contains('bgopt')?1:/шрифт|слово|слів|літер|розмір текст|висота текст|розкладк|текст|караоке|рядок|підсвіт/.test(label)?0:/стікер|ефект|мерехт|потерт|крапл|відлун|прогрес|зерно|плівк|заставк|рух|віньєт|іскр/.test(label)?2:4;
+      buckets[j][3].push(row);
+    }
+    box.replaceChildren(...buckets.filter(b=>b[3].length).map(([t,d,o,n])=>makeGroup(t,d,n,o)));
+  }
+  const lyricPane=$('#tLyric'), tpl=$('#eTpl'), themes=$('#eThemes'), opts=$('#eOpts');
+  if(lyricPane){const pre=$e('div','studio-insintro');pre.innerHTML='<b>Стиль усього ролика</b><span>Зміни видно у перегляді. Окремі переходи фраз — у вкладці «Анімації».</span>';
+    lyricPane.replaceChildren(pre,makeGroup('Шаблон','Композиція і типографіка',[tpl],false),makeGroup('Кольори','Палітра ролика',[themes],false),opts);}
+  const oldFillLyric=fillLyricPane;
+  fillLyricPane=function(...a){const r=oldFillLyric(...a);groupLyricOptions();
+    const selectedTemplate=tpl.querySelector('button.on'),selectedTheme=themes.querySelector('.on');
+    tpl.closest('.studio-ins-group').querySelector('summary small').textContent=selectedTemplate?.textContent||'Вибрати шаблон';
+    themes.closest('.studio-ins-group').querySelector('summary small').textContent=selectedTheme?.textContent?.trim()||'Вибрати палітру';
+    return r;};
+  // Timeline context action: no interference with left-button trim handles.
+  canvas.addEventListener('contextmenu',e=>{
+    if(!S.cur)return;const hit=tlHit(e);if(hit.kind!=='p')return;
+    e.preventDefault();selectPhrase(hit.i,-1);openMotion();
+  });
+
 
   // Dedicated viewer, keeping the actual video, live overlay, safe zones and
   // render progress within the original #vwrap.
@@ -145,6 +281,9 @@
   // rebuilding the editing state. The actual canvas and minimap are retained.
   const timelineHeader = $e('div','studio-tlhead',
     '<b>Шкала часу</b><span id="studioTimelineInfo">Фрази та слова</span><span class="sp"></span><span class="studio-legend"><span>Фрази</span><span>Слова</span></span>');
+  const motionJump=$e('button','btn studio-motion-jump','◈ Анімації фрази');
+  motionJump.id='studioMotionJump';motionJump.type='button';motionJump.title='Вибери фразу на шкалі або натисни її правою кнопкою';
+  motionJump.onclick=openMotion;timelineHeader.insertBefore(motionJump,timelineHeader.querySelector('.studio-legend'));
   dock.prepend(timelineHeader);
   const scroll = $e('div','studio-tl-scroll');
   canvas.before(scroll); scroll.append(canvas);
@@ -226,6 +365,9 @@
     const p=S.phrases?.[S.selPh], count=S.phrases?.length||0;
     $('#studioPhraseCount').textContent=count+' '+plural(count,'фраза','фрази','фраз');
     $('#studioSelection').textContent=p?`Фраза ${S.selPh+1} / ${count}`:'Немає вибраної фрази';
+    $('#studioSelText').textContent=p?p.words.map(w=>w.text.trim()).filter(Boolean).join(' ')||'Порожня фраза':'Вибери фразу на шкалі';
+    $('#studioSelTime').textContent=p?fmt(p.start)+' – '+fmt(p.end):'—';
+    motionRefresh();
     $('#studioTimelineInfo').textContent=p?`${p.words.length} сл. · ${fmt(p.start)} – ${fmt(p.end)}`:'Фрази та слова';
     $('#studioCurrentPhrase').disabled=!count;
     const warnings=$('#studioWarnings');

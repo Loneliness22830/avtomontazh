@@ -9,7 +9,7 @@
   • маленька глянцева зірка-логотип, що обертається, внизу по центру.
 Усе рендериться одним проходом FFmpeg + libass (без покадрового Python).
 """
-MODULE_VERSION = "120"          # має збігатися з версією app.py
+MODULE_VERSION = "121"          # має збігатися з версією app.py
 import math
 import os
 import random
@@ -507,8 +507,9 @@ def drops_layer(L, rnd, W, H, intro, total):
                                  rr, rnd, fade=(0, 2000)))
             yy += r * rnd.uniform(2.5, 7)
 
-def ev(layer, t0, t1, text):
-    return f"Dialogue: {layer},{E.ass_time(t0)},{E.ass_time(t1)},Main,,0,0,0,,{text}"
+def ev(layer, t0, t1, text, owner=None):
+    name = f"avt_motion_{owner}" if owner is not None else ""
+    return f"Dialogue: {layer},{E.ass_time(t0)},{E.ass_time(t1)},Main,{name},0,0,0,,{text}"
 
 
 def draw(layer, t0, t1, tags, path):
@@ -824,6 +825,7 @@ def chat_phrases(L, phrases, total, W, H, st, T, dark, light):
         bubbles.append({"k": k, "lines": lines, "w": bw, "h": bh, "side": side, "t": ph["start"], "end": ph["_end"]})
     # подія на кожен проміжок між появами бульбашок: видно до 5 останніх
     times = [b["t"] for b in bubbles] + [total]
+    has_motion = any(E.phrase_motion(ph) for ph in phrases)
     for i, b in enumerate(bubbles):
         t0, t1 = times[i], max(times[i] + 0.05, times[i + 1])
         if i + 1 < len(bubbles) and bubbles[i + 1]["t"] - b["end"] > 0.9:
@@ -842,6 +844,13 @@ def chat_phrases(L, phrases, total, W, H, st, T, dark, light):
         y = y_bottom
         for j in range(i, max(-1, i - 6), -1):
             bb = bubbles[j]
+            motion = E.phrase_motion(phrases[bb["k"]])
+            if j != i and "exit" in motion:
+                continue
+            end = min(t1, bb["end"]) if "exit" in motion else t1
+            if end - t0 < .01:
+                continue
+            owner = bb["k"] if has_motion else None
             y -= bb["h"]
             if y < H * 0.08:
                 break
@@ -852,8 +861,8 @@ def chat_phrases(L, phrases, total, W, H, st, T, dark, light):
             mv = f"\\move(0,{push:.0f},0,0,0,180)"
             fade = "\\fad(120,0)" if new else ""
             old = "" if j >= i - 3 else "\\1a&H70&"          # старі бульбашки бліднуть
-            L.append(ev(5, t0, t1, f"{{\\an7{mv}\\bord0\\shad0\\1c{col(bg_)}{fade}{old}\\p1}}"
-                                   f"{_round_rect(x, y, bb['w'], bb['h'], fs * 0.7)}{{\\p0}}"))
+            L.append(ev(5, t0, end, f"{{\\an7{mv}\\bord0\\shad0\\1c{col(bg_)}{fade}{old}\\p1}}"
+                                   f"{_round_rect(x, y, bb['w'], bb['h'], fs * 0.7)}{{\\p0}}", owner=owner))
             ph = phrases[bb["k"]]
             words = ph["words"]
             tx, ty = x + pad, y + pad * 0.75
@@ -868,7 +877,7 @@ def chat_phrases(L, phrases, total, W, H, st, T, dark, light):
                 out.append(" ".join(parts[n:n + len(ln)]))
                 n += len(ln)
             place = f"\\move({tx:.0f},{ty + push:.0f},{tx:.0f},{ty:.0f},0,180)"
-            L.append(ev(6, t0, t1, f"{{\\an7{place}\\fn{fam}\\fs{fs:.0f}\\q2\\bord0\\shad0\\1c{col(fg_)}{old}}}" + "\\N".join(out)))
+            L.append(ev(6, t0, end, f"{{\\an7{place}\\fn{fam}\\fs{fs:.0f}\\q2\\bord0\\shad0\\1c{col(fg_)}{old}}}" + "\\N".join(out), owner=owner))
             y -= gap
 
 
@@ -2314,6 +2323,7 @@ def write_lyric_ass(phrases, total, W, H, st, path, wm=None, seed=7, native=Fals
                     line = line.replace("\\bord0\\shad0", f"\\bord{ol * 5 * k:.1f}\\shad{ol * 4 * k:.1f}\\3c{col(dark)}\\4c&H000000&\\4a&H60&", 1)
             out_.append(line)
         L[:] = out_
+    phrase_transitions(L, phrases)
     Path(path).write_text("\n".join(head + L) + "\n", encoding="utf-8")
     info.update(base=dark, intro=intro, flicker=bool(st["flicker"]), head=head, events=L, vhs=bool(st.get("vhs")),
                 kenburns=st.get("kenburns", True) is not False, grade=st.get("grade") or "",
@@ -2325,6 +2335,56 @@ def write_lyric_ass(phrases, total, W, H, st, path, wm=None, seed=7, native=Fals
 
 def _hex(c):
     return "0x" + c.lstrip("#")
+
+
+def phrase_transitions(events, phrases):
+    """Shared by native render, still frame, live libass and chunk cache.
+    Template-generated word events use the absolute phrase window. Only
+    textual layers are affected; background, logo and stickers stay intact.
+    Chat/history events explicitly identify their owning phrase."""
+    from bisect import bisect_right
+    motions = [E.phrase_motion(p) for p in phrases]
+    if not any(motions):
+        return
+    starts = [round(float(p["start"]) * 100) / 100 for p in phrases]
+    out = []
+    for line in events:
+        f = line.split(",", 9)
+        if len(f) != 10 or not line.startswith("Dialogue: "):
+            out.append(line)
+            continue
+        name = f[4]
+        owner = name.startswith("avt_motion_")
+        if owner:
+            # A temporary ownership marker is not part of the rendered ASS.
+            # Untouched history lines retain their original cache identity.
+            f[4] = ""
+            line = ",".join(f)
+        if not owner and (f[0] not in ("Dialogue: 4", "Dialogue: 5", "Dialogue: 6", "Dialogue: 7", "Dialogue: 8") or r"\p1" in f[9]):
+            out.append(line)
+            continue
+        a, b = _event_span(line)
+        k = int(name.removeprefix("avt_motion_")) if owner else bisect_right(starts, a + .005) - 1
+        if not 0 <= k < len(phrases) or not motions[k]:
+            out.append(line)
+            continue
+        ph = phrases[k]
+        s, e = starts[k], round(float(ph["_end"]) * 100) / 100
+        motion = motions[k]
+        if a < s - .011 or a >= e - .001:
+            out.append(line)
+            continue
+        if "exit" in motion and b > e:
+            b = e
+            f[2] = E.ass_time(e)
+        if b > a:
+            # A chat bubble's frame follows its text opacity but never
+            # scales around the screen origin or blurs the background.
+            if owner and r"\p1" in f[9]:
+                motion = {k: ("fade" if k in ("enter", "exit") and v in ("blur", "zoom") else v) for k, v in motion.items()}
+            f[9] = E.motion_body(f[9], a, b, s, e, motion)
+            out.append(",".join(f))
+    events[:] = out
 
 
 def word_entrance(L, kind, phrases, H):
