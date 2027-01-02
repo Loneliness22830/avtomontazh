@@ -1,8 +1,8 @@
 {
  "app": "avtomontazh",
- "version": "122",
+ "version": "123",
  "date": "2027-01-02",
- "commit": "c229db8e52ee677171218831cc5a84eeabed9a9a",
+ "commit": "149b6080eb76840be6f7191df971e7da6b37865a",
  "libs": 1,
  "files": {
   "README.txt": {
@@ -10,31 +10,31 @@
    "size": 2014
   },
   "app.py": {
-   "sha256": "4212833915bc1d3c2262c26b28ab690a83e1c80f5a71da7a864757cb9f0b2765",
+   "sha256": "875017ed1f70deff517662bb2fafe99bd8068513fc4ff7aa6eba2cee5427721d",
    "size": 7749
   },
   "build_app.py": {
-   "sha256": "b6838c005f5b2b750056debcc429baada9694ca8a17588cc504c57d14045a30f",
+   "sha256": "fd5c1eec099687ad2ecacd89e6c974098c84ac792da187f9c5c85e5b742b058d",
    "size": 23070
   },
   "core.py": {
-   "sha256": "84be5546a302ab55f4d7c14f32a8eda0e5d9f8c51840293cfdef58700c290497",
-   "size": 30277
+   "sha256": "0ea34f9204bedaebadb66b4a2475e8f07be44c62967f689f81481662867f2fc8",
+   "size": 31295
   },
   "desktop.py": {
-   "sha256": "015fcb5067155967be0b63adc1bbe266152c2d1f1a62f66d17543bd6b8020519",
+   "sha256": "58dba451d2ec16ba49a7388ee19944356eb5429b4f3b6d1fb01631d060a9e185",
    "size": 23205
   },
   "engine.py": {
-   "sha256": "f396be841679adbfaad3e78c6b56cdfccd00247dcf84d15a4c64084f026d3019",
-   "size": 144759
+   "sha256": "d56ab8654c5152eb9fc0363f881efbaf5913affd534ff76050dc4cafd93d769f",
+   "size": 147767
   },
   "extras.py": {
-   "sha256": "16fcf89f3f2b34d8c5b9c1392136bbb66eed96e7598362cc095c2b73deeb7f4e",
+   "sha256": "84fade9cb55f790792bfa1340aa1714ccfec4ef9939c8e01269ea66cd55035c1",
    "size": 80730
   },
   "falign.py": {
-   "sha256": "01b9ad71bfcd48bcfdb900a5a06422921b20a7fff8470439bb0fa16b9fcdd69d",
+   "sha256": "bc0fc4f7fb488936e4252438c6f186769943543a5137625386cbda8beadb5f00",
    "size": 4981
   },
   "fonts/AvtAccent-Italic.ttf": {
@@ -122,60 +122,60 @@
    "size": 155033
   },
   "laptop.py": {
-   "sha256": "963c6384caa1a7809a0c51ea968e081a591c49fa0df703a709c1321d587189e0",
+   "sha256": "e42bb6f371f2e1cbafe2587c91a13c7e4acecdadbc820b69b243df715eb45de5",
    "size": 20518
   },
   "library.py": {
-   "sha256": "bb2d2c2bab7392aae19a8bb3de95bbb2d7b0830ade0ac8b9fb210ceecd5abfeb",
-   "size": 21726
+   "sha256": "2baecbd50559347c4bc33abfe3ef6359a68afd542c18abfa147009811a61c25b",
+   "size": 25466
   },
   "lyric.py": {
-   "sha256": "fb0baa10e128d7e953917a58a48f35108b3e6c22922039bdc47edf7c758c897c",
+   "sha256": "7a868e09e3083e0d63935bb9185d5828b865561558fe5e45a6bd9ecbd4a4ea89",
    "size": 224473
   },
   "production.py": {
-   "sha256": "d992b1b6aed97061a9ebc4af7e4f305a0f7ef9e7a32c0ef317fd982e96e46f60",
-   "size": 125733
+   "sha256": "43f5b0f85074bac166ef0b5cc77c4a3f8d27af80a92b5cca2c7b540c80cac7f6",
+   "size": 127161
   },
   "qr.py": {
-   "sha256": "4bf71428c9cec336143efe21c1fe48e92e2118a9c698a4f3e3c6de7509e2a53f",
+   "sha256": "c419be1c8b830315a483c31b86e9743ad288d87896767fca0fb3fcf4b66e4fbd",
    "size": 7996
   },
   "remote.py": {
-   "sha256": "52325806f0998ff103c0b383bac1c0a78cd25940765326e56b53530673a81476",
+   "sha256": "cfcf53e0390aea82fde7effebe27cab1c676a9947f6bf5d7c8fddde137314cf5",
    "size": 13606
   },
   "rqueue.py": {
-   "sha256": "5eb6e63bf3e66e007ffa48295dfa82466c1562910a9d7cabb0303c5c43096ad0",
-   "size": 22047
+   "sha256": "e26fc5a24abe0bbb12cfc89d79c139fc9a9cdc34a43209ba2402da7a3b44185d",
+   "size": 22619
   },
   "server.py": {
-   "sha256": "bc5f322c6f9af19500c8a34478922a218f3d07101ab8715f2b15b2bc73cdaa73",
-   "size": 56670
+   "sha256": "4208060280e02000bcb94fd7d34e57f60465ae066b0b8904f78470cebffe8cb9",
+   "size": 53897
   },
   "setup_tasks.py": {
-   "sha256": "0851b941c41ea240801664d224d242c25106a27c4d89446e10b605b940aefc5b",
+   "sha256": "cb2698dde25b9eb02b90713f31142a889dbc60d89b9cea6da1cee3dbaca44731",
    "size": 11460
   },
   "styles.py": {
-   "sha256": "0fe9040f7e37b03d0f16963c6feb70dada01e308dc6bbd9baf135a65b842530e",
+   "sha256": "2ff30a35666e61a0daa67e086844d625b49c13e55e93aa66997bd5c26fd03da9",
    "size": 57169
   },
   "ui/batch.css": {
-   "sha256": "fd35a4fa8a6009a2c3bb1ab2ada0f4b62fa7571ef40c348f036804f75b8c753d",
-   "size": 6382
+   "sha256": "0bdbeff509b7734066871e9152f8144f9a767c93c7e9504a6e19f5d6c0d78aaa",
+   "size": 7036
   },
   "ui/batch.js": {
-   "sha256": "010b38d6b47a69d6fd7f548ec25f51ad82ce0d01f728a72a262fbcdcc0de374e",
-   "size": 20713
+   "sha256": "80a6795d5cb0e20e143e276e4a50b4619122b17636fe5ad5c99d10202cfdd042",
+   "size": 24931
   },
   "ui/icon.png": {
    "sha256": "73127b2b41920e37d5b3df84297863290f1127f7f74712bb7cdd551d6fb6597d",
    "size": 134084
   },
   "ui/index.html": {
-   "sha256": "604cc618faf7ad30debfd377ba767fe78f98a2c28f70aca77eb70eed0d4e90fe",
-   "size": 1087225
+   "sha256": "b34768309183af6df9021d0c294f463b5fda4dba8f5eb38ab37f9992a4752249",
+   "size": 1098229
   },
   "ui/live/LICENSE.txt": {
    "sha256": "aee17c27c1f3adcd54e9898faa6584bf18205299a89a0cec20d95d7a3c3b68af",
@@ -202,20 +202,20 @@
    "size": 62695
   },
   "ui/studio.css": {
-   "sha256": "4ed6b29e0e2a6d5ac3e9f0860734bf83db2439f8934cf0beedd5ad57ac37e2de",
-   "size": 46616
+   "sha256": "acd6be1084d874db448cad365107bff32a3906a9fefbcba44111f39f0d175419",
+   "size": 47861
   },
   "ui/studio.js": {
    "sha256": "e258d41c9ffce407e0670d1fd7b35a1e341819356a45cde6ef88bd8f8fbecb32",
    "size": 34842
   },
   "updates.py": {
-   "sha256": "0b868ce99876822985d6ab8fe42105f5bd1053ba253b4355893ec516a2205aa0",
+   "sha256": "ff067e27be27c23de7f08b5235702406c7789b8dd6c94f463835dcf902b791a5",
    "size": 20897
   },
   "worker.py": {
-   "sha256": "e6e95cdc61990edbe37956592973a510ed382ff4c2db293e595c7d92f33d299b",
-   "size": 23191
+   "sha256": "e35ca40d14dfd3a7c76d2ead409993b1eb2e5cec69523706b5fe56c53c10ae81",
+   "size": 23129
   }
  },
  "remove": [],
@@ -227,6 +227,29 @@
   "version": "111"
  },
  "history": [
+  {
+   "version": "123",
+   "name": "1.3.2",
+   "date": "2027-01-02",
+   "news": [
+    [
+     "Точніша мова пісні",
+     "За текстом англійської пісні програма вибирає English, а типові вигадані фрази розпізнавання на кшталт «Дякую за перегляд!» відкидає. Двомовний текст зберігається."
+    ],
+    [
+     "Налаштування залишаються",
+     "Виправлено збереження стану вікна, параметрів пакетного монтажу, фрагментів пісень, оформлення та чернеток. Після перезапуску відкривається остання основна вкладка."
+    ],
+    [
+     "Керування шаблонами",
+     "Меню ⋯ біля шаблону: редагування особистого шаблону або копії вбудованого, перейменування, дублювання, видалення особистих, приховування та власні вкладки. Зміни шаблону зберігаються автоматично."
+    ],
+    [
+     "Пісня в «Готове»",
+     "Біля ролика у вкладці «Не викладено» є кнопка, яка переносить саме використану пісню до «Готове», не чіпаючи файли чи статус публікації."
+    ]
+   ]
+  },
   {
    "version": "122",
    "name": "1.3.1",
@@ -957,5 +980,5 @@
    ]
   }
  ],
- "name": "1.3.1"
+ "name": "1.3.2"
 }
